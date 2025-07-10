@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Created on Thu Jul 10 15:23:33 2025
+@author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
+"""
+
+from .ExperimentException import RecordIdDuplicatedException
+from .Measurement import BaseMeasurement
+
+
+class BaseExperiment:
+    """
+    The base class of experiment classes.
+    """
+    def __init__(self, ID: int, name: str = '', date: str = '', 
+                 author: str = ''):
+        """
+        Initialize a BaseExperiment object.
+
+        Parameters
+        ----------
+        ID : int
+            The identity of the experiment.
+        name : str, optional
+            The name of the experiment. The default is an empty string.
+        date : str, optional
+            The beginning date of the experiment. 
+            The default is an empty string.
+        author : str, optional
+            The author's name of the experiment. 
+            The default is an empty string.
+        """
+        self.ID = ID
+        self.name = name
+        self.date = date
+        self.author = author
+        self.records: dict[str, BaseMeasurement] = dict()
+    
+    def addRecord(self, record: BaseMeasurement):
+        """
+        Append an experimental record.
+
+        Parameters
+        ----------
+        record : BaseMeasurement
+            An experimental record to append to the record list.
+
+        Returns
+        -------
+        None.
+        """
+        if record.ID in self.records:
+            raise RecordIdDuplicatedException(self.ID, record.ID)
+        self.records[record.ID] = record
