@@ -5,6 +5,7 @@ Created on Thu Jul 10 20:11:39 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from model.environment.Environment import BaseEnvironment
 from model.quantity.Measure import BaseMeasure
 from .Property import BaseProperty
 
@@ -14,7 +15,7 @@ class ConditionalProperty:
     The class of part properties conditioned on other measures.
     """
     def __init__(self, name: str, 
-                 propertyMap: dict[set[BaseMeasure], BaseProperty]):
+                 propertyMap: dict[BaseEnvironment, BaseProperty]):
         """
         Initialize a ConditionalProperty object.
 
@@ -22,7 +23,7 @@ class ConditionalProperty:
         ----------
         name : str
             The name of the property.
-        propertyMap : dict[set[BaseMeasure], BaseProperty]
+        propertyMap : dict[BaseEnvironment, BaseProperty]
             The map of properties to conditions.
 
         Returns
@@ -30,15 +31,15 @@ class ConditionalProperty:
         None.
         """
         self.name = name
-        self.propertyMap: dict[set[BaseMeasure], BaseMeasure] = propertyMap
+        self.propertyMap: dict[BaseEnvironment, BaseMeasure] = propertyMap
     
-    def getProperty(self, conditions: set[BaseMeasure] = None) -> BaseMeasure:
+    def getProperty(self, environment: BaseEnvironment = None) -> BaseMeasure:
         """
         Get a functional property of a part.        
 
         Parameters
         ----------
-        conditions : set[Measure], optional
+        environment: BaseEnvironment, optional
             The experimental conditions under which the property is determined.
             The default is None, i.e. use the default experimental condition.
 
@@ -47,10 +48,10 @@ class ConditionalProperty:
         Measure
             The conditional property of the part.
         """
-        return self.propertyMap[conditions]
+        return self.propertyMap[environment]
     
     def setProperty(self, property: BaseMeasure, 
-                    conditions: set[BaseMeasure] = None):
+                    environment: BaseEnvironment = None):
         """
         Assign a functional property to a part.
 
@@ -58,7 +59,7 @@ class ConditionalProperty:
         ----------
         property : BaseMeasure
             A functional property to assign to the part.
-        conditions : set[BaseMeasure], optional
+        environment : BaseEnvironment, optional
             The experimental conditions under which the property is determined.
             The default is None, i.e. use the default experimental condition.
 
@@ -67,4 +68,4 @@ class ConditionalProperty:
         None.
         """
         if property.name == self.name:
-            self.propertyMap[conditions] = property
+            self.propertyMap[environment] = property

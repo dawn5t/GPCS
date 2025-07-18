@@ -5,6 +5,7 @@ Created on Thu Jul 10 16:52:11 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from model.environment.Environment import BaseEnvironment
 from model.quantity.Measure import BaseMeasure
 from .PropertyCollection import ConditionalProperty
 
@@ -49,17 +50,17 @@ class PromoterFunctionality(BaseFunctionality):
         super().__init__(name)
         self.properties['strength'] = ConditionalProperty('strength')
     
-    def strength(self, conditions: set[BaseMeasure] = None) -> BaseMeasure:
+    def strength(self, environment: BaseEnvironment = None) -> BaseMeasure:
         """
         Get the transcriptional strength of a promoter.
         
         Parameters
         ----------
-        conditions : set[Measure], optional
+        environment : BaseEnvironment, optional
             The experimental conditions under which the strength is determined.
             The default is None, i.e. use the default experimental condition.
         """
-        return self.properties['strength'].getProperty(conditions)
+        return self.properties['strength'].getProperty(environment)
 
 class RbsFunctionality(BaseFunctionality):
     """
@@ -82,17 +83,17 @@ class RbsFunctionality(BaseFunctionality):
         super().__init__(name)
         self.properties['strength'] = ConditionalProperty('strength')
     
-    def strength(self, conditions: set[BaseMeasure] = None) -> BaseMeasure:
+    def strength(self, environment: BaseEnvironment = None) -> BaseMeasure:
         """
         Get the translational strength of a promoter.
         
         Parameters
         ----------
-        conditions : set[Measure], optional
+        environment : BaseEnvironment, optional
             The experimental conditions under which the strength is determined.
             The default is None, i.e. use the default experimental condition.
         """
-        return self.properties['strength'].getProperty(conditions)
+        return self.properties['strength'].getProperty(environment)
 
 class Terminator(BaseFunctionality):
     """
@@ -114,14 +115,14 @@ class Terminator(BaseFunctionality):
         super().__init__(name)
         self.properties['strength'] = ConditionalProperty('strength')
     
-    def strength(self, conditions: set[BaseMeasure] = None) -> BaseMeasure:
+    def strength(self, environment: BaseEnvironment = None) -> BaseMeasure:
         """
         Get the terminational strength of a promoter.
         
         Parameters
         ----------
-        conditions : set[Measure], optional
+        environment : BaseEnvironment, optional
             The experimental conditions under which the strength is determined.
             The default is None, i.e. use the default experimental condition.
         """
-        return self.properties['strength'].getProperty(conditions)
+        return self.properties['strength'].getProperty(environment)

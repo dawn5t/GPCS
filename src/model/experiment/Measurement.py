@@ -5,6 +5,7 @@ Created on Thu Jul 10 15:26:18 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from model.environment.Environment import BaseEnvironment
 from model.quantity.Measure import BaseMeasure
 from model.part.Part import BasePart
 
@@ -14,7 +15,7 @@ class BaseMeasurement:
     The base class of experimental records.
     """
     def __init__(self, ID: str, part: BasePart, result: BaseMeasure, 
-                 conditions: set[BaseMeasure] = None):        
+                 environment: BaseEnvironment = None):        
         """
         Initialize a BaseMeasurement object.
 
@@ -26,14 +27,14 @@ class BaseMeasurement:
             The genetic part associated with the measurement.
         result : BaseMeasure
             The measured value of a physical quantity.
-        conditions : set[BaseMeasure], optional
+        environment : BaseEnvironment, optional
             The experimental conditions under which the measurement was taken.
             The default is None, i.e. no known conditions.
         """
         self.ID = ID
         self.part = part
         self.result = result
-        self.conditions: set[BaseMeasure] = conditions or set()
+        self.environment = environment or BaseEnvironment()
     
     def __eq__(self, other: object) -> bool:
         """
@@ -51,4 +52,4 @@ class BaseMeasurement:
         """
         return self.part == other.part and \
                self.result == other.result and \
-               self.conditions == other.condition
+               self.environment == other.environment
