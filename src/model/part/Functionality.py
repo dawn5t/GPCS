@@ -14,14 +14,15 @@ class BaseFunctionality:
     """
     The base class of part functionality.
     """
-    def __init__(self, name: str):
+    def __init__(self, name: str = ''):
         """
         Initialize a BaseFunctionality object.
 
         Parameters
         ----------
-        name : str
+        name : str, optional
             The name of the functionality.
+            The default is an empty string, i.e. unknown type of functionality.
 
         Returns
         -------
@@ -48,7 +49,7 @@ class PromoterFunctionality(BaseFunctionality):
         None.
         """
         super().__init__(name)
-        self.properties['strength'] = ConditionalProperty('strength')
+        self.properties['strength'] = ConditionalProperty('strength', dict())
     
     def strength(self, environment: BaseEnvironment = None) -> BaseMeasure:
         """
@@ -81,7 +82,7 @@ class RbsFunctionality(BaseFunctionality):
         None.
         """
         super().__init__(name)
-        self.properties['strength'] = ConditionalProperty('strength')
+        self.properties['strength'] = ConditionalProperty('strength', dict())
     
     def strength(self, environment: BaseEnvironment = None) -> BaseMeasure:
         """
@@ -95,7 +96,7 @@ class RbsFunctionality(BaseFunctionality):
         """
         return self.properties['strength'].getProperty(environment)
 
-class Terminator(BaseFunctionality):
+class TerminatorFunctionality(BaseFunctionality):
     """
     The functionality class for promoters.
     """
@@ -113,7 +114,7 @@ class Terminator(BaseFunctionality):
         None.
         """
         super().__init__(name)
-        self.properties['strength'] = ConditionalProperty('strength')
+        self.properties['strength'] = ConditionalProperty('strength', dict())
     
     def strength(self, environment: BaseEnvironment = None) -> BaseMeasure:
         """

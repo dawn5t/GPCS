@@ -6,7 +6,6 @@ Created on Thu Jul 10 19:09:44 2025
 """
 
 from model.quantity.Measure import BaseMeasure
-from .Part import BasePart
 
 
 class BaseProperty:
@@ -35,7 +34,7 @@ class RelativeProperty(BaseProperty):
     """
     The class for relative part properties.
     """
-    def __init__(self, name: str, value: BaseMeasure, reference: BasePart):
+    def __init__(self, name: str, value: BaseMeasure, referenceID: int):
         """
         Initialize a RelativeProperty object.
 
@@ -45,12 +44,12 @@ class RelativeProperty(BaseProperty):
             The name of the functionality.
         value : BaseMeasure
             The value of the property.
-        reference: BasePart
-            The reference part used to derive the property value.
+        reference: int
+            The identity of a reference part used to derive the property value.
 
         Returns
         -------
         None.
         """
         super().__init__(name)
-        self.reference = reference
+        self.referenceID = referenceID
