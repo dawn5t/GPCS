@@ -7,6 +7,7 @@ Created on Fri Jul 18 21:33:02 2025
 
 from model.experiment.Experiment import BaseExperiment
 from .Part import BasePart
+from .PropertyCollectionFactory import ConditionalPropertyFactory
 
 
 class BaseCalibrator:
@@ -25,11 +26,35 @@ class BaseCalibrator:
         part : BasePart
             A genetic part to calibrate.
         experiments : list[BaseExperiment]
-            A list of experiment based on which the functionality of the part 
+            A list of experiments based on which the functionality of the part 
             shall be calibrated.
 
         Returns
         -------
         None.
         """
-        pass
+        # Get all measurements associated with the part
+        measurements = [Y for X in experiments for Y in X.records.values() 
+                        if Y.part == part]
+        
+        # Get the name of all properties to be calibrated
+        factory = ConditionalPropertyFactory()
+        measureNames = set(X.result.name for X in measurements)
+        propertyNames = factory.namesFromMeasurements(measureNames)
+        
+        # Calibrate the property one-by-one
+        for name in propertyNames:
+            relevantMeasurements = [[Y for Y in measurements 
+                                     if Y.result.name == X] 
+                                    for X in measureNames]
+            if name in part.functionality.properties.keys():
+                # Update the existing property
+                oldProperty = part.functionality.properties[name]
+                newProperty = \
+                    factory.updateFromMeasurements(oldProperty, 
+                                                   relevantMeasurements)
+            else:
+                # Create a new property
+                newProperty = \
+                    factory.createFromMeasurements(relevantMeasurements)
+            part.functionality.properties[name] = newProperty
