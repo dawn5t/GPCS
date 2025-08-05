@@ -7,14 +7,13 @@ Created on Thu Jul 10 15:26:18 2025
 
 from model.environment.Environment import BaseEnvironment
 from model.quantity.Measure import BaseMeasure
-from model.part.Part import BasePart
 
 
 class BaseMeasurement:
     """
     The base class of experimental records.
     """
-    def __init__(self, ID: str, part: BasePart, result: BaseMeasure, 
+    def __init__(self, ID: str, result: BaseMeasure, partID: int = None, 
                  environment: BaseEnvironment = None):        
         """
         Initialize a BaseMeasurement object.
@@ -23,16 +22,17 @@ class BaseMeasurement:
         ----------
         ID : str
             The identity of the measurement.
-        part : BasePart
-            The genetic part associated with the measurement.
         result : BaseMeasure
             The measured value of a physical quantity.
+        partID : int, optional
+            The identity of a genetic part associated with the measurement.
+            The default is None, i.e. no associated genetic part.
         environment : BaseEnvironment, optional
             The experimental conditions under which the measurement was taken.
             The default is None, i.e. no known conditions.
         """
         self.ID = ID
-        self.part = part
+        self.partID = partID
         self.result = result
         self.environment = environment or BaseEnvironment()
     
@@ -50,6 +50,6 @@ class BaseMeasurement:
         bool
             Whether the object equals to the given object.
         """
-        return self.part == other.part and \
+        return self.partID == other.partID and \
                self.result == other.result and \
                self.environment == other.environment
