@@ -10,7 +10,7 @@ from model.quantity.Measure import BaseMeasure
 
 class BaseEnvironment:
     """
-    The base class of combinations of experimental conditions (environment).
+    The base class of combinations of environmental conditions.
     """
     def __init__(self, conditions: set[BaseMeasure] = None, 
                  name: str = ''):
@@ -49,6 +49,25 @@ class BaseEnvironment:
         """
         return self.conditions == other.conditions
     
+    def __getitem__(self, key: str) -> BaseMeasure:
+        """
+        Get an environmental condition by its name.
+
+        Parameters
+        ----------
+        key : str
+            The name of an environmental condition.
+
+        Returns
+        -------
+        BaseMeasure
+            The corresponding physical quantity.
+        """
+        value = next(iter((X for X in self.conditions if X.name == key)), None)
+        if value is None:
+            raise ValueError('condition "{}" not found'.format(key))
+        return value
+    
     def __hash__(self) -> int:
         """
         Determine the hash value for the object.
@@ -58,4 +77,39 @@ class BaseEnvironment:
         int
             The hash value for the current state of the object.
         """
-        return hash(self.conditions)
+        return hash(tuple(sorted(hash(X) for X in self.conditions)))
+    
+    def conditionNames(self) -> list[str]:
+        """
+        Get the name of associated environmental conditions.
+
+        Returns
+        -------
+        list[str]
+            The name of all environmental conditions.
+        """
+        return sorted(set(X.name for X in self.conditions))
+    
+    def getCondition(self, name: str, default: object = None) -> BaseMeasure:
+        """
+        Get an environmental condition by its name.
+
+        Parameters
+        ----------
+        name : str
+            The name of an environmental condition.
+        default : object, optional
+            The default value to return when the specified condition does not 
+            exist. 
+            The default is None, i.e. a BaseMeasure object initialized with 
+            the specified **name**, a NoneType **value** and empty **unit**.
+
+        Returns
+        -------
+        BaseMeasure
+            The corresponding physical quantity.
+        """
+        value = next(iter((X for X in self.conditions if X.name == name)),None)
+        if value is None:
+            return BaseMeasure(name, None)
+        return value

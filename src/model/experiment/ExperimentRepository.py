@@ -8,8 +8,10 @@ Created on Fri Jul 18 22:00:14 2025
 import os
 from infrastructure.database.StaticResource import ExperimentDB
 from infrastructure.file.Metafile import BaseMetafile
+from model.environment.EnvironmentFactory import BaseEnvironmentFactory
 from .Experiment import BaseExperiment
 from .ExperimentException import ExperimentNotFoundException
+from .MeasurementFactory import BaseMeasurementFactory
 
 
 class BaseExperimentRepository:
@@ -17,6 +19,8 @@ class BaseExperimentRepository:
     The base class of repositories for BaseExperiment.
     """
     metaFilename = 'meta.txt'
+    environmentFilename = 'environment.tsv'
+    resultFilename = 'result.tsv'
     
     def __init__(self, database: ExperimentDB):
         """
@@ -83,23 +87,36 @@ class BaseExperimentRepository:
         """
         if not self.exists(ID):
             raise ExperimentNotFoundException(ID)
-        
         dataDir = self.database.dataDirectory(ID)
+        
+        # Read the metadata
         metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
         metaInformation = metaFile.get(['name', 'date', 'author'])
-        
         experiment = BaseExperiment(ID, name = metaInformation['name'], 
                                     date = metaInformation['date'], 
                                     author = metaInformation['author'])
+        
+        # Read the associated environmental conditions
+        environmentFilename = os.path.join(dataDir, self.environmentFilename)
+        environmentMap = dict(enumerate(BaseEnvironmentFactory.
+                                        createFromFile(environmentFilename)))
+        
+        # Read the meaurement results
+        resultFilename = os.path.join(dataDir, self.resultFilename)
+        experiment.records = {X.ID: X 
+                              for X in 
+                              BaseMeasurementFactory.
+                              createFromFile(resultFilename, environmentMap)}
+        
         return experiment
     
-    def deposit(self, part: BaseExperiment) -> int:
+    def deposit(self, experiment: BaseExperiment) -> int:
         """
         Deposit a genetic part into the database
 
         Parameters
         ----------
-        part : BaseExperiment
+        experiment : BaseExperiment
             An experiment dataset to deposit.
 
         Returns
@@ -113,5 +130,20 @@ class BaseExperimentRepository:
         
         dataDir = self.database.dataDirectory(ID)
         os.mkdir(dataDir)
+        
+        # Write the metadata
+        metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
+        metaFile.put({'name': experiment.name, 'date': experiment.date, 
+                      'author': experiment.author})
+        
+        # Write the meaurement results
+        resultFilename = os.path.join(dataDir, self.resultFilename)
+        measurements = sorted(experiment.records.values(), key = lambda X:X.ID)
+        environments = BaseMeasurementFactory.dumpToDataFile(measurements, 
+                                                             resultFilename)
+        
+        # Write the associated environmental conditions
+        environmentFilename = os.path.join(dataDir, self.environmentFilename)
+        BaseEnvironmentFactory.dumpToDataFile(environments,environmentFilename)
         
         return ID
