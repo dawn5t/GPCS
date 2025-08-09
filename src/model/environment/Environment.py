@@ -47,7 +47,8 @@ class BaseEnvironment:
         bool
             Whether the object equals to the given object.
         """
-        return self.conditions == other.conditions
+        return type(other) == BaseEnvironment and \
+               self.conditions == other.conditions
     
     def __getitem__(self, key: str) -> BaseMeasure:
         """

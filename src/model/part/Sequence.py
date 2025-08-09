@@ -45,7 +45,8 @@ class PartSequence:
         bool
             Whether the object equals to the given object.
         """
-        return self.sequence == other.sequence and \
+        return type(other) == PartSequence and \
+               self.sequence == other.sequence and \
                self.start == other.start
     
     def __getitem__(self, position: int) -> str:

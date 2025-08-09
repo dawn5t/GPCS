@@ -42,7 +42,8 @@ class BaseMeasure:
         bool
             Whether the object equals to the given object.
         """
-        return self.name == other.name and \
+        return type(other) == BaseMeasure and \
+               self.name == other.name and \
                self.value == other.value and \
                self.unit == other.unit
     

@@ -50,6 +50,7 @@ class BaseMeasurement:
         bool
             Whether the object equals to the given object.
         """
-        return self.partID == other.partID and \
+        return type(other) == BaseMeasurement and \
+               self.partID == other.partID and \
                self.result == other.result and \
                self.environment == other.environment
