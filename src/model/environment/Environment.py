@@ -48,7 +48,8 @@ class BaseEnvironment:
             Whether the object equals to the given object.
         """
         return type(other) == BaseEnvironment and \
-               self.conditions == other.conditions
+               len(self.conditions) == len(other.conditions) and \
+               all(X in other.conditions for X in self.conditions)
     
     def __getitem__(self, key: str) -> BaseMeasure:
         """
@@ -79,6 +80,34 @@ class BaseEnvironment:
             The hash value for the current state of the object.
         """
         return hash(tuple(sorted(hash(X) for X in self.conditions)))
+    
+    @classmethod
+    def fromDict(ClassType, classData: dict):
+        """
+        Deserialize a dictionary to a BaseEnvironment object.
+
+        Returns
+        -------
+        BaseMeasure
+            A BaseEnvironment object constructed from the given dictionary.
+        """
+        return ClassType({BaseMeasure.fromDict(X) 
+                          for X in classData.get('conditions', [])}, 
+                         name = classData.get('name', None))
+    
+    def toDict(self) -> dict:
+        """
+        Serialize the object to a dictionary.
+
+        Returns
+        -------
+        str
+            A dictionary containing the class data.
+        """
+        return {'name': self.name, 
+                'conditions': [X.toDict() 
+                               for X in sorted(self.conditions, 
+                                               key = lambda Y: Y.name)]}
     
     def conditionNames(self) -> list[str]:
         """

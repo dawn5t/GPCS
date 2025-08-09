@@ -57,3 +57,27 @@ class BaseMeasure:
             The hash value for the current state of the object.
         """
         return hash((self.name, hash(self.value), self.unit))
+    
+    @classmethod
+    def fromDict(ClassType, classData: dict):
+        """
+        Deserialize a dictionary to a BaseMeasure object.
+
+        Returns
+        -------
+        BaseMeasure
+            A BaseMeasure object constructed from the given dictionary.
+        """
+        return ClassType(classData['name'], classData.get('value', None), 
+                         classData.get('unit', ''))
+    
+    def toDict(self) -> dict:
+        """
+        Serialize the object to a dictionary.
+
+        Returns
+        -------
+        str
+            A dictionary containing the class data.
+        """
+        return {'name': self.name, 'value': self.value, 'unit': self.unit}
