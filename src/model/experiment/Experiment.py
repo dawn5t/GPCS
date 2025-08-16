@@ -53,3 +53,15 @@ class BaseExperiment:
         if record.ID in self.records:
             raise RecordIdDuplicatedException(self.ID, record.ID)
         self.records[record.ID] = record
+    
+    def associatedParts(self) -> list[int]:
+        """
+        Get the identity of the genetic parts associated with the experiment.
+
+        Returns
+        -------
+        list[int]
+            The identity of all genetic parts associated with the experiment.
+        """
+        partIDs = [X.partID for X in self.records]
+        return sorted(set(partIDs), key = lambda X: partIDs.index(X))
