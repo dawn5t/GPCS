@@ -33,7 +33,7 @@ class BasePart:
         self.ID = ID
         self.functionality = functionality
         self.name = name
-        self.sequence = sequence or PartSequence()
+        self.sequence = sequence if sequence is not None else PartSequence()
         self.referenceID = referenceID
     
     def __eq__(self, other: object) -> bool:
