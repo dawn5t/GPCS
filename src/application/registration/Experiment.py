@@ -106,12 +106,12 @@ class ExperimentFileRegistration(FileRegistration):
         """
         Overrides FileRegistration.registerFiles()
         """
-        result = ExperimentFileRegistrationResult(formatName)
+        result = ExperimentFileRegistrationResult(0)
         
         metadataEntries = self.metadata(formatName)
         if any(not any(ID == X.ID for X in metadataEntries) 
                for ID in metadata.keys()):
-            return []
+            return result
         
         matchedMetadata = {}
         for ID, value in metadata.items():
