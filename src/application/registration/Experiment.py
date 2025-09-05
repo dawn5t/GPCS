@@ -144,10 +144,13 @@ class ExperimentFileRegistration(FileRegistration):
             The result of registration.
         """
         result = ExperimentFileRegistrationResult(0)
-        if 'targetSections' == '':
+        if metadata.get('name', '') == '':
+            result.message = 'missing dataset name'
+            return result
+        if metadata.get('targetSections', '') == '':
             result.message = 'missing experimental targets in the XTSV file'
             return result
-        if 'partIdSection' == '':
+        if metadata.get('partIdSection') == '':
             result.message = 'missing part identities in the XTSV file'
             return result
         
