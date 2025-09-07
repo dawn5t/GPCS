@@ -9,6 +9,7 @@ from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import PartDB
 from model.part.PartFactory import BasePartFactory
 from model.part.PartRepository import BasePartRepository
+from .File import BaseMetadataEntry, FileRegistration
 from .Result import BaseRegistrationResult
 
 
@@ -23,7 +24,7 @@ class PartsRegistrationResult(BaseRegistrationResult):
         Parameters
         ----------
         ID : int
-            An integer representing the identity of the registered dataset, 
+            An integer representing the identity of the registered part, 
             required when retrieving them from the database.
         successful : bool, optional
             Whether the registration succeeded.
@@ -94,7 +95,7 @@ class PartRegistration:
             The result of registration.
         """
         result = PartsRegistrationResult(0)
-        if functionality not in ('promoter', 'RBS', 'terminator'):
+        if functionality not in BasePartFactory.availableFunctionality():
             result.message = 'invalid part functionliaty'
             return result
         
@@ -112,6 +113,132 @@ class PartRegistration:
         # Deposit the parts into repository
         repository = BasePartRepository(self.partDB)
         result.IDs = [repository.deposit(X) for X in parts]
+        
+        result.setSuccessful()
+        return result
+
+class PartFileRegistration(FileRegistration):
+    """
+    The service class for registering genetic parts from files.
+    """
+    def __init__(self, config: BaseServiceConfig = None):
+        """
+        Initialize a PartFileRegistration object.
+
+        Parameters
+        ----------
+        config : BaseServiceConfig, optional
+            An instance of the service configuration.
+            The default is None, i.e. use the default configuration.
+
+        Returns
+        -------
+        None.
+        """
+        self.config = config or BaseServiceConfig()
+        self.partDB = PartDB(self.config.staticResource)
+    
+    def availableFormat(self) -> list:
+        """
+        Overrides FileRegistration.availableFormat()
+        """
+        return ['Genbank']
+    
+    def defaultSuffixes(self, formatName: str) -> list:
+        """
+        Overrides FileRegistration.defaultSuffixes()
+        """
+        if formatName == 'Genbank':
+            return ['.gb']
+        else:
+            return []
+    
+    def metadata(self, formatName: str) -> list:
+        """
+        Overrides FileRegistration.metadata()
+        """
+        entries = [BaseMetadataEntry(1, 'name', 'name', str, True, '')]
+        if formatName == 'Genbank':
+            entries += [
+                BaseMetadataEntry(2, 'qualifierKey', 
+                                  'key of the qualifier specific to the part', 
+                                  str, False, 'label'), 
+                BaseMetadataEntry(3, 'functionality', 
+                                  'functionality of the part', 
+                                  str, True, ''), 
+                BaseMetadataEntry(4, 'startPosition', 
+                                  'start position of the part', 
+                                  int, False, None), 
+                BaseMetadataEntry(5, 'referenceID', 
+                                  'unique identifier referred by the part', 
+                                  str, False, '')
+            ]
+        return entries
+    
+    def registerFiles(self, formatName: str, filenames: list[str], 
+                      metadata: dict[str, object]) -> PartsRegistrationResult:
+        """
+        Overrides FileRegistration.registerFiles()
+        """
+        result = PartsRegistrationResult(0)
+        
+        metadataEntries = self.metadata(formatName)
+        if any(not any(ID == X.ID for X in metadataEntries) 
+               for ID in metadata.keys()):
+            return result
+        
+        matchedMetadata = {}
+        for ID, value in metadata.items():
+            for entry in metadataEntries:
+                if entry.ID == ID:
+                    matchedMetadata[entry.argumentName] = value
+                    break
+        
+        if formatName == 'Genbank' and len(filenames) > 0:
+            result = self.registerGenbank(filenames[0], matchedMetadata)
+        
+        return result
+    
+    def registerGenbank(self, filename: str, metadata: dict[str, object]) \
+                       -> PartsRegistrationResult:
+        """
+        Register a genetic part from a Genbank file.
+
+        Parameters
+        ----------
+        xtsvFilename : str
+            The path to a Genbank file containing the sequence and annotations 
+            of a genetic part.
+        metadata : dict[str, object]
+            A dict of key-value pairs representing IDs and values of 
+            the required meta-information about the file.
+
+        Returns
+        -------
+        ExperimentFileRegistrationResult
+            The result of registration.
+        """
+        result = PartsRegistrationResult(0)
+        if metadata.get('name', '') == '':
+            result.message = 'missing part name'
+            return result
+        if metadata.get('functionality', '') not in \
+           BasePartFactory.availableFunctionality():
+            result.message = 'invalid part functionality'
+            return result
+        
+        # Create a new part
+        part = BasePartFactory.createFromGenbank(filename, 
+                                                 metadata['functionality'], 
+                                                 metadata['name'], 
+                                                 metadata['qualifierKey'], 
+                                                 metadata['startPosition'], 
+                                                 metadata['referenceID'])
+        
+        # Deposit the genetic part into repository
+        repository = BasePartRepository(self.partDB)
+        ID = repository.deposit(part)
+        result.ID = ID
         
         result.setSuccessful()
         return result

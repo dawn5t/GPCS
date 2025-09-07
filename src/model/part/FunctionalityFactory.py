@@ -20,6 +20,18 @@ class BaseFunctionalityFactory:
     The base class of factories for BaseFunctionality.
     """
     @staticmethod
+    def availableFunctionality() -> list[str]:
+        """
+        Get the supported functionalities.
+
+        Returns
+        -------
+        list[str]
+            A list of string representing the supported functionalities.
+        """
+        return ['promoter', 'RBS', 'terminator']
+    
+    @staticmethod
     def createFromName(name: str) -> BaseFunctionality:
         """
         Create a BaseFunctionality object based on the functionality name.
