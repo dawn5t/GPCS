@@ -171,3 +171,4 @@ class BaseMetafile:
         metaFile = open(self.filename, 'w')
         metaFile.writelines('{}={}\n'.format(key, self.serialize(value)) 
                             for key, value in values.items())
+        metaFile.close()
