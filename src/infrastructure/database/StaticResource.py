@@ -105,6 +105,13 @@ class BaseStaticResource:
         else:
             return 1
 
+class ContextDB(BaseStaticResource):
+    """
+    The class of database for genetic contexts
+    """
+    def __init__(self, config = BaseDatabaseConfig()):
+        super().__init__(config, 'context')
+
 class ExperimentDB(BaseStaticResource):
     """
     The class of database for experiment datasets
