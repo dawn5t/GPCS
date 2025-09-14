@@ -47,7 +47,7 @@ class BaseEnvironment:
         bool
             Whether the object equals to the given object.
         """
-        return type(other) == BaseEnvironment and \
+        return isinstance(other, BaseEnvironment) and \
                len(self.conditions) == len(other.conditions) and \
                all(X in other.conditions for X in self.conditions)
     

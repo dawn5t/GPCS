@@ -50,7 +50,7 @@ class BasePart:
         bool
             Whether the object equals to the given object.
         """
-        return type(other) == BasePart and \
+        return isinstance(other, BasePart) and \
                self.name == other.name and \
                self.sequence == other.sequence and \
                self.referenceID == other.referenceID
