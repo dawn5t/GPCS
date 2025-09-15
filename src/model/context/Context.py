@@ -60,7 +60,7 @@ class BaseContext:
         bool
             Whether the object equals to the given object.
         """
-        return isinstance(other, BaseContext) and \
+        return isinstance(other, self.__class__) and \
                self.contextType == other.contextType and \
                self.host == other.host and \
                self.name == other.name and \

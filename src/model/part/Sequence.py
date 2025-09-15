@@ -45,7 +45,7 @@ class PartSequence:
         bool
             Whether the object equals to the given object.
         """
-        return isinstance(other, PartSequence) and \
+        return isinstance(other, self.__class__) and \
                self.sequence == other.sequence and \
                self.start == other.start
     

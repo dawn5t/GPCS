@@ -52,8 +52,7 @@ class TranslationalContext(BaseContext):
         bool
             Whether the object equals to the given object.
         """
-        return super().__eq__(other) and \
-               isinstance(other, TranslationalContext)
+        return super().__eq__(other) and isinstance(other, self.__class__)
     
     @classmethod
     def fromDict(ClassType, classData: dict):

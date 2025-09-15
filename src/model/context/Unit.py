@@ -44,7 +44,7 @@ class BaseUnit:
         bool
             Whether the object equals to the given object.
         """
-        return isinstance(other, BaseUnit) and \
+        return isinstance(other, self.__class__) and \
                self.name == other.name and \
                self.referenceID == other.referenceID and \
                self.children == other.children
@@ -124,7 +124,7 @@ class TranscriptionUnit(BaseUnit):
         bool
             Whether the object equals to the given object.
         """
-        return isinstance(other, TranscriptionUnit) and super().__eq__(other)
+        return isinstance(other, self.__class__) and super().__eq__(other)
     
     @classmethod
     def fromDict(ClassType, classData: dict):
@@ -190,7 +190,7 @@ class TranslationUnit(BaseUnit):
         bool
             Whether the object equals to the given object.
         """
-        return isinstance(other, TranslationUnit) and super().__eq__(other)
+        return isinstance(other, self.__class__) and super().__eq__(other)
     
     @classmethod
     def fromDict(ClassType, classData: dict):
