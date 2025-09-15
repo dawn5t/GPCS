@@ -54,6 +54,18 @@ class BaseExperiment:
             raise RecordIdDuplicatedException(self.ID, record.ID)
         self.records[record.ID] = record
     
+    def associatedContext(self) -> list[int]:
+        """
+        Get the identity of the contexts associated with the experiment.
+
+        Returns
+        -------
+        list[int]
+            The identity of all contexts associated with the experiment.
+        """
+        contextIDs = [X.gene.contextID for X in self.records]
+        return sorted(set(contextIDs), key = lambda X: contextIDs.index(X))
+    
     def associatedParts(self) -> list[int]:
         """
         Get the identity of the genetic parts associated with the experiment.

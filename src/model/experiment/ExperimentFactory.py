@@ -17,7 +17,8 @@ class BaseExperimentFactory:
     @staticmethod
     def createFromXtsvFile(xtsvFilename: str, targetTableNames: list[str], 
                            conditionTableNames: list[str], 
-                           partIdTableNames: list[str] = None,
+                           partIdTableNames: list[str] = None, 
+                           contextIdTableName: str = None, 
                            recordIdTableName: str = None) -> BaseExperiment:
         """
         Create a BaseExperiment object from an XTSV file.
@@ -33,6 +34,10 @@ class BaseExperimentFactory:
         partIdTableNames : list[str] or NoneType, optional
             The name of the tables containing the identity of associated 
             genetic parts.
+            The default is None, i.e. no identity information is available.
+        contextIdTableName : str or NoneType, optional
+            The name of the table containing the identity of associated 
+            genetic contexts.
             The default is None, i.e. no identity information is available.
         recordIdTableName : str or NoneType, optional
             The name of the table containing the identity of each experimental  
@@ -52,6 +57,8 @@ class BaseExperimentFactory:
         conditionTables = [X for X in tables if X.name in conditionTableNames]
         partIdTables = [next(iter(Y for Y in tables if Y.name == X), None) 
                         for X in partIdTableNames]
+        contextIdTable = next(iter(X for X in tables 
+                                   if X.name == contextIdTableName), None)
         recordIdTable = next(iter(X for X in tables 
                                   if X.name == recordIdTableName), None)
         
@@ -60,5 +67,6 @@ class BaseExperimentFactory:
             TabularMeasurementFactory.createFromXtsv(targetTables, 
                                                      conditionTables, 
                                                      partIdTables, 
+                                                     contextIdTable, 
                                                      recordIdTable)
         return experiment

@@ -6,7 +6,9 @@ Created on Sat Aug  9 16:05:51 2025
 """
 
 from infrastructure.config.Service import BaseServiceConfig
-from infrastructure.database.StaticResource import ExperimentDB, PartDB
+from infrastructure.database.StaticResource import \
+    ContextDB, ExperimentDB, PartDB
+from model.context.ContextRepository import BaseContextRepository
 from model.experiment.ExperimentRepository import BaseExperimentRepository
 from model.experiment.ExperimentFactory import BaseExperimentFactory
 from model.part.PartRepository import BasePartRepository
@@ -60,6 +62,7 @@ class ExperimentFileRegistration(FileRegistration):
         None.
         """
         self.config = config or BaseServiceConfig()
+        self.contextDB = ContextDB(self.config.staticResource)
         self.experimentDB = ExperimentDB(self.config.staticResource)
         self.partDB = PartDB(self.config.staticResource)
     
@@ -93,8 +96,11 @@ class ExperimentFileRegistration(FileRegistration):
                                   list, True, []), 
                 BaseMetadataEntry(4, 'partIdSections', 
                                   'section name for genetic part IDs', 
-                                  list, True, []), 
-                BaseMetadataEntry(5, 'conditionSections', 
+                                  list, False, []), 
+                BaseMetadataEntry(5, 'contextIdSection', 
+                                  'section name for genetic context ID', 
+                                  str, True, ''), 
+                BaseMetadataEntry(6, 'conditionSections', 
                                   'section name for experimental conditions', 
                                   list, False, [])
             ]
@@ -150,8 +156,8 @@ class ExperimentFileRegistration(FileRegistration):
         if metadata.get('targetSections', '') == '':
             result.message = 'missing experimental targets in the XTSV file'
             return result
-        if metadata.get('partIdSections') == []:
-            result.message = 'missing part identities in the XTSV file'
+        if metadata.get('contextIdSection', '') == '':
+            result.message = 'missing context identities in the XTSV file'
             return result
         
         # Create a new experiment dataset
@@ -160,17 +166,27 @@ class ExperimentFileRegistration(FileRegistration):
                                                 metadata['targetSections'], 
                                                 metadata['conditionSections'], 
                                                 metadata['partIdSections'], 
+                                                metadata['contextIdSection'], 
                                                 metadata['recordIdSection'])
+        
+        # Check for the validity of context identities
+        contextRepository = BaseContextRepository(self.contextDB)
+        nonexistentIDs = [X for X in experiment.associatedContext() 
+                          if X is not None and not contextRepository.exists(X)]
+        if len(nonexistentIDs) > 0:
+            result.message = \
+                'contexts of following identity not found in the database: {}'.\
+                format(','.join(str(X) for X in nonexistentIDs))
+            return result
         
         # Check for the validity of part identities
         partRepository = BasePartRepository(self.partDB)
-        nonexistentPartIDs = [X for X in experiment.associatedParts() 
-                              if X is not None and 
-                                 not partRepository.exists(X)]
-        if len(nonexistentPartIDs) > 0:
+        nonexistentIDs = [X for X in experiment.associatedParts() 
+                          if X is not None and not partRepository.exists(X)]
+        if len(nonexistentIDs) > 0:
             result.message = \
                 'parts of following identity not found in the database: {}'.\
-                format(','.join(str(X) for X in nonexistentPartIDs))
+                format(','.join(str(X) for X in nonexistentIDs))
             return result
         
         # Deposit the experiment dataset into repository

@@ -32,13 +32,17 @@ class BaseGeneFactory:
         """
         dataFile = BaseTabularfile(dataFilename)
         columnNames = dataFile.columnNames()
-        missingColumnNames = [X for X in ('partIDs',) if X not in columnNames]
+        missingColumnNames = [X for X in ('contextID', 'partIDs') 
+                              if X not in columnNames]
         if len(missingColumnNames) > 0:
             raise ValueError('missing column "{}" in data file "{}"'.
                              format(', '.join(missingColumnNames), 
                                     dataFilename))
+        
+        contextIdColumnIndex = columnNames.index('contextID')
         partIDsColumnIndex = columnNames.index('partIDs')
-        return [BaseGene(set(json.loads(X[partIDsColumnIndex]))) 
+        return [BaseGene(X[contextIdColumnIndex], 
+                         set(json.loads(X[partIDsColumnIndex]))) 
                 for X in dataFile.getByRow(1)]
     
     @staticmethod
@@ -59,6 +63,8 @@ class BaseGeneFactory:
         """
         dataFile = open(dataFilename, 'w')
         
-        dataFile.write('partIDs\n')
-        dataFile.write('\n'.join(json.dumps(list(X.partIDs)) for X in genes))
+        dataFile.write('contextID\tpartIDs\n')
+        dataFile.write('\n'.join('{}\t{}'.format(X.contextID, 
+                                                 json.dumps(list(X.partIDs))) 
+                                 for X in genes))
         dataFile.close()

@@ -21,6 +21,7 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
     def createFromXtsv(targetTables: list[XtsvTable], 
                        conditionTables: list[XtsvTable], 
                        partIdTables: list[XtsvTable] = None, 
+                       contextIdTable: XtsvTable = None, 
                        recordIdTable: XtsvTable = None) \
                       -> list[BaseMeasurement]:
         """
@@ -35,6 +36,10 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
         partIdTables : list[XtsvTable] or NoneType, optional
             A list of XtsvTable objects containing the identity of associated 
             genetic parts.
+            The default is None, i.e. no identity information is available.
+        contextIdTable : XtsvTable or NoneType, optional
+            An XtsvTable object containing the identity of associated genetic 
+            context.
             The default is None, i.e. no identity information is available.
         recordIdTable : XtsvTable or NoneType, optional
             An XtsvTable object containing the identity of each experimental 
@@ -72,6 +77,13 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
                     conditionMap[recordIDs[i]] = set()
                 conditionMap[recordIDs[i]].add(measure)
         
+        # Gather context identities
+        contextMap: dict[str, int] = {}
+        if contextIdTable is not None:
+            cells = [Y for X in contextIdTable.values for Y in X]
+            for i, cell in enumerate(cells):
+                contextMap[recordIDs[i]] = cell.value
+        
         # Gather part identities
         partsMap: dict[str, set[int]] = {}
         if partIdTables is not None:
@@ -84,8 +96,9 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
         
         # Associate measured quantities with parts and experimental conditions
         for measurement in measurements:
-            if measurement.ID in partsMap:
-                measurement.gene = BaseGene(partsMap[measurement.ID])
+            if measurement.ID in contextMap:
+                partIDs = partsMap.get(measurement.ID, set())
+                measurement.gene = BaseGene(contextMap[measurement.ID],partIDs)
             measurement.environment = \
                     BaseEnvironment(conditionMap[measurement.ID])
         

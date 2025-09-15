@@ -10,12 +10,15 @@ class BaseGene:
     """
     The base class for genetic materials used in experiements.
     """
-    def __init__(self, partIDs: set[int]):
+    def __init__(self, contextID: int, partIDs: set[int]):
         """
         Initialize a BaseGene object.
 
         Parameters
         ----------
+        contextID : int
+            The identity of a genetic context in which genetic parts were 
+            characterized in a measurement.
         partIDs : set[int]
             The identity of a collection of genetic parts characterized 
             in a measurement.
@@ -24,6 +27,7 @@ class BaseGene:
         -------
         None.
         """
+        self.contextID = contextID
         self.partIDs = partIDs
     
     def __eq__(self, other: object) -> bool:
@@ -41,6 +45,7 @@ class BaseGene:
             Whether the object equals to the given object.
         """
         return isinstance(other, self.__class__) and \
+               self.contextID == other.contextID and \
                self.partIDs == other.partIDs
     
     def __hash__(self) -> int:
@@ -52,4 +57,4 @@ class BaseGene:
         int
             The hash value for the current state of the object.
         """
-        return hash(tuple(sorted(self.partIDs)))
+        return hash((self.contextID, tuple(sorted(self.partIDs))))
