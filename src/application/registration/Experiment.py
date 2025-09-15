@@ -91,10 +91,10 @@ class ExperimentFileRegistration(FileRegistration):
                 BaseMetadataEntry(3, 'targetSections', 
                                   'section name for measurement targets', 
                                   list, True, []), 
-                BaseMetadataEntry(4, 'partIdSection', 
+                BaseMetadataEntry(4, 'partIdSections', 
                                   'section name for genetic part IDs', 
-                                  str, True, 'ID'), 
-                BaseMetadataEntry(7, 'conditionSections', 
+                                  list, True, []), 
+                BaseMetadataEntry(5, 'conditionSections', 
                                   'section name for experimental conditions', 
                                   list, False, [])
             ]
@@ -150,7 +150,7 @@ class ExperimentFileRegistration(FileRegistration):
         if metadata.get('targetSections', '') == '':
             result.message = 'missing experimental targets in the XTSV file'
             return result
-        if metadata.get('partIdSection') == '':
+        if metadata.get('partIdSections') == []:
             result.message = 'missing part identities in the XTSV file'
             return result
         
@@ -159,7 +159,7 @@ class ExperimentFileRegistration(FileRegistration):
                                                 xtsvFilename, 
                                                 metadata['targetSections'], 
                                                 metadata['conditionSections'], 
-                                                metadata['partIdSection'], 
+                                                metadata['partIdSections'], 
                                                 metadata['recordIdSection'])
         
         # Check for the validity of part identities

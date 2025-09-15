@@ -11,6 +11,7 @@ from infrastructure.file.Metafile import BaseMetafile
 from model.environment.EnvironmentFactory import BaseEnvironmentFactory
 from .Experiment import BaseExperiment
 from .ExperimentException import ExperimentNotFoundException
+from .GeneFactory import BaseGeneFactory
 from .MeasurementFactory import BaseMeasurementFactory
 
 
@@ -19,6 +20,7 @@ class BaseExperimentRepository:
     The base class of repositories for BaseExperiment.
     """
     metaFilename = 'meta.txt'
+    geneFilename = 'gene.tsv'
     environmentFilename = 'environment.tsv'
     resultFilename = 'result.tsv'
     
@@ -96,6 +98,10 @@ class BaseExperimentRepository:
                                     date = metaInformation['date'], 
                                     author = metaInformation['author'])
         
+        # Read the associated genes
+        geneFilename = os.path.join(dataDir, self.geneFilename)
+        geneMap = dict(enumerate(BaseGeneFactory.createFromFile(geneFilename)))
+        
         # Read the associated environmental conditions
         environmentFilename = os.path.join(dataDir, self.environmentFilename)
         environmentMap = dict(enumerate(BaseEnvironmentFactory.
@@ -105,8 +111,8 @@ class BaseExperimentRepository:
         resultFilename = os.path.join(dataDir, self.resultFilename)
         experiment.records = {X.ID: X 
                               for X in 
-                              BaseMeasurementFactory.
-                              createFromFile(resultFilename, environmentMap)}
+                              BaseMeasurementFactory.createFromFile(
+                                  resultFilename, geneMap, environmentMap)}
         
         return experiment
     
@@ -139,8 +145,12 @@ class BaseExperimentRepository:
         # Write the meaurement results
         resultFilename = os.path.join(dataDir, self.resultFilename)
         measurements = sorted(experiment.records, key = lambda X: X.ID)
-        environments = BaseMeasurementFactory.dumpToDataFile(measurements, 
-                                                             resultFilename)
+        genes, environments = \
+            BaseMeasurementFactory.dumpToDataFile(measurements, resultFilename)
+        
+        # Write the associated genes
+        geneFilename = os.path.join(dataDir, self.geneFilename)
+        BaseGeneFactory.dumpToDataFile(genes, geneFilename)
         
         # Write the associated environmental conditions
         environmentFilename = os.path.join(dataDir, self.environmentFilename)

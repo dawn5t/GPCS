@@ -8,6 +8,7 @@ Created on Mon Aug  4 19:26:47 2025
 from infrastructure.file.Table import BaseTabularfile
 from model.environment.Environment import BaseEnvironment
 from model.quantity.Measure import BaseMeasure
+from .Gene import BaseGene
 from .Measurement import BaseMeasurement
 
 
@@ -16,7 +17,7 @@ class BaseMeasurementFactory:
     The base class of factories for BaseMeasurement.
     """
     @staticmethod
-    def createFromFile(dataFilename: str, 
+    def createFromFile(dataFilename: str, geneMap: dict[int, BaseGene], 
                        environmentMap: dict[int, BaseEnvironment]) \
                       -> list[BaseMeasurement]:
         """
@@ -27,6 +28,9 @@ class BaseMeasurementFactory:
         dataFilename : str
             A string representing the path to a table (TSV) file containing 
             the measured quantities.
+        geneMap : dict[int, BaseGene]
+            A dictionary of integers pointing to BaseGene objects holding 
+            the genetic materials.
         environmentMap : dict[int, BaseEnvironment]
             A dictionary of integers pointing to BaseEnvironment objects 
             holding the environmental conditions.
@@ -40,7 +44,7 @@ class BaseMeasurementFactory:
         columnNames = dataFile.columnNames()
         missingColumnNames = [X 
                               for X in ('ID', 'name', 'value', 'unit', 
-                                        'partID', 'environment') 
+                                        'gene', 'environment') 
                               if X not in columnNames]
         if len(missingColumnNames) > 0:
             raise ValueError('missing column "{}" in data file "{}"'.
@@ -49,7 +53,7 @@ class BaseMeasurementFactory:
         nameColumnIndex = columnNames.index('name')
         valueColumnIndex = columnNames.index('value')
         unitColumnIndex = columnNames.index('unit')
-        partColumnIndex = columnNames.index('partID')
+        geneColumnIndex = columnNames.index('gene')
         environmentColumnIndex = columnNames.index('environment')
         
         measurements = dataFile.getIdentifiableRows('ID')
@@ -57,14 +61,14 @@ class BaseMeasurementFactory:
                                 BaseMeasure(values[nameColumnIndex], 
                                             values[valueColumnIndex], 
                                             values[unitColumnIndex]), 
-                                values[partColumnIndex], 
+                                values[geneColumnIndex], 
                                 environmentMap.get(
                                     values[environmentColumnIndex], None)) 
                 for ID, values in measurements.items()]
     
     @staticmethod
     def dumpToDataFile(measurements: list[BaseMeasurement], dataFilename: str)\
-                      -> list[BaseEnvironment]:
+                      -> (list[BaseGene], list[BaseEnvironment]):
         """
         Write experimental results to a data file (TSV).
 
@@ -80,20 +84,29 @@ class BaseMeasurementFactory:
 
         Returns
         -------
-        list[BaseEnvironment]
-            A list of BaseEnvironment objects holding the unique and ordered 
-            environmental conditions.
+        (list[BaseGene], list[BaseEnvironment])
+            A tuple of the following items:
+                - A list of BaseGene objects holding the unique and ordered 
+                  genetic materials.
+                - A list of BaseEnvironment objects holding the unique and 
+                ordered environmental conditions.
         """
         dataFile = open(dataFilename, 'w')
+        
+        genes = [X.gene for X in measurements]
+        uniqueGenes = sorted(set(genes), key = lambda X: genes.index(X))
+        
         environments = [X.environment for X in measurements]
         uniqueEnvironments = sorted(set(environments), 
                                     key = lambda X: environments.index(X))
-        dataFile.write('ID\tname\tvalue\tunit\tpartID\tenvironment\n')
+        
+        dataFile.write('ID\tname\tvalue\tunit\tgene\tenvironment\n')
         dataFile.write('\n'.join('{}\t{}\t{}\t{}\t{}\t{}'.
                                  format(X.ID, X.result.name, X.result.value, 
-                                        X.result.unit, X.partID, 
+                                        X.result.unit, 
+                                        uniqueGenes.index(X.gene), 
                                         uniqueEnvironments.
                                         index(X.environment))
                                 for X in measurements))
         dataFile.close()
-        return uniqueEnvironments
+        return (uniqueGenes, uniqueEnvironments)

@@ -8,6 +8,7 @@ Created on Thu Aug 14 21:17:35 2025
 from infrastructure.file.XTSV import XtsvTable
 from model.environment.Environment import BaseEnvironment
 from model.quantity.Measure import BaseMeasure
+from .Gene import BaseGene
 from .Measurement import BaseMeasurement
 from .MeasurementFactory import BaseMeasurementFactory
 
@@ -19,7 +20,7 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
     @staticmethod
     def createFromXtsv(targetTables: list[XtsvTable], 
                        conditionTables: list[XtsvTable], 
-                       partIdTable: XtsvTable = None, 
+                       partIdTables: list[XtsvTable] = None, 
                        recordIdTable: XtsvTable = None) \
                       -> list[BaseMeasurement]:
         """
@@ -31,9 +32,9 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
             A list of XtsvTable objects containing the measurement targets.
         conditionTables : list[XtsvTable]
             A list of XtsvTable objects containing experimental conditions.
-        partIdTable : XtsvTable or NoneType, optional
-            An XtsvTable object containing the identity of associated genetic 
-            parts.
+        partIdTables : list[XtsvTable] or NoneType, optional
+            A list of XtsvTable objects containing the identity of associated 
+            genetic parts.
             The default is None, i.e. no identity information is available.
         recordIdTable : XtsvTable or NoneType, optional
             An XtsvTable object containing the identity of each experimental 
@@ -47,24 +48,21 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
         """
         recordCount = max(X.rowCount() * X.columnCount() for X in targetTables)
         
+        # Gather record idenetities
         if recordIdTable is None:
             recordIDs = [str(i) for i in range(1, recordCount + 1)]
         else:
             recordIDs = [Y.value for X in recordIdTable.values for Y in X]
         
-        if partIdTable is None:
-            partIDs = [None] * recordCount
-        else:
-            partIDs = [Y.value for X in partIdTable.values for Y in X]
-        
+        # Gather measured quantities
         measurements: list[BaseMeasurement] = []
         for table in targetTables:
             cells = [Y for X in table.values for Y in X]
             for i, cell in enumerate(cells):
                 measure = BaseMeasure(table.name, cell.value, cell.unit)
-                measurements.append(BaseMeasurement(recordIDs[i], measure, 
-                                                    partID = partIDs[i]))
+                measurements.append(BaseMeasurement(recordIDs[i], measure))
         
+        # Gather environmental conditions
         conditionMap: dict[str, set[BaseMeasure]] = {}
         for table in conditionTables:
             cells = [Y for X in table.values for Y in X]
@@ -74,9 +72,21 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
                     conditionMap[recordIDs[i]] = set()
                 conditionMap[recordIDs[i]].add(measure)
         
-        # Associate measured quantities with experimental conditions
+        # Gather part identities
+        partsMap: dict[str, set[int]] = {}
+        if partIdTables is not None:
+            for table in partIdTables:
+                cells = [Y for X in table.values for Y in X]
+                for i, cell in enumerate(cells):
+                    if recordIDs[i] not in partsMap:
+                        partsMap[recordIDs[i]] = set()
+                    partsMap[recordIDs[i]].add(cell.value)
+        
+        # Associate measured quantities with parts and experimental conditions
         for measurement in measurements:
-                measurement.environment = \
+            if measurement.ID in partsMap:
+                measurement.gene = BaseGene(partsMap[measurement.ID])
+            measurement.environment = \
                     BaseEnvironment(conditionMap[measurement.ID])
         
         return measurements

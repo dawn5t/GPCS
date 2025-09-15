@@ -63,5 +63,5 @@ class BaseExperiment:
         list[int]
             The identity of all genetic parts associated with the experiment.
         """
-        partIDs = [X.partID for X in self.records]
+        partIDs = [Y for X in self.records for Y in X.gene.partIDs]
         return sorted(set(partIDs), key = lambda X: partIDs.index(X))

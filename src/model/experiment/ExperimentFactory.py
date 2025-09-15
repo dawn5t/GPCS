@@ -17,7 +17,7 @@ class BaseExperimentFactory:
     @staticmethod
     def createFromXtsvFile(xtsvFilename: str, targetTableNames: list[str], 
                            conditionTableNames: list[str], 
-                           partIdTableName: str = None,
+                           partIdTableNames: list[str] = None,
                            recordIdTableName: str = None) -> BaseExperiment:
         """
         Create a BaseExperiment object from an XTSV file.
@@ -30,8 +30,8 @@ class BaseExperimentFactory:
             The name of the tables containing measurement targets.
         conditionTableNames : list[str]
             The name of the tables containing experimental conditions.
-        partIdTableName : str or NoneType, optional
-            The name of the table containing the identity of associated 
+        partIdTableNames : list[str] or NoneType, optional
+            The name of the tables containing the identity of associated 
             genetic parts.
             The default is None, i.e. no identity information is available.
         recordIdTableName : str or NoneType, optional
@@ -50,8 +50,8 @@ class BaseExperimentFactory:
         tables = [Y for X in sections for Y in X.tables]
         targetTables = [X for X in tables if X.name in targetTableNames]
         conditionTables = [X for X in tables if X.name in conditionTableNames]
-        partIdTable = next(iter(X for X in tables 
-                                if X.name == partIdTableName), None)
+        partIdTables = [next(iter(Y for Y in tables if Y.name == X), None) 
+                        for X in partIdTableNames]
         recordIdTable = next(iter(X for X in tables 
                                   if X.name == recordIdTableName), None)
         
@@ -59,6 +59,6 @@ class BaseExperimentFactory:
         experiment.records = \
             TabularMeasurementFactory.createFromXtsv(targetTables, 
                                                      conditionTables, 
-                                                     partIdTable, 
+                                                     partIdTables, 
                                                      recordIdTable)
         return experiment
