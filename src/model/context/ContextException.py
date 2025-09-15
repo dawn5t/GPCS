@@ -20,4 +20,4 @@ class ContextNotFoundException(Exception):
     
     def __str__(self) -> str:
         return 'The context of ID {} was not found in the database.'.\
-               format(self.partID)
+               format(self.contextID)

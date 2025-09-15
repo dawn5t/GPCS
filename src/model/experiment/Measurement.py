@@ -25,7 +25,7 @@ class BaseMeasurement:
             The identity of the measurement.
         result : BaseMeasure
             The measured value of a physical quantity.
-        partID : BaseGene or NoneType, optional
+        gene : BaseGene or NoneType, optional
             The genetic materials associated with the measurement.
             The default is None, i.e. no associated genetic material.
         environment : BaseEnvironment or NoneType, optional
@@ -52,7 +52,6 @@ class BaseMeasurement:
             Whether the object equals to the given object.
         """
         return isinstance(other, self.__class__) and \
-               self.partID == other.partID and \
                self.gene == other.gene and \
                self.result == other.result and \
                self.environment == other.environment
