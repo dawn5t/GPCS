@@ -153,7 +153,7 @@ class PartFileRegistration(FileRegistration):
         else:
             return []
     
-    def metadata(self, formatName: str) -> list:
+    def metadata(self, formatName: str) -> list[BaseMetadataEntry]:
         """
         Overrides FileRegistration.metadata()
         """
@@ -176,24 +176,16 @@ class PartFileRegistration(FileRegistration):
         return entries
     
     def registerFiles(self, formatName: str, filenames: list[str], 
-                      metadata: dict[str, object]) -> PartsRegistrationResult:
+                      metadata: dict[int, object]) -> PartsRegistrationResult:
         """
         Overrides FileRegistration.registerFiles()
         """
         result = PartsRegistrationResult(0)
         
-        metadataEntries = self.metadata(formatName)
-        if any(not any(ID == X.ID for X in metadataEntries) 
-               for ID in metadata.keys()):
+        if not self.validMetadata(metadata, formatName):
             return result
         
-        matchedMetadata = {}
-        for ID, value in metadata.items():
-            for entry in metadataEntries:
-                if entry.ID == ID:
-                    matchedMetadata[entry.argumentName] = value
-                    break
-        
+        matchedMetadata = self.parseMetadata(metadata, formatName)
         if formatName == 'Genbank' and len(filenames) > 0:
             result = self.registerGenbank(filenames[0], matchedMetadata)
         
@@ -238,7 +230,7 @@ class PartFileRegistration(FileRegistration):
         # Deposit the genetic part into repository
         repository = BasePartRepository(self.partDB)
         ID = repository.deposit(part)
-        result.ID = ID
+        result.IDs = [ID]
         
         result.setSuccessful()
         return result

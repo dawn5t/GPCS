@@ -77,7 +77,7 @@ class FileRegistration:
         """
         raise NotImplementedError(self.defaultSuffix)
     
-    def metadata(self, formatName: str) -> list:
+    def metadata(self, formatName: str) -> list[BaseMetadataEntry]:
         """
         Get information about the metadata required for registering a file.
 
@@ -94,8 +94,57 @@ class FileRegistration:
         """
         raise NotImplementedError(self.metadata)
     
+    def parseMetadata(self, metadata: dict[int, object], 
+                      formatName: str) -> dict[str, object]:
+        """
+        Parse a specific set of metadata.
+
+        Parameters
+        ----------
+        metadata : dict[str, object]
+            A dictionary of key-value pairs representing IDs and values of 
+            the a set of meta-information to parse.
+        formatName : str
+            A string indicating the file format associated with the metadata.
+
+        Returns
+        -------
+        dict[str, object]
+            A dictionary of key-value pairs representing argument names and 
+            values of the parsed meta-information.
+        """
+        matchedMetadata = {}
+        for ID, value in metadata.items():
+            for entry in self.metadata(formatName):
+                if entry.ID == ID:
+                    matchedMetadata[entry.argumentName] = value
+                    break
+        return matchedMetadata
+        
+    def validMetadata(self, metadata: dict[int, object], 
+                      formatName: str) -> bool:
+        """
+        Validate a specific set of metadata.
+
+        Parameters
+        ----------
+        metadata : dict[int, object]
+            A dictionary of key-value pairs representing IDs and values of 
+            the a set of meta-information to check.
+        formatName : str
+            A string indicating the file format associated with the metadata.
+
+        Returns
+        -------
+        bool
+            Whether the given set of metadata is valid.
+        """
+        metadataEntries = self.metadata(formatName)
+        return all((ID == X.ID for X in metadataEntries) 
+                   for ID in metadata.keys())
+    
     def registerFiles(self, formatName: str, filenames: list[str], 
-                      metadata: dict[str, object]) -> BaseRegistrationResult:
+                      metadata: dict[int, object]) -> BaseRegistrationResult:
         """
         Register multiple files.
 
@@ -106,7 +155,7 @@ class FileRegistration:
         filenames : str[str]
             A list of paths pointing to the files to register.
         metadata : dict[str, object]
-            A dict of key-value pairs representing IDs and values of 
+            A dictionary of key-value pairs representing IDs and values of 
             the required meta-information about the file.
 
         Returns

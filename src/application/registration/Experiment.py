@@ -81,7 +81,7 @@ class ExperimentFileRegistration(FileRegistration):
         else:
             return []
     
-    def metadata(self, formatName: str) -> list:
+    def metadata(self, formatName: str) -> list[BaseMetadataEntry]:
         """
         Overrides FileRegistration.metadata()
         """
@@ -107,25 +107,17 @@ class ExperimentFileRegistration(FileRegistration):
         return entries
     
     def registerFiles(self, formatName: str, filenames: list[str], 
-                      metadata: dict[str, object]) \
+                      metadata: dict[int, object]) \
                      -> ExperimentFileRegistrationResult:
         """
         Overrides FileRegistration.registerFiles()
         """
         result = ExperimentFileRegistrationResult(0)
         
-        metadataEntries = self.metadata(formatName)
-        if any(not any(ID == X.ID for X in metadataEntries) 
-               for ID in metadata.keys()):
+        if not self.validMetadata(metadata, formatName):
             return result
         
-        matchedMetadata = {}
-        for ID, value in metadata.items():
-            for entry in metadataEntries:
-                if entry.ID == ID:
-                    matchedMetadata[entry.argumentName] = value
-                    break
-        
+        matchedMetadata = self.parseMetadata(metadata, formatName)
         if formatName == 'XTSV' and len(filenames) > 0:
             result = self.registerXTSV(filenames[0], matchedMetadata)
         
