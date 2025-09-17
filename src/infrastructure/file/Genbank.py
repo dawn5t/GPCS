@@ -6,6 +6,7 @@ Created on Sat Sep  6 19:59:36 2025
 """
 
 import Bio.GenBank
+import Bio.GenBank.Record
 
 
 class GenbankFeature:
@@ -102,20 +103,126 @@ class GenbankFile:
         else:
             complement = False
         
-        if '..' in location:
-            separatorIndex = location.index('..')
-            start = int(location[:separatorIndex])
-            stop = int(location[separatorIndex + 2:])
+        result = ''
+        if 'join(' in location:
+            locationRanges = location[5 : -1].split(',')
         else:
-            start = int(location)
-            stop = int(location)
+            locationRanges = [location]
+        for location in locationRanges:
+            if '..' in location:
+                separatorIndex = location.index('..')
+                start = int(location[:separatorIndex])
+                stop = int(location[separatorIndex + 2:])
+            else:
+                start = int(location)
+                stop = int(location)
         
-        if complement:
-            return ''.join(GenbankFile.complementDNA[X] 
-                           for X in 
-                           sequence[stop - 1 : 
-                                    (start - 2 if start>1 else None) : -1])
-        return sequence[start - 1 : stop]
+            if complement:
+                result = \
+                    ''.join(GenbankFile.complementDNA[X] 
+                            for X in 
+                            sequence[stop - 1 : 
+                                     (start - 2 if start>1 else None) : -1]) +\
+                    result
+            else:
+                result += sequence[start - 1 : stop]
+        
+        return result
+    
+    @staticmethod
+    def getFeatureFromRaw(feature: Bio.GenBank.Record.Feature, 
+                          sequence: str) -> GenbankFeature:
+        """
+        Convert a raw feature parsed by BioPython into a GenbankFeature object.
+
+        Parameters
+        ----------
+        feature : Bio.GenBank.Record.Feature
+            A Bio.GenBank.Record.Feature object representing a feature 
+            associated with a record in Genbank File.
+        sequence: str
+            A string representing the sequence associated with the parent 
+            record of the feature.
+
+        Returns
+        -------
+        GenbankFeature
+            The corresponding GenbankFeature object.
+        """
+        # Remove the paired quotes in values if any
+        qualifiers = {X.key[1 : -1]: 
+                      X.value[1 : -1] if X.value[0] == X.value[-1] == '"' 
+                      else X.value
+                      for X in feature.qualifiers}
+        sequence = GenbankFile.extractSequenceByLocation(sequence, 
+                                                         feature.location)
+        return GenbankFeature(feature.key, sequence, qualifiers)
+    
+    def getFeatureGroupByQualifier(self, startValue: str = '', 
+                                   stopValue: str = '', name: str = 'label') \
+                                  -> list[GenbankRecord]:
+        """
+        Extract groups of features delimited by two features at the beginning 
+        and at the end of a linear range.
+
+        Parameters
+        ----------
+        startValue : str, optional
+            The value of a qualifier associated with the feature at 
+            the beginning of a linear range.
+            The default is an empty string, i.e. extract from the first 
+            feature of each record.
+        stopValue : str, optional
+            The value of a qualifier associated with the feature at 
+            the beginning of a linear range.
+            The default is an empty string, i.e. extract until the last 
+            feature of each record.
+        name : str, optional
+            The name of a qualifier. The default is 'label'.
+
+        Returns
+        -------
+        list[GenbankRecord]
+            A list of GenbankRecord objects holding the extract feature group 
+            from each record in the GenBank file.
+        """
+        records = []
+        with open(self.filename, 'r') as file:
+            for record in Bio.GenBank.parse(file):
+                matchedFeatures = []
+                
+                for i, feature in enumerate(record.features):
+                    feature = self.getFeatureFromRaw(feature, record.sequence)
+                    
+                    if len(startValue) == 0 and i == 0:
+                        matchedFeatures.append(feature)
+                        continue
+                    
+                    if len(stopValue) == 0 and \
+                       i > 0 and i == len(record.features) - 1:
+                        matchedFeatures.append(feature)
+                        break
+                    
+                    if len(matchedFeatures) == 0 and \
+                       any(X == name and Y == startValue 
+                           for X, Y in feature.qualifiers.items()):
+                        matchedFeatures.append(feature)
+                        continue
+                    
+                    if len(matchedFeatures) > 0 and \
+                       any(X == name and Y == stopValue 
+                           for X, Y in feature.qualifiers.items()):
+                        matchedFeatures.append(feature)
+                        break
+                    
+                    if len(matchedFeatures) > 0:
+                        matchedFeatures.append(feature)
+                
+                # Include the record if it has matched features
+                if len(matchedFeatures) > 0:
+                    records.append(GenbankRecord(record.locus,matchedFeatures))
+        
+        return records
     
     def getSequenceByQualifier(self, value: str, name: str = 'label') \
                               -> list[GenbankRecord]:
@@ -132,7 +239,7 @@ class GenbankFile:
         Returns
         -------
         list[GenbankRecord]
-            A list of GenbankRecord holding the matched features and 
+            A list of GenbankRecord objects holding the matched features and 
             corresponding sequences in each record in the GenBank file.
         """
         records = []
@@ -140,25 +247,15 @@ class GenbankFile:
             for record in Bio.GenBank.parse(file):
                 matchedRecord = None
                 for feature in record.features:
-                    matchedFeature = None
-                    for qualifier in feature.qualifiers:
-                        # Remove the paired quotes in values if any
-                        if qualifier.value[0] == qualifier.value[-1] == '"':
-                            qualifier.value = qualifier.value[1 : -1]
-                        
-                        # Compare the qualifier with the queried name and value
-                        if qualifier.key[1 : - 1] == name and \
-                           qualifier.value == value:
-                            if matchedRecord is None:
-                                matchedRecord = GenbankRecord(record.locus)
-                            if matchedFeature is None:
-                                sequence = self.extractSequenceByLocation(
-                                            record.sequence, feature.location)
-                                matchedFeature = GenbankFeature(feature.key, 
-                                                                sequence)
-                            matchedFeature.qualifiers[name] = value
-                    if matchedFeature is not None:
-                        matchedRecord.features.append(matchedFeature)
+                    feature = self.getFeatureFromRaw(feature, record.sequence)
+                    if any(X == name and Y == value 
+                           for X, Y in feature.qualifiers.items()):
+                        # Include the matched feature to the record
+                        if matchedRecord is None:
+                            matchedRecord = GenbankRecord(record.locus)
+                        matchedRecord.features.append(feature)
+                
+                # Include the record if it has matched features
                 if matchedRecord is not None:
                     records.append(matchedRecord)
         

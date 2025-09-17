@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Created on Mon Sep 15 21:16:48 2025
+@author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
+"""
+
+from infrastructure.config.Service import BaseServiceConfig
+from infrastructure.database.StaticResource import ContextDB
+from model.context.ContextFactory import BaseContextFactory
+from model.context.ContextRepository import BaseContextRepository
+from .File import BaseMetadataEntry, FileRegistration
+from .Result import BaseRegistrationResult
+
+
+class ContextsRegistrationResult(BaseRegistrationResult):
+    """
+    The container class for contexts registration result.
+    """
+    def __init__(self, IDs: list[int], successful = False, message = ''):
+        """
+        Initialize a ContextsRegistrationResult object.
+
+        Parameters
+        ----------
+        ID : int
+            An integer representing the identity of the registered context, 
+            required when retrieving them from the database.
+        successful : bool, optional
+            Whether the registration succeeded.
+            The default is False.
+        message : str, optional
+            A string containing additional information about the registration.
+            The default is an empty string.
+
+        Returns
+        -------
+        None.
+        """
+        super().__init__(successful = successful, message = message)
+        self.IDs = IDs
+
+class ContextRegistration:
+    """
+    The service class for registering genetic contexts.
+    """
+    def __init__(self, config: BaseServiceConfig = None):
+        """
+        Initialize a ContextRegistration object.
+
+        Parameters
+        ----------
+        config : BaseServiceConfig, optional
+            An instance of the service configuration.
+            The default is None, i.e. use the default configuration.
+
+        Returns
+        -------
+        None.
+        """
+        self.config = config or BaseServiceConfig()
+        self.contextDB = ContextDB(self.config.staticResource)
+
+class ContextFileRegistration(FileRegistration):
+    """
+    The service class for registering genetic contexts from files.
+    """
+    def __init__(self, config: BaseServiceConfig = None):
+        """
+        Initialize a ContextFileRegistration object.
+
+        Parameters
+        ----------
+        config : BaseServiceConfig, optional
+            An instance of the service configuration.
+            The default is None, i.e. use the default configuration.
+
+        Returns
+        -------
+        None.
+        """
+        self.config = config or BaseServiceConfig()
+        self.contextDB = ContextDB(self.config.staticResource)
+    
+    def availableFormat(self) -> list:
+        """
+        Overrides FileRegistration.availableFormat()
+        """
+        return ['Genbank']
+    
+    def defaultSuffixes(self, formatName: str) -> list:
+        """
+        Overrides FileRegistration.defaultSuffixes()
+        """
+        if formatName == 'Genbank':
+            return ['.gb']
+        else:
+            return []
+    
+    def metadata(self, formatName: str) -> list[BaseMetadataEntry]:
+        """
+        Overrides FileRegistration.metadata()
+        """
+        entries = [BaseMetadataEntry(1, 'host', 
+                                     'name of the species that provides '
+                                     'the context', 
+                                     str, True, '')]
+        if formatName == 'Genbank':
+            entries += [
+                BaseMetadataEntry(2, 'name', 'context name', str, False, ''), 
+                BaseMetadataEntry(3, 'startFeature', 
+                                  'name of the feature at the beginning of '
+                                  'the context', str, False, ''), 
+                BaseMetadataEntry(4, 'stopFeature', 
+                                  'name of the feature at the end of '
+                                  'the context', str, False, ''), 
+                BaseMetadataEntry(5, 'qualifierKey', 
+                                  'key of the qualifier specific to features', 
+                                  str, False, 'label'), 
+                BaseMetadataEntry(6, 'referenceID', 
+                                  'unique identifier referred by the context', 
+                                  str, False, '')
+            ]
+        return entries
+    
+    def registerFiles(self, formatName: str, filenames: list[str], 
+                      metadata: dict[int, object]) -> ContextsRegistrationResult:
+        """
+        Overrides FileRegistration.registerFiles()
+        """
+        result = ContextsRegistrationResult(0)
+        
+        if not self.validMetadata(metadata, formatName):
+            return result
+        
+        matchedMetadata = self.parseMetadata(metadata, formatName)
+        if formatName == 'Genbank' and len(filenames) > 0:
+            result = self.registerGenbank(filenames[0], matchedMetadata)
+        
+        return result
+    
+    def registerGenbank(self, filename: str, metadata: dict[str, object]) \
+                       -> ContextsRegistrationResult:
+        """
+        Register a genetic context from a Genbank file.
+
+        Parameters
+        ----------
+        xtsvFilename : str
+            The path to a Genbank file containing the sequence and annotations 
+            of a genetic context.
+        metadata : dict[str, object]
+            A dict of key-value pairs representing IDs and values of 
+            the required meta-information about the file.
+
+        Returns
+        -------
+        ExperimentFileRegistrationResult
+            The result of registration.
+        """
+        result = ContextsRegistrationResult(0)
+        if metadata.get('host', '') == '':
+            result.message = 'missing host name'
+            return result
+        
+        # Create a new context
+        context = \
+            BaseContextFactory.createFromGenbank(filename, 'transcription', 
+                                                 metadata['host'], 
+                                                 metadata['name'], 
+                                                 metadata['startFeature'], 
+                                                 metadata['stopFeature'], 
+                                                 metadata['qualifierKey'], 
+                                                 metadata['referenceID'])
+        
+        # Deposit the genetic context into repository
+        repository = BaseContextRepository(self.contextDB)
+        ID = repository.deposit(context)
+        result.ID = ID
+        
+        result.setSuccessful()
+        return result
+

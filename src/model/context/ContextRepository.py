@@ -98,6 +98,7 @@ class BaseContextRepository:
         if os.path.isfile(unitFilename):
             context = BaseContextFactory.createFromFile(contextType,
                                                         unitFilename)
+            context.host = host
         else:
             context = BaseContext(ID, contextType, host)
         context.ID = ID
