@@ -54,25 +54,6 @@ class BaseUnit:
                self.referenceID == other.referenceID and \
                self.children == other.children
     
-    @classmethod
-    def fromDict(ClassType, classData: dict):
-        """
-        Deserialize a dictionary to a BaseContext object.
-
-        Returns
-        -------
-        BaseContext
-            A BaseContext object constructed from the given dictionary.
-        """
-        newObject = ClassType(classData['name'], 
-                              classData.get('unitType', ''), 
-                              classData.get('referenceID', ''))
-        children = classData.get('children', [])
-        if len(children) > 0:
-            newObject.children = [None if X is None else BaseUnit.fromDict(X) 
-                                  for X in children]
-        return newObject
-    
     def toDict(self) -> dict:
         """
         Serialize the object to a dictionary.
@@ -87,12 +68,43 @@ class BaseUnit:
                 'children': [None if X is None else X.toDict() 
                              for X in self.children]}
 
+class ReplicationUnit(BaseUnit):
+    """
+    The container class for replicational units.
+    """
+    def __init__(self, name: str, referenceID: str = '', 
+                 origin: BaseUnit = None, payload: BaseUnit = None):
+        """
+        Initialize a ReplicationUnit object.
+
+        Parameters
+        ----------
+        name : str
+            The name of the unit.
+        referenceID : str, optional
+            The reference identity of the unit.
+            The default is an empty string.
+        origin : BaseUnit, optional
+            The replication origin that initiates replication in the context.
+            The default is None, i.e. the origin is not known.
+        payload : BaseUnit, optional
+            The genetic materials (payload) that is replicated in the context.
+            The default is None, i.e. the payload does not exist or is unknown.
+
+        Returns
+        -------
+        None.
+        """
+        super().__init__(name, 'replication', referenceID)
+        self.children = [origin, payload]
+
 class TranscriptionUnit(BaseUnit):
     """
     The container class for transcriptional units.
     """
-    def __init__(self, name: str, promoter: BaseUnit, terminator: BaseUnit, 
-                 RNA: BaseUnit = None,  referenceID: str = ''):
+    def __init__(self, name: str, referenceID: str = '', 
+                 promoter: BaseUnit = None, RNA: BaseUnit = None, 
+                 terminator: BaseUnit = None):
         """
         Initialize a TranscriptionUnit object.
 
@@ -100,16 +112,18 @@ class TranscriptionUnit(BaseUnit):
         ----------
         name : str
             The name of the unit.
+        referenceID : str, optional
+            The reference identity of the unit.
+            The default is an empty string.
         promoter: BaseUnit
             The promoter part that initiates transcription in the context.
-        terminator: BaseUnit
-            The terminator part that terminates transcription in the context.
+            The default is None, i.e. the promoter is unknown.
         RNA: BaseUnit or NoneType, optional
             The RNA products (if any) in the context.
-            The default is None, i.e. the RNA does not exist or is not known.
-        referenceID : str, optional
-            The reference identity of the context.
-            The default is an empty string.
+            The default is None, i.e. the RNA does not exist or is unknown.
+        terminator: BaseUnit, optional
+            The terminator part that terminates transcription in the context.
+            The default is None, i.e. the terminator is unknown.
 
         Returns
         -------
@@ -117,37 +131,13 @@ class TranscriptionUnit(BaseUnit):
         """
         super().__init__(name, 'transcription', referenceID)
         self.children = [promoter, RNA, terminator]
-    
-    @classmethod
-    def fromDict(ClassType, classData: dict):
-        """
-        Deserialize a dictionary to a TranscriptionUnit object.
-
-        Returns
-        -------
-        TranscriptionUnit
-            A TranscriptionUnit object constructed from the given dictionary.
-        """
-        newObject = ClassType(classData['name'], 
-                              BaseUnit.fromDict(classData['children'][0]), 
-                              BaseUnit.fromDict(classData['children'][-1]))
-        if len(classData['children']) > 2:
-            RNA = classData['children'][1]
-            if RNA is not None and RNA['unitType'] == 'translation':
-                newObject.children[1] = TranslationUnit.fromDict(RNA)
-            else:
-                newObject.children[1] = BaseUnit.fromDict(RNA)
-        if 'referenceID' in classData:
-            newObject.referenceID = classData['referenceID']
-        
-        return newObject
 
 class TranslationUnit(BaseUnit):
     """
     The container class for translational units.
     """
-    def __init__(self, name: str, CDS: BaseUnit, RBS: BaseUnit = None, 
-                 referenceID: str = ''):
+    def __init__(self, name: str, referenceID: str = '', 
+                 RBS: BaseUnit = None, CDS: BaseUnit = None):
         """
         Initialize a TranslationUnit object.
 
@@ -155,16 +145,17 @@ class TranslationUnit(BaseUnit):
         ----------
         name : str
             The name of the context.
-        CDS: BaseUnit
-            The coding sequence (CDS) that encodes protein products 
-            in the context.
+        referenceID : str, optional
+            The reference identity of the unit.
+            The default is an empty string.
         RBS: BaseUnit, optional
             The ribosome binding site (RBS) that initiates succeeding 
             translation of RNA products in the context.
-            The default is None, i.e. the RBS is not known.
-        referenceID : str, optional
-            The reference identity of the context.
-            The default is an empty string.
+            The default is None, i.e. the RBS is unknown.
+        CDS: BaseUnit, optional
+            The coding sequence (CDS) that encodes protein products 
+            in the context.
+            The default is None, i.e. the CDS is unknown.
 
         Returns
         -------
@@ -172,24 +163,3 @@ class TranslationUnit(BaseUnit):
         """
         super().__init__(name, 'translation', referenceID)
         self.children = [RBS, CDS]
-    
-    @classmethod
-    def fromDict(ClassType, classData: dict):
-        """
-        Deserialize a dictionary to a TranslationUnit object.
-
-        Returns
-        -------
-        TranslationUnit
-            A TranslationUnit object constructed from the given dictionary.
-        """
-        newObject = ClassType(classData['name'], 
-                              BaseUnit.fromDict(classData['children'][-1]))
-        if len(classData['children']) > 1:
-            CDS = classData['children'][0]
-            if CDS is not None:
-                newObject.children[0] = BaseUnit.fromDict(CDS)
-        if 'referenceID' in classData:
-            newObject.referenceID = classData['referenceID']
-        
-        return newObject

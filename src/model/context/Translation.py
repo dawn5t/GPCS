@@ -38,22 +38,6 @@ class TranslationalContext(BaseContext):
         """
         super().__init__(ID, 'translation', host, name, referenceID, unit)
     
-    def __eq__(self, other: object) -> bool:
-        """
-        Assess the equality of the object.
-
-        Parameters
-        ----------
-        other : TranslationalContext
-            A TranslationalContext object to compare with.
-
-        Returns
-        -------
-        bool
-            Whether the object equals to the given object.
-        """
-        return super().__eq__(other) and isinstance(other, self.__class__)
-    
     @classmethod
     def fromDict(ClassType, classData: dict):
         """

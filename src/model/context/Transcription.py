@@ -38,22 +38,6 @@ class TranscriptionalContext(BaseContext):
         """
         super().__init__(ID, 'transcription', host, name, referenceID, unit)
     
-    def __eq__(self, other: object) -> bool:
-        """
-        Assess the equality of the object.
-
-        Parameters
-        ----------
-        other : TranscriptionalContext
-            A TranscriptionalContext object to compare with.
-
-        Returns
-        -------
-        bool
-            Whether the object equals to the given object.
-        """
-        return super().__eq__(other) and isinstance(other, self.__class__) 
-    
     @classmethod
     def fromDict(ClassType, classData: dict):
         """

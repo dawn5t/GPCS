@@ -9,6 +9,7 @@ from infrastructure.file.Genbank import GenbankFile
 from .Context import BaseContext
 from .ContextException import \
     ContextTypeUnsupportedException, ContextNotFoundInFileException
+from .Replication import ReplicationalContext
 from .Transcription import TranscriptionalContext
 from .Translation import TranslationalContext
 from .UnitFactory import BaseUnitFactory
@@ -54,7 +55,9 @@ class BaseContextFactory:
         # Read the component unit
         unit = BaseUnitFactory.createFromFile(contextType, unitFilename)
         
-        if contextType == 'transcription':
+        if contextType == 'replication':
+            return ReplicationalContext(0, '', unit)
+        elif contextType == 'transcription':
             return TranscriptionalContext(0, '', unit)
         elif contextType == 'translation':
             return TranslationalContext(0, '', unit)
@@ -139,7 +142,9 @@ class BaseContextFactory:
         unit = BaseUnitFactory.createFromGenbankFeatures(records[0].features, 
                                                          contextType)
         
-        if contextType == 'transcription':
+        if contextType == 'replication':
+            return ReplicationalContext(0, host, unit, name, referenceID)
+        elif contextType == 'transcription':
             return TranscriptionalContext(0, host, unit, name, referenceID)
         elif contextType == 'translation':
             return TranslationalContext(0, host, unit, name, referenceID)

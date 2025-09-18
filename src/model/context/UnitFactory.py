@@ -7,13 +7,18 @@ Created on Sun Sep 14 18:55:40 2025
 
 import json
 from infrastructure.file.Genbank import GenbankFeature
-from .Unit import BaseUnit, TranscriptionUnit, TranslationUnit
+from .Unit import BaseUnit, ReplicationUnit, TranscriptionUnit, TranslationUnit
 
 
 class BaseUnitFactory:
     """
     The factory class for BaseUnit.
     """
+    unitTypeMap = {
+        'replication': ReplicationUnit, 
+        'transcription': TranscriptionUnit, 
+        'translation': TranslationUnit
+    }
     @staticmethod
     def availableUnit() -> list[str]:
         """
@@ -24,7 +29,37 @@ class BaseUnitFactory:
         list[str]
             A list of string representing the supported genetic units.
         """
-        return ['transcription', 'translation']
+        return list(BaseUnitFactory.unitTypeMap.keys())
+    
+    @staticmethod
+    def createFromDict(classData: dict, unitType: str = '') -> BaseUnit:
+        """
+        Deserialize a dictionary to a BaseUnit object.
+
+        Parameters
+        ----------
+        classData : dict
+            A dictionary holding the complete data of a genetic unit.
+        unitType : str, optional
+            A string indicating the type of the unit to create.
+            The default is an empty string, i.e. try to determine the unit 
+            type from **classData**.
+
+        Returns
+        -------
+        BaseUnit
+            A new BaseUnit object.
+        """
+        if unitType == '':
+            unitType = classData.get('unitType', '')
+        classType = BaseUnitFactory.unitTypeMap.get(unitType, BaseUnit)
+        newObject = classType(classData['name'], 
+                              referenceID = classData.get('referenceID', ''))
+        newObject.unitType = unitType
+        newObject.children = [BaseUnitFactory.createFromDict(X) 
+                              if X is not None else None 
+                              for X in classData.get('children', [])]
+        return newObject
     
     @staticmethod
     def createFromFile(unitType: str, dataFilename: str) -> BaseUnit:
@@ -46,12 +81,7 @@ class BaseUnitFactory:
         """
         with open(dataFilename, 'r') as dataFile:
             data = json.loads(dataFile.read())
-        if unitType == 'transcription':
-            return TranscriptionUnit.fromDict(data)
-        if unitType == 'translation':
-            return TranslationUnit.fromDict(data)
-        else:
-            return BaseUnit.fromDict(data)
+        return BaseUnitFactory.createFromDict(data)
     
     @staticmethod
     def dumpToDataFile(unit: BaseUnit, dataFilename: str):
@@ -99,9 +129,15 @@ class BaseUnitFactory:
         """
         valid = False
         featureType = feature.key.lower()
+        if parentType == 'replication':
+            if featureType in ('rep_origin', 'promoter', 'terminator', 
+                               'transcript', 'mrna', 'rrna', 'trna', 
+                               '5\'utr', 'rbs', 'cds', '3\'utr'):
+                valid = True
         if parentType == 'transcription':
             if featureType in ('promoter', 'terminator', 'transcript', 
-                               'mrna', 'rrna', 'trna', 'rbs', 'cds'):
+                               'mrna', 'rrna', 'trna', 
+                               '5\'utr', 'rbs', 'cds', '3\'utr'):
                 valid = True
         elif parentType == 'translation':
             if featureType in ('5\'utr', 'rbs', 'cds', '3\'utr'):
@@ -143,57 +179,122 @@ class BaseUnitFactory:
             A new BaseUnit object with subunits (children) created from 
             the given features.
         """
-        subunits = [BaseUnitFactory.createFromGenbankFeature(X, unitType, 
+        children = [BaseUnitFactory.createFromGenbankFeature(X, unitType, 
                                                              qualifierKey)
                     for X in features]
-        features = [X for X, Y in zip(features, subunits) if Y is not None]
-        subunits = [X for X in subunits if X is not None]
-        validSubunits = []
-        unknownFeatures = []
-        for i, subunit in enumerate(subunits):
-            subunitType = subunit.unitType
-            if len(validSubunits) == 0:
-                if subunitType == 'promoter' and unitType == 'transcription':
-                    # Beginning of a transcription unit
-                    validSubunits.append(subunit)
-                elif subunitType in ('5\'utr', 'rbs', 'cds') and \
-                    unitType == 'translation':
-                    # Beginning of a translation unit
-                    validSubunits.append(subunit)
-            else:
-                if subunitType == 'terminator' and unitType == 'transcription':
-                    if len(unknownFeatures) > 0:
-                        validSubunits.append(
-                            BaseUnitFactory.createFromGenbankFeatures(
-                                                unknownFeatures, 'translation',
-                                                qualifierKey = qualifierKey))
-                    # Beginning of a transcription unit
-                    validSubunits.append(subunit)
-                    break
-                elif subunitType == '3\'utr' and unitType == 'translation':
-                    # End of a translation unit
-                    break
-                elif i == len(subunits) - 1 and \
-                     subunitType == 'cds' and unitType == 'translation':
-                    # End of a translation unit
-                    validSubunits.append(subunit)
-                    break
-                else:
-                    unknownFeatures.append(features[i])
+        children = [X for X in children if X is not None]
         
-        subunits = validSubunits
-        if len(name) == 0 and len(subunits) > 0:
-            name = '-'.join(X.name for X in subunits if len(X.name) > 0)
-        if unitType == 'transcription' and len(subunits) > 1:
-            parent = TranscriptionUnit(name, subunits[0], subunits[-1], 
-                                       RNA = subunits[1] if len(subunits) > 2 
-                                             else None)
-        elif unitType == 'translation' and len(subunits) > 0:
-            parent = TranslationUnit(name, subunits[-1], 
-                                     RBS = subunits[0] if len(subunits) > 1 
-                                           else None)
+        if unitType == 'replication':
+            subunits = BaseUnitFactory.createMultipleFromGenbankFeatures(
+                                    features, 'transcription', qualifierKey)
+            origin = next(iter(X for X in children 
+                               if X.unitType == 'rep_origin'), None)
+            payload = BaseUnit('')
+            payload.children = [X for X in subunits if X != origin]
+            unit = ReplicationUnit(name, origin = origin, payload = payload)
+        elif unitType == 'transcription':
+            subunits = BaseUnitFactory.createMultipleFromGenbankFeatures(
+                                    features, 'translation', qualifierKey)
+            promoter = next(iter(X for X in children 
+                                 if X.unitType == 'promoter'), None)
+            terminator = next(iter(X for X in children 
+                                   if X.unitType == 'terminator'), None)
+            RNA = BaseUnit('', unitType = 'transcript')
+            RNA.children = subunits
+            unit = TranscriptionUnit(name, promoter = promoter, RNA = RNA, 
+                                       terminator = terminator)
+        elif unitType == 'translation':
+            RBS = next(iter(X for X in children if X.unitType == 'rbs'), None)
+            CDS = next(iter(X for X in children if X.unitType == 'cds'), None)
+            unit = TranslationUnit(name, RBS = RBS, CDS = CDS)
         else:
-            parent = BaseUnit(name)
-            parent.children = subunits
+            unit = BaseUnit(name, unitType = unitType)
+            unit.children = subunits
         
-        return parent
+        if len(unit.name) == 0 and len(unit.children) > 0:
+            unit.name = '-'.join(X.name for X in unit.children 
+                                 if X is not None and len(X.name) > 0)
+        
+        return unit
+    
+    @staticmethod
+    def createMultipleFromGenbankFeatures(features: list[GenbankFeature], 
+                                          unitType: str, 
+                                          qualifierKey: str = 'label') \
+                                         -> list[BaseUnit]:
+        """
+        Group a series of Genbank features into BaseUnit objects.
+
+        Parameters
+        ----------
+        features : list[GenbankFeature]
+            A list of GenbankFeature objects holding the subsequences and 
+            annotations associated with a record in a Genbank file.
+        unitType : str
+            A string indicating the type of the units to create.
+        qualifierKey : str, optional
+            The key of the qualifier associated with the features, used to 
+            determine the name of each subunit.
+            The default is "label".
+
+        Returns
+        -------
+        list[BaseUnit]
+            A list of new BaseUnit objects created from the given features.
+        """
+        units = [BaseUnitFactory.createFromGenbankFeature(X, unitType, 
+                                                          qualifierKey)
+                 for X in features]
+        features = [X for X, Y in zip(features, units) if Y is not None]
+        units = [X for X in units if X is not None]
+        startIndex = None
+        validUnits = []
+        for i, unit in enumerate(units):
+            subunitType = unit.unitType
+            if startIndex is None:
+                if subunitType == 'rep_origin' and unitType == 'replication':
+                    # Character of a replication unit
+                    validUnits.append(unit)
+                elif subunitType == 'promoter' and unitType == 'transcription':
+                    # Beginning of a transcription unit
+                    startIndex = i
+                elif subunitType in ('5\'utr', 'rbs', 'cds') and \
+                     unitType == 'translation':
+                    # Beginning of a translation unit
+                    startIndex = i
+            else:
+                if subunitType == 'terminator' and \
+                   unitType == 'transcription' and \
+                   startIndex is not None:
+                    # End of a transcription unit
+                    validUnits.append(BaseUnitFactory.
+                                      createFromGenbankFeatures(
+                                                  features[startIndex : i + 1],
+                                                  'transcription',
+                                                  qualifierKey = qualifierKey))
+                    startIndex = None
+                elif (subunitType == '3\'utr' or 
+                      subunitType == 'cds' and i == len(units) - 1) and \
+                     unitType == 'translation':
+                    # End of a translation unit
+                    validUnits.append(BaseUnitFactory.
+                                      createFromGenbankFeatures(
+                                                  features[startIndex : i + 1],
+                                                  'translation',
+                                                  qualifierKey = qualifierKey))
+                    startIndex = None
+        
+        if startIndex is not None:
+            # Unterminated unit
+            if unitType == 'transcription':
+                validUnits.append(BaseUnitFactory.
+                                  createFromGenbankFeatures(
+                                      features[startIndex:], 'transcription',
+                                      qualifierKey = qualifierKey))
+            elif unitType == 'translation':
+                validUnits.append(BaseUnitFactory.
+                                  createFromGenbankFeatures(
+                                      features[startIndex:], 'translation',
+                                      qualifierKey = qualifierKey))
+        
+        return validUnits

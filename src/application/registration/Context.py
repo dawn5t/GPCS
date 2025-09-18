@@ -108,16 +108,18 @@ class ContextFileRegistration(FileRegistration):
         if formatName == 'Genbank':
             entries += [
                 BaseMetadataEntry(2, 'name', 'context name', str, False, ''), 
-                BaseMetadataEntry(3, 'startFeature', 
+                BaseMetadataEntry(3, 'type', 'context type', str, False, 
+                                  'replication'), 
+                BaseMetadataEntry(4, 'startFeature', 
                                   'name of the feature at the beginning of '
                                   'the context', str, False, ''), 
-                BaseMetadataEntry(4, 'stopFeature', 
+                BaseMetadataEntry(5, 'stopFeature', 
                                   'name of the feature at the end of '
                                   'the context', str, False, ''), 
-                BaseMetadataEntry(5, 'qualifierKey', 
+                BaseMetadataEntry(6, 'qualifierKey', 
                                   'key of the qualifier specific to features', 
                                   str, False, 'label'), 
-                BaseMetadataEntry(6, 'referenceID', 
+                BaseMetadataEntry(7, 'referenceID', 
                                   'unique identifier referred by the context', 
                                   str, False, '')
             ]
@@ -165,7 +167,7 @@ class ContextFileRegistration(FileRegistration):
         
         # Create a new context
         context = \
-            BaseContextFactory.createFromGenbank(filename, 'transcription', 
+            BaseContextFactory.createFromGenbank(filename, metadata['type'], 
                                                  metadata['host'], 
                                                  metadata['name'], 
                                                  metadata['startFeature'], 
