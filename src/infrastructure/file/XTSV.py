@@ -212,7 +212,8 @@ class XtsvFile:
     
     @staticmethod
     def parseCell(value: str, detectNumeral: bool = True, 
-                  noneValues: list[str] = ['None', 'none']) -> XtsvCell:
+                  noneValues: list[str] = ['None', 'none'], 
+                  parseUnit = True) -> XtsvCell:
         """
         Parse a string as a cell in a table of XTSV file.
 
@@ -226,6 +227,9 @@ class XtsvFile:
         noneValues : list[str], optional
             Specific strings to be parsed as None.
             The default is ['None', 'none'].
+        parseUnit : bool, optional
+            Whether to parse the non-numeric part after a numeral as its unit.
+            The default is True.
 
         Returns
         -------
@@ -236,6 +240,8 @@ class XtsvFile:
             return XtsvCell(None)
         if not detectNumeral:
             return XtsvCell(value.strip())
+        if not parseUnit:
+            return XtsvCell(XtsvFile.detectNumeral(value.strip()))
         
         nonNumericPosition = next(iter(i for i, X in enumerate(value) 
                                        if not X.isnumeric() and \
@@ -246,8 +252,8 @@ class XtsvFile:
         return XtsvCell(XtsvFile.detectNumeral(value[:nonNumericPosition]), 
                         value[nonNumericPosition:].strip())
     
-    def parse(self, detectNumerals: bool = True, rowNames: bool = True) \
-             -> list[XtsvSection]:
+    def parse(self, detectNumerals: bool = True, rowNames: bool = True, 
+              unit: bool = True) -> list[XtsvSection]:
         """
         Parse the specified XTSV file.
 
@@ -259,6 +265,10 @@ class XtsvFile:
         rowNames : bool, optional
             Whether to treat the first cell in each row in a table as 
             the row name.
+            The default is True.
+        unit : bool, optional
+            Whether to parse the non-numeric part after a numeral in a table 
+            cell as a unit.
             The default is True.
         
         Returns
@@ -281,52 +291,47 @@ class XtsvFile:
                 cells = [X.strip() for X in line.split('\t')]
                 cells = [X for X in cells if len(X) > 0]
                 if len(cells) == 0:
+                    if table is not None:
+                        # The end of a table
+                        inSection = False
+                        table = None
                     continue
-                if len(cells) == 1:
-                    # The beginning of a section containing tables
-                    inSection = True
-                    sectionName = cells[0]
-                    section = sections.get(sectionName, 
-                                           XtsvSection(sectionName))
-                    sections[sectionName] = section
-                    table = None
-                else:
-                    if inSection:
-                        if table is None:
-                            # The beginning of a table
-                            table = XtsvTable(cells[0], cells[1:])
-                            section.appendTable(table)
-                        else:
-                            if len(cells) == 2 and \
-                               (len(table.values) == 0 or \
-                                len(table.values[-1]) != 2):
-                                # A new section with no table but a value
-                                inSection = False
-                                table = None
-                                sectionName = cells[0]
-                                sections[sectionName] = \
-                                    XtsvSection(sectionName, cells[1])
-                            else:
-                                # Table content
-                                if rowNames:
-                                    table.appendRow(
-                                        [self.parseCell(X, detectNumerals) 
-                                         for X in cells[1:]], 
-                                        cells[0])
-                                else:
-                                    table.appendRow(
-                                        [self.parseCell(X, detectNumerals) 
-                                         for X in cells])
+                
+                if inSection:
+                    if table is None:
+                        # The beginning of a table
+                        table = XtsvTable(cells[0], cells[1:])
+                        section.appendTable(table)
                     else:
-                        if len(cells) > 2:
-                            # Invalid number of cells outside a table
-                            raise ValueError('{} cells found in the section '
-                                             '{} but without a table'.
-                                             format(len(cells), section.name))
+                        # Table content
+                        if rowNames:
+                            table.appendRow([self.parseCell(X, detectNumerals, 
+                                                            parseUnit = unit) 
+                                             for X in cells[1:]], 
+                                            cells[0])
+                        else:
+                            table.appendRow([self.parseCell(X, detectNumerals, 
+                                                            parseUnit = unit) 
+                                             for X in cells])
+                else:
+                    if len(cells) == 1:
+                        # The beginning of a section containing tables
+                        inSection = True
+                        sectionName = cells[0]
+                        section = sections.get(sectionName, 
+                                               XtsvSection(sectionName))
+                        sections[sectionName] = section
+                        table = None
+                    elif len(cells) == 2:
                         # A section with no table but a value
                         sectionName = cells[0]
                         sections[sectionName] = XtsvSection(sectionName, 
                                                             cells[1])
+                    else:
+                        # Invalid number of cells outside a table
+                        raise ValueError('{} cells found in the section '
+                                         '{} but without a table'.
+                                         format(len(cells), section.name))
         
         # Remove empty sections
         sections = {name: section for name, section in sections.items() 
