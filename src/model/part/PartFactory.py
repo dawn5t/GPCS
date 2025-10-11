@@ -6,6 +6,7 @@ Created on Thu Aug 28 17:36:01 2025
 """
 
 from infrastructure.file.Genbank import GenbankFile
+from infrastructure.reference.ReferenceCollection import ReferenceList
 from .FunctionalityFactory import BaseFunctionalityFactory
 from .Part import BasePart
 from .PartException import \
@@ -31,8 +32,8 @@ class BasePartFactory:
     
     @staticmethod
     def createFromSequence(functionality: str, name: str, sequence: str, 
-                           start: int = None, referenceID: str = '') \
-                          -> BasePart:
+                           start: int = None, 
+                           references: ReferenceList = None) -> BasePart:
         """
         Create a BasePart object from a sequence string.
 
@@ -48,10 +49,9 @@ class BasePartFactory:
             The conventional start site (+1 position) along the sequence, or 
             None if the first character in each sequence is its start site.
             The default is None.
-        referenceID : str, optional
-            The unique identifier referred by each sequence in **sequence**, 
-            or NoneType if no reference is available.
-            The default is an empty string, i.e. no reference is available.
+        references : ReferenceList or NoneType, optional
+            A list of references to the part, or None if no known reference.
+            The default is None.
 
         Returns
         -------
@@ -65,12 +65,12 @@ class BasePartFactory:
                         BaseFunctionalityFactory.createFromName(functionality),
                         name, 
                         PartSequence(sequence, start), 
-                        referenceID)
+                        references)
     
     @staticmethod
     def createFromGenbank(genbankFilename: str, functionality: str, name: str, 
                           qualifierKey: str = 'label', start: int = None, 
-                          referenceID: str = '') -> list[BasePart]:
+                          references: ReferenceList = None) -> list[BasePart]:
         """
         Create a BasePart object from a Genbank file.
 
@@ -92,10 +92,9 @@ class BasePartFactory:
             The conventional start site (+1 position) along the sequence, or 
             None if the first character in each sequence is its start site.
             The default is None.
-        referenceID : str, optional
-            The unique identifier referred by each sequence in **sequence**, 
-            or NoneType if no reference is available.
-            The default is an empty string, i.e. no reference is available.
+        references : ReferenceList or NoneType, optional
+            A list of references to the part, or None if no known reference.
+            The default is None.
 
         Returns
         -------
@@ -116,4 +115,4 @@ class BasePartFactory:
                         BaseFunctionalityFactory.createFromName(functionality),
                         name, 
                         PartSequence(sequence, start), 
-                        referenceID)
+                        references)

@@ -7,6 +7,8 @@ Created on Mon Sep 15 21:16:48 2025
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ContextDB
+from infrastructure.reference.ReferenceCollection import ReferenceList
+from infrastructure.reference.ReferenceResolver import StringReferenceResolver
 from model.context.ContextFactory import BaseContextFactory
 from model.context.ContextRepository import BaseContextRepository
 from .File import BaseMetadataEntry, FileRegistration
@@ -39,27 +41,6 @@ class ContextsRegistrationResult(BaseRegistrationResult):
         """
         super().__init__(successful = successful, message = message)
         self.IDs = IDs
-
-class ContextRegistration:
-    """
-    The service class for registering genetic contexts.
-    """
-    def __init__(self, config: BaseServiceConfig = None):
-        """
-        Initialize a ContextRegistration object.
-
-        Parameters
-        ----------
-        config : BaseServiceConfig, optional
-            An instance of the service configuration.
-            The default is None, i.e. use the default configuration.
-
-        Returns
-        -------
-        None.
-        """
-        self.config = config or BaseServiceConfig()
-        self.contextDB = ContextDB(self.config.staticResource)
 
 class ContextFileRegistration(FileRegistration):
     """
@@ -165,6 +146,14 @@ class ContextFileRegistration(FileRegistration):
             result.message = 'missing host name'
             return result
         
+        # Parse the reference
+        referenceID = metadata.get('referenceID', '')
+        if len(referenceID) > 0:
+            references = ReferenceList([StringReferenceResolver().
+                                        parse(referenceID)])
+        else:
+            references = None
+        
         # Create a new context
         context = \
             BaseContextFactory.createFromGenbank(filename, metadata['type'], 
@@ -173,7 +162,7 @@ class ContextFileRegistration(FileRegistration):
                                                  metadata['startFeature'], 
                                                  metadata['stopFeature'], 
                                                  metadata['qualifierKey'], 
-                                                 metadata['referenceID'])
+                                                 references)
         
         # Deposit the genetic context into repository
         repository = BaseContextRepository(self.contextDB)

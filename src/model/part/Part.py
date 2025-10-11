@@ -5,6 +5,7 @@ Created on Thu Jul 10 12:08:11 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from infrastructure.reference.ReferenceCollection import ReferenceList
 from .Functionality import BaseFunctionality
 from .Sequence import PartSequence
 
@@ -15,7 +16,7 @@ class BasePart:
     """
     def __init__(self, ID: int, functionality: BaseFunctionality, 
                  name: str = '', sequence: PartSequence = None, 
-                 referenceID: str = ''):
+                 references: ReferenceList = None):
         """
         Initialize a BasePart object.
 
@@ -27,14 +28,15 @@ class BasePart:
             The name of the part. The default is an empty string.
         sequence : PartSequence, optional
             The sequence in the part. The default is None.
-        referenceID : str, optional
-            The reference identity of the part. The default is an empty string.
+        references : ReferenceList or NoneType, optional
+            A list of references to the part, or None if no known reference.
+            The default is None.
         """
         self.ID = ID
         self.functionality = functionality
         self.name = name
         self.sequence = sequence if sequence is not None else PartSequence()
-        self.referenceID = referenceID
+        self.references = references or ReferenceList()
     
     def __eq__(self, other: object) -> bool:
         """
@@ -53,4 +55,4 @@ class BasePart:
         return isinstance(other, self.__class__) and \
                self.name == other.name and \
                self.sequence == other.sequence and \
-               self.referenceID == other.referenceID
+               self.references == other.references

@@ -7,6 +7,7 @@ Created on Sun Sep 14 18:55:40 2025
 
 import json
 from infrastructure.file.Genbank import GenbankFeature
+from infrastructure.reference.ReferenceCollection import ReferenceList
 from .Unit import BaseUnit, ReplicationUnit, TranscriptionUnit, TranslationUnit
 
 
@@ -54,7 +55,9 @@ class BaseUnitFactory:
             unitType = classData.get('unitType', '')
         classType = BaseUnitFactory.unitTypeMap.get(unitType, BaseUnit)
         newObject = classType(classData['name'], 
-                              referenceID = classData.get('referenceID', ''))
+                              references = 
+                              ReferenceList.fromDict(
+                                  classData.get('references', '')))
         newObject.unitType = unitType
         newObject.children = [BaseUnitFactory.createFromDict(X) 
                               if X is not None else None 

@@ -8,6 +8,7 @@ Created on Fri Jul 18 22:16:25 2025
 import os
 from infrastructure.database.StaticResource import PartDB
 from infrastructure.file.Metafile import BaseMetafile
+from infrastructure.reference.ReferenceCollection import ReferenceList
 from .FunctionalityFactory import BaseFunctionalityFactory
 from .SequenceFactory import PartSequenceFactory
 from .Part import BasePart
@@ -21,6 +22,7 @@ class BasePartRepository:
     metaFilename = 'meta.txt'
     functionalityFilename = 'functionality.tsv'
     sequenceFilename = 'sequence.json'
+    referenceFilename = 'reference.json'
     
     def __init__(self, database: PartDB):
         """
@@ -90,7 +92,7 @@ class BasePartRepository:
         
         dataDir = self.database.dataDirectory(ID)
         metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
-        metaInformation = metaFile.get(['name','functionality','referenceID'])
+        metaInformation = metaFile.get(['name', 'functionality'])
         
         # Read the part functionality
         functionalityFilename = os.path.join(dataDir, 
@@ -104,10 +106,15 @@ class BasePartRepository:
         sequenceFilename = os.path.join(dataDir, self.sequenceFilename)
         sequence = PartSequenceFactory.createFromJsonFile(sequenceFilename)
         
+        # Read the references
+        referenceFilename = os.path.join(dataDir, self.referenceFilename)
+        with open(referenceFilename, 'r') as referenceFile:
+            references = ReferenceList.fromJSON(referenceFile.read())
+        
         part = BasePart(ID, functionality, 
                         name = metaInformation['name'], 
                         sequence = sequence, 
-                        referenceID = metaInformation['referenceID'])
+                        references = references)
         return part
     
     def deposit(self, part: BasePart) -> int:
@@ -137,8 +144,7 @@ class BasePartRepository:
         # Write the metadata
         metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
         metaFile.put({'name': part.name, 
-                      'functionality': part.functionality.name, 
-                      'referenceID': part.referenceID})
+                      'functionality': part.functionality.name})
         
         # Write the part functionality
         functionalityFilename = os.path.join(dataDir, 
@@ -149,5 +155,10 @@ class BasePartRepository:
         # Write the part sequence
         sequenceFilename = os.path.join(dataDir, self.sequenceFilename)
         PartSequenceFactory.dumpToDataFile(part.sequence, sequenceFilename)
+        
+        # Write the references
+        referenceFilename = os.path.join(dataDir, self.referenceFilename)
+        with open(referenceFilename, 'w') as referenceFile:
+            referenceFile.write(part.references.toJSON())
         
         return ID

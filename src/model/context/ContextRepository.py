@@ -8,6 +8,7 @@ Created on Sun Sep 14 10:49:14 2025
 import os
 from infrastructure.database.StaticResource import ContextDB
 from infrastructure.file.Metafile import BaseMetafile
+from infrastructure.reference.ReferenceCollection import ReferenceList
 from .Context import BaseContext
 from .ContextException import ContextNotFoundException
 from .ContextFactory import BaseContextFactory
@@ -19,6 +20,7 @@ class BaseContextRepository:
     """
     metaFilename = 'meta.txt'
     unitFilename = 'unit.json'
+    referenceFilename = 'reference.json'
     
     def __init__(self, database: ContextDB):
         """
@@ -89,21 +91,24 @@ class BaseContextRepository:
         # Read the metadata
         dataDir = self.database.dataDirectory(ID)
         metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
-        metaInformation = metaFile.get(['contextType', 'host', 
-                                        'name', 'referenceID'])
+        metaInformation = metaFile.get(['contextType', 'host', 'name'])
         contextType = metaInformation['contextType']
         host = metaInformation['host']
         
+        # Read the component units and references
         unitFilename = os.path.join(dataDir, self.unitFilename)
-        if os.path.isfile(unitFilename):
+        referenceFilename = os.path.join(dataDir, self.referenceFilename)
+        if os.path.isfile(unitFilename) and \
+           os.path.isfile(referenceFilename):
             context = BaseContextFactory.createFromFile(contextType,
-                                                        unitFilename)
+                                                        unitFilename, 
+                                                        referenceFilename)
             context.host = host
         else:
             context = BaseContext(ID, contextType, host)
+        
         context.ID = ID
         context.name = metaInformation['name']
-        context.referenceID = metaInformation['referenceID']
         
         return context
     
@@ -134,12 +139,13 @@ class BaseContextRepository:
         # Write the metadata
         metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
         metaFile.put({'contextType': context.contextType, 
-                      'host': context.host, 'name': context.name, 
-                      'referenceID': context.referenceID})
+                      'host': context.host, 'name': context.name})
         
-        # Write the component units
+        # Write the component units and references
         if context.unit is not None:
             unitFilename = os.path.join(dataDir, self.unitFilename)
-            BaseContextFactory.dumpToDataFile(context, unitFilename)
+            referenceFilename = os.path.join(dataDir, self.referenceFilename)
+            BaseContextFactory.dumpToDataFile(context, unitFilename, 
+                                              referenceFilename)
         
         return ID

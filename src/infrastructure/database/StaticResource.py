@@ -125,3 +125,10 @@ class PartDB(BaseStaticResource):
     """
     def __init__(self, config = BaseDatabaseConfig()):
         super().__init__(config, 'part')
+
+class ReferenceDB(BaseStaticResource):
+    """
+    The class of database for references
+    """
+    def __init__(self, config = BaseDatabaseConfig()):
+        super().__init__(config, 'reference')

@@ -7,6 +7,8 @@ Created on Thu Aug 28 17:20:43 2025
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import PartDB
+from infrastructure.reference.ReferenceCollection import ReferenceList
+from infrastructure.reference.ReferenceResolver import StringReferenceResolver
 from model.part.PartFactory import BasePartFactory
 from model.part.PartRepository import BasePartRepository
 from .File import BaseMetadataEntry, FileRegistration
@@ -103,10 +105,10 @@ class PartRegistration:
         if startPositions is None:
             startPositions = [0] * len(sequences)
         if referenceIDs is None:
-            referenceIDs = [''] * len(sequences)
+            referenceIDs = [None] * len(sequences)
         parts = [BasePartFactory.createFromSequence(functionality, name, 
                                                     sequence, start, 
-                                                    referenceID)
+                                                    [referenceID]) 
                  for name, sequence, start, referenceID in 
                      zip(names, sequences, startPositions, referenceIDs)]
         
@@ -219,13 +221,21 @@ class PartFileRegistration(FileRegistration):
             result.message = 'invalid part functionality'
             return result
         
+        # Resolve the reference
+        referenceID = metadata.get('referenceID', '')
+        if len(referenceID) > 0:
+            references = ReferenceList([StringReferenceResolver().
+                                        parse(referenceID)])
+        else:
+            references = None
+        
         # Create a new part
         part = BasePartFactory.createFromGenbank(filename, 
                                                  metadata['functionality'], 
                                                  metadata['name'], 
                                                  metadata['qualifierKey'], 
                                                  metadata['startPosition'], 
-                                                 metadata['referenceID'])
+                                                 references)
         
         # Deposit the genetic part into repository
         repository = BasePartRepository(self.partDB)

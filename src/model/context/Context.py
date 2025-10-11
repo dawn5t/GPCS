@@ -5,6 +5,7 @@ Created on Sun Sep 14 10:41:24 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from infrastructure.reference.ReferenceCollection import ReferenceList
 from .Unit import BaseUnit
 
 
@@ -13,7 +14,8 @@ class BaseContext:
     The base container class for genetic context of genetic parts.
     """
     def __init__(self, ID: int, contextType: str, host: str, 
-                 name: str = '', referenceID: str = '', unit: BaseUnit = None):
+                 name: str = '', references: ReferenceList = None, 
+                 unit: BaseUnit = None):
         """
         Initialize a BaseContext object.
 
@@ -27,9 +29,9 @@ class BaseContext:
             The name of the species that bears genetic parts.
         name : str, optional
             The name of the context. The default is an empty string.
-        referenceID : str, optional
-            The reference identity of the context.
-            The default is an empty string.
+        references : ReferenceList or NoneType, optional
+            A list of references to the context, or None if no known reference.
+            The default is None.
         unit : BaseUnit, optional
             The root component in the context.
             The default is None, i.e. the information about genetic components 
@@ -43,7 +45,7 @@ class BaseContext:
         self.contextType = contextType
         self.host = host
         self.name = name
-        self.referenceID = referenceID
+        self.references = references or ReferenceList()
         self.unit = unit
     
     def __eq__(self, other: object) -> bool:
@@ -64,7 +66,7 @@ class BaseContext:
                self.contextType == other.contextType and \
                self.host == other.host and \
                self.name == other.name and \
-               self.referenceID == other.referenceID and \
+               self.references == other.references and \
                self.unit == other.unit
     
     @classmethod
@@ -81,8 +83,9 @@ class BaseContext:
                               classData['host'])
         if 'name' in classData:
             newObject.name = classData['name']
-        if 'referenceID' in classData:
-            newObject.referenceID = classData['referenceID']
+        if 'references' in classData:
+            newObject.references = \
+                ReferenceList.fromDict(classData['references'])
         if 'unit' in classData:
             newObject.unit = BaseUnit.fromDict(classData['unit'])
        
@@ -99,5 +102,5 @@ class BaseContext:
         """
         return {'ID': self.ID, 'contextType': self.contextType, 
                 'host': self.host, 'name': self.name, 
-                'referenceID': self.referenceID, 
+                'references': self.references.toDict(), 
                 'unit': self.unit.toDict()}

@@ -6,6 +6,7 @@ Created on Sun Sep 14 20:23:16 2025
 """
 
 from infrastructure.file.Genbank import GenbankFile
+from infrastructure.reference.ReferenceCollection import ReferenceList
 from .Context import BaseContext
 from .ContextException import \
     ContextTypeUnsupportedException, ContextNotFoundInFileException
@@ -32,7 +33,8 @@ class BaseContextFactory:
         return BaseUnitFactory.availableUnit()
     
     @staticmethod
-    def createFromFile(contextType: str, unitFilename: str) -> BaseContext:
+    def createFromFile(contextType: str, unitFilename: str, 
+                       referenceFilename: str) -> BaseContext:
         """
         Create a BaseContext object from data files.
 
@@ -43,6 +45,9 @@ class BaseContextFactory:
         unitFilename : str
             A string representing the path to a JSON file containing 
             the component units of the context.
+        referenceFilename : str
+            A string representing the path to a JSON file containing 
+            the reference items of the context.
 
         Returns
         -------
@@ -55,17 +60,22 @@ class BaseContextFactory:
         # Read the component unit
         unit = BaseUnitFactory.createFromFile(contextType, unitFilename)
         
+        # Read the associated references
+        with open(referenceFilename, 'r') as referenceFile:
+            references = ReferenceList.fromJSON(referenceFile.read())
+        
         if contextType == 'replication':
-            return ReplicationalContext(0, '', unit)
+            return ReplicationalContext(0, '', unit, references)
         elif contextType == 'transcription':
-            return TranscriptionalContext(0, '', unit)
+            return TranscriptionalContext(0, '', unit, references)
         elif contextType == 'translation':
-            return TranslationalContext(0, '', unit)
+            return TranslationalContext(0, '', unit, references)
         else:
-            return BaseContext(0, '', unit)
+            return BaseContext(0, '', unit, references)
     
     @staticmethod
-    def dumpToDataFile(context: BaseContext, unitFilename: str):
+    def dumpToDataFile(context: BaseContext, unitFilename: str, 
+                       referenceFilename: str):
         """
         Write a context to data files.
 
@@ -75,18 +85,23 @@ class BaseContextFactory:
             The BaseContext to write to file.
         unitFilename : str
             Path to write the component units.
+        referenceFilename : str
+            Path to write the reference items.
 
         Returns
         -------
         None
         """
         BaseUnitFactory.dumpToDataFile(context.unit, unitFilename)
+        
+        with open(referenceFilename, 'w') as file:
+            file.write(context.references.toJSON())
     
     @staticmethod
     def createFromGenbank(genbankFilename: str, contextType: str, host: str, 
                           name: str = '', startFeature: str = '', 
                           stopFeature: str = '', qualifierKey: str = 'label', 
-                          referenceID: str = '') -> BaseContext:
+                          references: ReferenceList = None) -> BaseContext:
         """
         Create a BaseContext object from a Genbank file.
 
@@ -117,9 +132,9 @@ class BaseContextFactory:
             The key of the qualifier associated with the features in 
             the Genbank file.
             The default is "label".
-        referenceID : str, optional
-            The unique identifier referred by the context.
-            The default is an empty string, i.e. no reference is available.
+        references : ReferenceList or NoneType, optional
+            A list of references to the context, or None if no known reference.
+            The default is None.
 
         Returns
         -------
@@ -143,10 +158,10 @@ class BaseContextFactory:
                                                          contextType)
         
         if contextType == 'replication':
-            return ReplicationalContext(0, host, unit, name, referenceID)
+            return ReplicationalContext(0, host, unit, name, references)
         elif contextType == 'transcription':
-            return TranscriptionalContext(0, host, unit, name, referenceID)
+            return TranscriptionalContext(0, host, unit, name, references)
         elif contextType == 'translation':
-            return TranslationalContext(0, host, unit, name, referenceID)
+            return TranslationalContext(0, host, unit, name, references)
         else:
-            return BaseContext(0, contextType, host, name, referenceID, unit)
+            return BaseContext(0, contextType, host, name, references, unit)

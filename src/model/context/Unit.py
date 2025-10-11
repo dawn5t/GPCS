@@ -5,12 +5,15 @@ Created on Sun Sep 14 11:24:54 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from infrastructure.reference.ReferenceCollection import ReferenceList
+
 
 class BaseUnit:
     """
     The container class for controller units in a genetic context.
     """
-    def __init__(self, name: str, unitType: str = '', referenceID: str = ''):
+    def __init__(self, name: str, unitType: str = '', 
+                 references: ReferenceList = None):
         """
         Initialize a BaseUnit object.
 
@@ -21,9 +24,9 @@ class BaseUnit:
         unitType : str, optional
             The type of the unit.
             The default is an empty string.
-        referenceID : str, optional
-            The reference identity of the unit.
-            The default is an empty string.
+        references : ReferenceList or NoneType, optional
+            A list of references to the unit, or None if no known reference.
+            The default is None.
 
         Returns
         -------
@@ -31,7 +34,7 @@ class BaseUnit:
         """
         self.name = name
         self.unitType = unitType
-        self.referenceID = referenceID
+        self.references = references or ReferenceList()
         self.children: list[BaseUnit] = list()
     
     def __eq__(self, other: object) -> bool:
@@ -51,7 +54,7 @@ class BaseUnit:
         return isinstance(other, self.__class__) and \
                self.name == other.name and \
                self.unitType == other.unitType and \
-               self.referenceID == other.referenceID and \
+               self.references == other.references and \
                self.children == other.children
     
     def toDict(self) -> dict:
@@ -64,7 +67,7 @@ class BaseUnit:
             A dictionary containing the class data.
         """
         return {'name': self.name, 'unitType': self.unitType, 
-                'referenceID': self.referenceID, 
+                'references': self.references.toDict(), 
                 'children': [None if X is None else X.toDict() 
                              for X in self.children]}
 
@@ -72,7 +75,7 @@ class ReplicationUnit(BaseUnit):
     """
     The container class for replicational units.
     """
-    def __init__(self, name: str, referenceID: str = '', 
+    def __init__(self, name: str, references: ReferenceList = None, 
                  origin: BaseUnit = None, payload: BaseUnit = None):
         """
         Initialize a ReplicationUnit object.
@@ -81,9 +84,9 @@ class ReplicationUnit(BaseUnit):
         ----------
         name : str
             The name of the unit.
-        referenceID : str, optional
-            The reference identity of the unit.
-            The default is an empty string.
+        references : ReferenceList or NoneType, optional
+            A list of references to the unit, or None if no known reference.
+            The default is None.
         origin : BaseUnit, optional
             The replication origin that initiates replication in the context.
             The default is None, i.e. the origin is not known.
@@ -95,14 +98,14 @@ class ReplicationUnit(BaseUnit):
         -------
         None.
         """
-        super().__init__(name, 'replication', referenceID)
+        super().__init__(name, 'replication', references)
         self.children = [origin, payload]
 
 class TranscriptionUnit(BaseUnit):
     """
     The container class for transcriptional units.
     """
-    def __init__(self, name: str, referenceID: str = '', 
+    def __init__(self, name: str, references: ReferenceList = None, 
                  promoter: BaseUnit = None, RNA: BaseUnit = None, 
                  terminator: BaseUnit = None):
         """
@@ -112,9 +115,9 @@ class TranscriptionUnit(BaseUnit):
         ----------
         name : str
             The name of the unit.
-        referenceID : str, optional
-            The reference identity of the unit.
-            The default is an empty string.
+        references : ReferenceList or NoneType, optional
+            A list of references to the unit, or None if no known reference.
+            The default is None.
         promoter: BaseUnit
             The promoter part that initiates transcription in the context.
             The default is None, i.e. the promoter is unknown.
@@ -129,14 +132,14 @@ class TranscriptionUnit(BaseUnit):
         -------
         None.
         """
-        super().__init__(name, 'transcription', referenceID)
+        super().__init__(name, 'transcription', references)
         self.children = [promoter, RNA, terminator]
 
 class TranslationUnit(BaseUnit):
     """
     The container class for translational units.
     """
-    def __init__(self, name: str, referenceID: str = '', 
+    def __init__(self, name: str, references: ReferenceList = None, 
                  RBS: BaseUnit = None, CDS: BaseUnit = None):
         """
         Initialize a TranslationUnit object.
@@ -145,9 +148,9 @@ class TranslationUnit(BaseUnit):
         ----------
         name : str
             The name of the context.
-        referenceID : str, optional
-            The reference identity of the unit.
-            The default is an empty string.
+        references : ReferenceList or NoneType, optional
+            A list of references to the unit, or None if no known reference.
+            The default is None.
         RBS: BaseUnit, optional
             The ribosome binding site (RBS) that initiates succeeding 
             translation of RNA products in the context.
@@ -161,5 +164,5 @@ class TranslationUnit(BaseUnit):
         -------
         None.
         """
-        super().__init__(name, 'translation', referenceID)
+        super().__init__(name, 'translation', references)
         self.children = [RBS, CDS]
