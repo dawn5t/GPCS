@@ -162,3 +162,32 @@ class BasePartRepository:
             referenceFile.write(part.references.toJSON())
         
         return ID
+    
+    def discard(self, ID: int):
+        """
+        Remove a BasePart from database.
+
+        Parameters
+        ----------
+        ID : int
+            The identity of a genetic part.
+        
+        Raises
+        ------
+        PartNotFoundException
+            Raised when the part of specified ID does not exist.
+        
+        Returns
+        -------
+        None.
+        """
+        if not self.database.exists(ID):
+            raise PartNotFoundException(ID)
+        
+        dataDir = self.database.dataDirectory(ID)
+        for filename in (self.metaFilename, self.functionalityFilename, 
+                         self.sequenceFilename, self.referenceFilename):
+            filename = os.path.join(dataDir, filename)
+            if os.path.isfile(filename):
+                os.remove(filename)
+        os.rmdir(dataDir)

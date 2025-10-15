@@ -149,3 +149,32 @@ class BaseContextRepository:
                                               referenceFilename)
         
         return ID
+    
+    def discard(self, ID: int):
+        """
+        Remove a BaseContext from database.
+
+        Parameters
+        ----------
+        ID : int
+            The identity of a protein.
+        
+        Raises
+        ------
+        ContextNotFoundException
+            Raised when the context of specified ID does not exist.
+        
+        Returns
+        -------
+        None.
+        """
+        if not self.database.exists(ID):
+            raise ContextNotFoundException(ID)
+        
+        dataDir = self.database.dataDirectory(ID)
+        for filename in \
+            (self.metaFilename, self.unitFilename, self.referenceFilename):
+            filename = os.path.join(dataDir, filename)
+            if os.path.isfile(filename):
+                os.remove(filename)
+        os.rmdir(dataDir)

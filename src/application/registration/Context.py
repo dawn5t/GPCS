@@ -9,6 +9,7 @@ from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ContextDB
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from infrastructure.reference.ReferenceResolver import StringReferenceResolver
+from model.context.ContextException import ContextNotFoundException
 from model.context.ContextFactory import BaseContextFactory
 from model.context.ContextRepository import BaseContextRepository
 from .File import BaseMetadataEntry, FileRegistration
@@ -61,7 +62,8 @@ class ContextFileRegistration(FileRegistration):
         None.
         """
         self.config = config or BaseServiceConfig()
-        self.contextDB = ContextDB(self.config.staticResource)
+        self.repository = \
+            BaseContextRepository(ContextDB(self.config.staticResource))
     
     def availableFormat(self) -> list:
         """
@@ -165,10 +167,28 @@ class ContextFileRegistration(FileRegistration):
                                                  references)
         
         # Deposit the genetic context into repository
-        repository = BaseContextRepository(self.contextDB)
-        ID = repository.deposit(context)
+        ID = self.repository.deposit(context)
         result.ID = ID
         
         result.setSuccessful()
         return result
+    
+    def remove(self, ID: int) -> bool:
+        """
+        Remove a genetic context of specified ID.
 
+        Parameters
+        ----------
+        ID : int
+            The identity of a genetic context to remove.
+
+        Returns
+        -------
+        bool
+            Whether the removal succeded.
+        """
+        try:
+            self.repository.discard(ID)
+        except ContextNotFoundException:
+            return False
+        return True

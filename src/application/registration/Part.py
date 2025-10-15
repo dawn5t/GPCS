@@ -9,6 +9,7 @@ from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import PartDB
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from infrastructure.reference.ReferenceResolver import StringReferenceResolver
+from model.part.PartException import PartNotFoundException
 from model.part.PartFactory import BasePartFactory
 from model.part.PartRepository import BasePartRepository
 from .File import BaseMetadataEntry, FileRegistration
@@ -61,7 +62,8 @@ class PartRegistration:
         None.
         """
         self.config = config or BaseServiceConfig()
-        self.partDB = PartDB(self.config.staticResource)
+        self.repository = \
+            BasePartRepository(PartDB(self.config.staticResource))
     
     def registerSequences(self, functionality: str, names: list[str], 
                           sequences: list[str], startPositions: list[int]=None,
@@ -113,8 +115,7 @@ class PartRegistration:
                      zip(names, sequences, startPositions, referenceIDs)]
         
         # Deposit the parts into repository
-        repository = BasePartRepository(self.partDB)
-        result.IDs = [repository.deposit(X) for X in parts]
+        result.IDs = [self.repository.deposit(X) for X in parts]
         
         result.setSuccessful()
         return result
@@ -138,7 +139,8 @@ class PartFileRegistration(FileRegistration):
         None.
         """
         self.config = config or BaseServiceConfig()
-        self.partDB = PartDB(self.config.staticResource)
+        self.repository = \
+            BasePartRepository(PartDB(self.config.staticResource))
     
     def availableFormat(self) -> list:
         """
@@ -238,9 +240,28 @@ class PartFileRegistration(FileRegistration):
                                                  references)
         
         # Deposit the genetic part into repository
-        repository = BasePartRepository(self.partDB)
-        ID = repository.deposit(part)
+        ID = self.repository.deposit(part)
         result.IDs = [ID]
         
         result.setSuccessful()
         return result
+    
+    def remove(self, ID: int) -> bool:
+        """
+        Remove a genetic part of specified ID.
+
+        Parameters
+        ----------
+        ID : int
+            The identity of a genetic part to remove.
+
+        Returns
+        -------
+        bool
+            Whether the removal succeded.
+        """
+        try:
+            self.repository.discard(ID)
+        except PartNotFoundException:
+            return False
+        return True

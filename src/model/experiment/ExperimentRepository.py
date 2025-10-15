@@ -157,3 +157,32 @@ class BaseExperimentRepository:
         BaseEnvironmentFactory.dumpToDataFile(environments,environmentFilename)
         
         return ID
+    
+    def discard(self, ID: int):
+        """
+        Remove a BaseExperiment from database.
+
+        Parameters
+        ----------
+        ID : int
+            The identity of an experiment dataset.
+        
+        Raises
+        ------
+        ExperimentNotFoundException
+            Raised when the experiment of specified ID does not exist.
+        
+        Returns
+        -------
+        None.
+        """
+        if not self.database.exists(ID):
+            raise ExperimentNotFoundException(ID)
+        
+        dataDir = self.database.dataDirectory(ID)
+        for filename in (self.metaFilename, self.geneFilename, 
+                         self.environmentFilename, self.resultFilename):
+            filename = os.path.join(dataDir, filename)
+            if os.path.isfile(filename):
+                os.remove(filename)
+        os.rmdir(dataDir)

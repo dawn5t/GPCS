@@ -9,6 +9,7 @@ from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import \
     ContextDB, ExperimentDB, PartDB
 from model.context.ContextRepository import BaseContextRepository
+from model.experiment.ExperimentException import ExperimentNotFoundException
 from model.experiment.ExperimentRepository import BaseExperimentRepository
 from model.experiment.ExperimentFactory import BaseExperimentFactory
 from model.part.PartRepository import BasePartRepository
@@ -62,9 +63,12 @@ class ExperimentFileRegistration(FileRegistration):
         None.
         """
         self.config = config or BaseServiceConfig()
-        self.contextDB = ContextDB(self.config.staticResource)
-        self.experimentDB = ExperimentDB(self.config.staticResource)
-        self.partDB = PartDB(self.config.staticResource)
+        self.repository = \
+            BaseExperimentRepository(ExperimentDB(self.config.staticResource))
+        self.contextRepository = \
+            BaseContextRepository(ContextDB(self.config.staticResource))
+        self.partRepository = \
+            BasePartRepository(PartDB(self.config.staticResource))
     
     def availableFormat(self) -> list:
         """
@@ -162,9 +166,9 @@ class ExperimentFileRegistration(FileRegistration):
                                                 metadata['recordIdSection'])
         
         # Check for the validity of context identities
-        contextRepository = BaseContextRepository(self.contextDB)
         nonexistentIDs = [X for X in experiment.associatedContext() 
-                          if X is not None and not contextRepository.exists(X)]
+                          if X is not None and 
+                             not self.contextRepository.exists(X)]
         if len(nonexistentIDs) > 0:
             result.message = \
                 'contexts of following identity not found in the database: {}'.\
@@ -172,9 +176,9 @@ class ExperimentFileRegistration(FileRegistration):
             return result
         
         # Check for the validity of part identities
-        partRepository = BasePartRepository(self.partDB)
         nonexistentIDs = [X for X in experiment.associatedParts() 
-                          if X is not None and not partRepository.exists(X)]
+                          if X is not None and \
+                             not self.partRepository.exists(X)]
         if len(nonexistentIDs) > 0:
             result.message = \
                 'parts of following identity not found in the database: {}'.\
@@ -182,9 +186,28 @@ class ExperimentFileRegistration(FileRegistration):
             return result
         
         # Deposit the experiment dataset into repository
-        repository = BaseExperimentRepository(self.experimentDB)
-        ID = repository.deposit(experiment)
+        ID = self.repository.deposit(experiment)
         result.ID = ID
         
         result.setSuccessful()
         return result
+    
+    def remove(self, ID: int) -> bool:
+        """
+        Remove an experiment dataset of specified ID.
+
+        Parameters
+        ----------
+        ID : int
+            The identity of an experiment dataset to remove.
+
+        Returns
+        -------
+        bool
+            Whether the removal succeded.
+        """
+        try:
+            self.repository.discard(ID)
+        except ExperimentNotFoundException:
+            return False
+        return True
