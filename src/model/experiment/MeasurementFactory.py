@@ -61,7 +61,7 @@ class BaseMeasurementFactory:
                                 BaseMeasure(values[nameColumnIndex], 
                                             values[valueColumnIndex], 
                                             values[unitColumnIndex]), 
-                                values[geneColumnIndex], 
+                                geneMap.get(values[geneColumnIndex], None), 
                                 environmentMap.get(
                                     values[environmentColumnIndex], None)) 
                 for ID, values in measurements.items()]
@@ -93,7 +93,7 @@ class BaseMeasurementFactory:
         """
         dataFile = open(dataFilename, 'w')
         
-        genes = [X.gene for X in measurements]
+        genes = [X.gene for X in measurements if X is not None]
         uniqueGenes = sorted(set(genes), key = lambda X: genes.index(X))
         
         environments = [X.environment for X in measurements]
@@ -104,7 +104,8 @@ class BaseMeasurementFactory:
         dataFile.write('\n'.join('{}\t{}\t{}\t{}\t{}\t{}'.
                                  format(X.ID, X.result.name, X.result.value, 
                                         X.result.unit, 
-                                        uniqueGenes.index(X.gene), 
+                                        None if X.gene is None 
+                                        else uniqueGenes.index(X.gene), 
                                         uniqueEnvironments.
                                         index(X.environment))
                                 for X in measurements))

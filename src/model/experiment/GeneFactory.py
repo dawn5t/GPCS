@@ -41,7 +41,7 @@ class BaseGeneFactory:
         
         contextIdColumnIndex = columnNames.index('contextID')
         partIDsColumnIndex = columnNames.index('partIDs')
-        return [BaseGene(X[contextIdColumnIndex], 
+        return [BaseGene(int(X[contextIdColumnIndex]), 
                          set(json.loads(X[partIDsColumnIndex]))) 
                 for X in dataFile.getByRow(1)]
     
