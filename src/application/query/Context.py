@@ -7,8 +7,9 @@ Created on Fri Sep 19 19:41:37 2025
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ContextDB
+from infrastructure.reference.Reference import LinkReference
 from model.context.ContextRepository import BaseContextRepository
-from .Result import BaseQueryResult
+from .Result import BaseQueryResult, Reference
 
 
 class ContextsView(BaseQueryResult):
@@ -55,6 +56,52 @@ class ContextsView(BaseQueryResult):
         self.types = types
         self.hosts = hosts
 
+class ContextView(BaseQueryResult):
+    """
+    The class holding the view of a single genetic context.
+    """
+    def __init__(self, successful: bool = False, message: str = '', 
+                 ID: int = 0, name: str = '', contextType: str = '', 
+                 host: str = '', references: list[Reference] = None):
+        """
+        Initialize a ContextView object.
+
+        Parameters
+        ----------
+        successful : bool, optional
+            Whether the query succeeded.
+            The default is False.
+        message : str, optional
+            A string containing additional information about the query.
+            The default is an empty string.
+        ID : int, optional
+            An integer representing the identity of the context.
+            The default is 0.
+        name : str, optional
+            A string representing the name of the context. 
+            The default is an empty string.
+        contextType : str, optional
+            A string representing the type of the context. 
+            The default is an empty string.
+        host : str, optional
+            A string representing the host species of the context. 
+            The default is an empty string.
+        references : list[Reference] or NoneType, optional
+            A list of Reference objects containing the references to the context, 
+            or None if no associated references.
+            The default is None.
+
+        Returns
+        -------
+        None.
+        """
+        super().__init__(successful = successful, message = message)
+        self.ID = ID
+        self.name = name
+        self.contextType = contextType
+        self.host = host
+        self.references = references
+
 class ContextQuery:
     """
     The service class for querying genetic contexts.
@@ -100,10 +147,28 @@ class ContextQuery:
         Returns
         -------
         ContextView
-            A ContextView representing a view of the specified contexts.
+            A ContextsView representing a view of the specified contexts.
         """
         contexts = self.repository.retrieveAll()
         return ContextsView(True, IDs = [X.ID for X in contexts], 
                             names = [X.name for X in contexts], 
                             types = [X.contextType for X in contexts], 
                             hosts = [X.host for X in contexts])
+
+    def viewDetail(self, ID: int) -> ContextView:
+        """
+        View a context in the database.
+
+        Returns
+        -------
+        ContextView
+            A ContextView representing a view of the specified context.
+        """
+        context = self.repository.retrieveByID(ID)
+        references = [Reference(X.ID, X.getNamespace(), 
+                                X.getURL() if isinstance(X, LinkReference)
+                                else '') 
+                      for X in context.references]
+        return ContextView(True, ID = ID, name = context.name, 
+                           contextType = context.contextType, 
+                           host = context.host, references = references)

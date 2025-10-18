@@ -96,7 +96,7 @@ class BaseReference:
         BaseReference
             A BaseReference object constructed from the given JSON string.
         """
-        return BaseReference.fromDict(json.loads(classData))
+        return ClassType.fromDict(json.loads(classData))
     
     def toJSON(self) -> str:
         """
@@ -108,3 +108,68 @@ class BaseReference:
             A JSON string containing the class data.
         """
         return json.dumps(self.toDict())
+    
+    def getNamespace(self) -> str:
+        """
+        Get a string representation of the namespace.
+
+        Returns
+        -------
+        str
+            A string representing the namespace.
+        """
+        return self.namespace
+
+class LinkReference(BaseReference):
+    """
+    The class for references presented as links (URLs).
+    """
+    def __init__(self, ID: str, namespace: str = '', 
+                 referenceType: str = 'link'):
+        """
+        Initialize a LinkReference object.
+
+        Parameters
+        ----------
+        ID : str
+            The identity of the referred object within a namespace.
+        namespace : str, optional
+            The parent namespace of the referred object.
+            The default is an empty string, i.e. the referred object is in 
+            the same namespace as the referring object.
+        referenceType : str, optional
+            The type of the reference. 
+            The default is 'link'.
+
+        Returns
+        -------
+        None.
+        """
+        super().__init__(ID, namespace)
+        self.referenceType = 'link'
+    
+    def getNamespace(self) -> str:
+        """
+        Overrides BaseReference.getNamespace().
+        """
+        namespace = self.namespace.replace('https://', '')\
+                                  .replace('http://', '')\
+                                  .replace('ftp://', '')
+        trailingIndex = len(namespace) - 1
+        while trailingIndex >= 0 and namespace[trailingIndex] in ('/\\:'):
+            trailingIndex -= 1
+        
+        if trailingIndex >= 0:
+            return namespace[:trailingIndex + 1]
+        return ''
+    
+    def getURL(self) -> str:
+        """
+        Get the URL form of the reference.
+
+        Returns
+        -------
+        str
+            A string representing the URL form of the reference.
+        """
+        return '{}{}'.format(self.namespace, self.ID)

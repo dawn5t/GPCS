@@ -79,3 +79,31 @@ class BaseQueryResult:
         None.
         """
         self.message = message
+
+class Reference:
+    """
+    The container class holding the reference to an object.
+    """
+    def __init__(self, ID: str, namespace: str = '', link: str = ''):
+        """
+        Initialize a Reference object.
+
+        Parameters
+        ----------
+        ID : str
+            The identity of the referred object within a namespace.
+        namespace : str, optional
+            The parent namespace of the referred object.
+            The default is an empty string, i.e. the referred object is in 
+            the same namespace as the referring object.
+        link : str, optional
+            The link (URL) associated with the reference. 
+            The default is an empty string, i.e. no link.
+
+        Returns
+        -------
+        None.
+        """
+        self.ID = ID
+        self.namespace = namespace
+        self.link = link

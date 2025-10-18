@@ -60,6 +60,91 @@ class ExperimentsView(BaseQueryResult):
         self.authors = authors
         self.recordCounts = recordCounts
 
+class RecordView(BaseQueryResult):
+    """
+    The class holding the view of a record in an experimental dataset.
+    """
+    def __init__(self, ID: str, name: str, value: float, unit: str = '', 
+                 contextID: int = None, partIDs: list[int] = None):
+        """
+        Initialize a RecordView object.
+
+        Parameters
+        ----------
+        ID : str
+            The identity of a record in the dataset.
+        name : str
+            The name of a measured quantity.
+        value : float
+            The value of a measured quantity.
+        unit : str, optional
+            The unit of a measured quantity. The default is an empty string.
+        contextID : int or NoneType, optional
+            The identity of the genetic context associated with the record, 
+            or NoneType if no known genetic context.
+            The default is None.
+        partIDs : list[int] or NoneType, optional
+            The identity of the genetic parts associated with the record, 
+            or NoneType if no known genetic parts.
+            The default is None.
+
+        Returns
+        -------
+        None.
+        """
+        self.ID = ID
+        self.name = name
+        self.value = value
+        self.unit = unit
+        self.contextID = contextID
+        self.partIDs = partIDs
+        
+class ExperimentView(BaseQueryResult):
+    """
+    The class holding the view of a single experimental dataset.
+    """
+    def __init__(self, successful: bool = False, message: str = '', 
+                 ID: int = 0, name: str = '', date: str = '', 
+                 author: str = '', records: list[RecordView] = None):
+        """
+        Initialize an ExperimentView object.
+
+        Parameters
+        ----------
+        successful : bool, optional
+            Whether the query succeeded.
+            The default is False.
+        message : str, optional
+            A string containing additional information about the query.
+            The default is an empty string.
+        ID : int, optional
+            An integer representing the identity of the experiment.
+            The default is 0.
+        name : str, optional
+            A string representing the name of the experiment. 
+            The default is an empty string.
+        date : str, optional
+            A string representing the date of the experiment. 
+            The default is an empty string.
+        author : str, optional
+            A string representing the author of the experiment. 
+            The default is an empty string.
+        records : list[RecordView] or NoneType, optional
+            A list of RecordView objects containing the records in the dataset,
+            or None if no associated record.
+            The default is None.
+
+        Returns
+        -------
+        None.
+        """
+        super().__init__(successful = successful, message = message)
+        self.ID = ID
+        self.name = name
+        self.date = date
+        self.author = author
+        self.records = records
+
 class ExperimentQuery:
     """
     The service class for querying experimental datasets.
@@ -114,3 +199,23 @@ class ExperimentQuery:
                                authors = [X.author for X in experiments], 
                                recordCounts = 
                                [len(X.records) for X in experiments])
+    
+    def viewDetail(self, ID: int) -> ExperimentView:
+        """
+        View an experimental dataset in the database.
+
+        Returns
+        -------
+        ExperimentView
+            An ExperimentView representing a view of the specified context.
+        """
+        experiment = self.repository.retrieveByID(ID)
+        records = [RecordView(ID, X.result.name, X.result.value, 
+                              X.result.unit, 
+                              None if X.gene is None else X.gene.contextID, 
+                              [] if X.gene is None else X.gene.partIDs) 
+                   for ID, X in experiment.records.items()]
+        return ExperimentView(True, ID = ID, name = experiment.name, 
+                              date = experiment.date, 
+                              author = experiment.author, 
+                              records = records)

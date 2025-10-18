@@ -7,6 +7,7 @@ Created on Tue Sep 23 16:58:21 2025
 
 import json
 from .Reference import BaseReference
+from .ReferenceFactory import BaseReferenceFactory
 
 
 class ReferenceList:
@@ -51,6 +52,17 @@ class ReferenceList:
         return isinstance(other, self.__class__) and \
                self.references == other.references
     
+    def __iter__(self) -> object:
+        """
+        Get an iterator for the reference items in the list.
+        
+        Returns
+        -------
+        object
+            An iterator for the references.
+        """
+        return iter(self.references)
+    
     def __len__(self) -> int:
         """
         Get the number of reference items in the list.
@@ -72,7 +84,8 @@ class ReferenceList:
         ReferenceList
             A ReferenceList object constructed from the given dictionary.
         """
-        return ClassType([BaseReference.fromDict(X) for X in classData])
+        return ClassType([BaseReferenceFactory.createFromDict(X) 
+                          for X in classData])
     
     def toDict(self) -> dict:
         """
@@ -95,7 +108,7 @@ class ReferenceList:
         ReferenceList
             A ReferenceList object constructed from the given JSON string.
         """
-        return ClassType([BaseReference.fromDict(X) 
+        return ClassType([BaseReferenceFactory.createFromDict(X) 
                           for X in json.loads(classData)])
     
     def toJSON(self) -> dict:
