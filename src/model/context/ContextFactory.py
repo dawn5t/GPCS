@@ -65,13 +65,13 @@ class BaseContextFactory:
             references = ReferenceList.fromJSON(referenceFile.read())
         
         if contextType == 'replication':
-            return ReplicationalContext(0, '', unit, references)
+            return ReplicationalContext(0, '', unit, '', references)
         elif contextType == 'transcription':
-            return TranscriptionalContext(0, '', unit, references)
+            return TranscriptionalContext(0, '', unit, '', references)
         elif contextType == 'translation':
-            return TranslationalContext(0, '', unit, references)
+            return TranslationalContext(0, '', unit, '', references)
         else:
-            return BaseContext(0, '', unit, references)
+            return BaseContext(0, '', unit, '', references)
     
     @staticmethod
     def dumpToDataFile(context: BaseContext, unitFilename: str, 
