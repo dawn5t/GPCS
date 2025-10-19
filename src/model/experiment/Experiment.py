@@ -63,7 +63,8 @@ class BaseExperiment:
         list[int]
             The identity of all contexts associated with the experiment.
         """
-        contextIDs = [X.gene.contextID for X in self.records]
+        contextIDs = [X.gene.contextID for X in self.records 
+                      if X.gene is not None]
         return sorted(set(contextIDs), key = lambda X: contextIDs.index(X))
     
     def associatedParts(self) -> list[int]:
@@ -75,5 +76,6 @@ class BaseExperiment:
         list[int]
             The identity of all genetic parts associated with the experiment.
         """
-        partIDs = [Y for X in self.records for Y in X.gene.partIDs]
+        partIDs = [Y for X in self.records if X.gene is not None 
+                   for Y in X.gene.partIDs]
         return sorted(set(partIDs), key = lambda X: partIDs.index(X))

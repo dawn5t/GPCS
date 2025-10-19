@@ -61,11 +61,15 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
         
         # Gather measured quantities
         measurements: list[BaseMeasurement] = []
+        recordIdMap: dict[str, str] = {}
+        measurementID = 0
         for table in targetTables:
             cells = [Y for X in table.values for Y in X]
             for i, cell in enumerate(cells):
                 measure = BaseMeasure(table.name, cell.value, cell.unit)
-                measurements.append(BaseMeasurement(recordIDs[i], measure))
+                measurementID += 1
+                measurements.append(BaseMeasurement(measurementID, measure))
+                recordIdMap[measurementID] = recordIDs[i]
         
         # Gather environmental conditions
         conditionMap: dict[str, set[BaseMeasure]] = {}
@@ -96,10 +100,10 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
         
         # Associate measured quantities with parts and experimental conditions
         for measurement in measurements:
-            if measurement.ID in contextMap:
-                partIDs = partsMap.get(measurement.ID, set())
-                measurement.gene = BaseGene(contextMap[measurement.ID],partIDs)
-            measurement.environment = \
-                    BaseEnvironment(conditionMap[measurement.ID])
+            recordID = recordIdMap[measurement.ID]
+            if recordID in contextMap and contextMap[recordID] is not None:
+                partIDs = partsMap.get(recordID, set())
+                measurement.gene = BaseGene(contextMap[recordID], partIDs)
+            measurement.environment = BaseEnvironment(conditionMap[recordID])
         
         return measurements

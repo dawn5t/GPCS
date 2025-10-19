@@ -93,7 +93,7 @@ class BaseMeasurementFactory:
         """
         dataFile = open(dataFilename, 'w')
         
-        genes = [X.gene for X in measurements if X is not None]
+        genes = [X.gene for X in measurements if X.gene is not None]
         uniqueGenes = sorted(set(genes), key = lambda X: genes.index(X))
         
         environments = [X.environment for X in measurements]
