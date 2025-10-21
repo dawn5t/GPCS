@@ -6,7 +6,6 @@ Created on Thu Jul 10 20:11:39 2025
 """
 
 from model.environment.Environment import BaseEnvironment
-from model.quantity.Measure import BaseMeasure
 from .Property import BaseProperty
 
 
@@ -82,3 +81,28 @@ class ConditionalProperty:
         """
         if property.name == self.name:
             self.propertyMap[environment] = property
+    
+    def environments(self) -> list[BaseEnvironment]:
+        """
+        Get all environments associated with the property.
+
+        Returns
+        -------
+        list[BaseEnvironment]
+            A list of BaseEnvironment objects representing all 
+            the experimental conditions involved in the collection.
+        """
+        return list(self.propertyMap.keys())
+    
+    def items(self) -> list[tuple[BaseEnvironment, BaseProperty]]:
+        """
+        Get all properties together with their associated environments.
+
+        Returns
+        -------
+        list[tuple[BaseEnvironment, BaseProperty]]
+            A list of tuples of (BaseEnvironment, BaseProperty) representing 
+            all the properties and the corresponding experimental conditions 
+            used to characterize them.
+        """
+        return list(self.propertyMap.items())

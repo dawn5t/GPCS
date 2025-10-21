@@ -80,6 +80,28 @@ class BaseQueryResult:
         """
         self.message = message
 
+class Measure:
+    """
+    The container class holding the measured value of a physical quantity.
+    """
+    def __init__(self, name: str, value: object, unit: str = ''):
+        """
+        Initialize a BaseMeasure object.
+
+        Parameters
+        ----------
+        name : str
+            The name of the physical quantity.
+        value : object
+            The value of the corresponding physical quantity.
+        unit : str, optional
+            The unit of the corresponding physical quantity.
+            The default is an empty string, i.e. no unit.
+        """
+        self.name = name
+        self.value = value
+        self.unit = unit
+
 class Reference:
     """
     The container class holding the reference to an object.

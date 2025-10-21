@@ -12,7 +12,7 @@ from model.quantity.Measure import BaseMeasure
 from .Functionality import \
     BaseFunctionality, PromoterFunctionality, \
     RbsFunctionality, TerminatorFunctionality
-from .Property import BaseProperty
+from .Property import BaseProperty, RelativeProperty
 from .PropertyCollection import ConditionalProperty
 
 
@@ -92,21 +92,33 @@ class BaseFunctionalityFactory:
         valueColumnIndex = columnNames.index('value')
         unitColumnIndex = columnNames.index('unit')
         conditionColumnIndex = columnNames.index('conditions')
+        if 'reference' in columnNames:
+            referenceColumnIndex = columnNames.index('reference')
+        else:
+            referenceColumnIndex = None
         
-        properties = dataFile.getByRow(1)
-        propertyNames = sorted(set(X[propertyColumnIndex] for X in properties))
+        propertyData = dataFile.getByRow(1)
+        propertyNames = sorted(set(X[propertyColumnIndex] 
+                                   for X in propertyData))
         for name in propertyNames:
-            propertyGroup = [X for X in properties 
-                             if X[propertyColumnIndex] == name]
-            functionality.properties[name] = \
-                ConditionalProperty(name, 
-                                    {BaseEnvironment.fromDict(
-                                        json.loads(X[conditionColumnIndex])): 
-                                     BaseProperty(name, 
-                                         BaseMeasure(X[nameColumnIndex], 
-                                                     X[valueColumnIndex], 
-                                                     X[unitColumnIndex]))  
-                                     for X in propertyGroup})
+            propertyMap = {}
+            for data in propertyData:
+                if data[propertyColumnIndex] == name:
+                    environment = BaseEnvironment.fromDict(
+                                        json.loads(data[conditionColumnIndex]))
+                    measure = BaseMeasure(data[nameColumnIndex], 
+                                          data[valueColumnIndex], 
+                                          data[unitColumnIndex])
+                    if referenceColumnIndex is not None and \
+                       type(data[referenceColumnIndex]) == int:
+                        property = RelativeProperty(name, measure, 
+                                                    data[referenceColumnIndex])
+                    else:
+                        property = BaseProperty(name, measure)
+                    propertyMap[environment] = property
+            
+            functionality.properties[name] = ConditionalProperty(name, 
+                                                                 propertyMap)
         
         return functionality
     
@@ -128,15 +140,17 @@ class BaseFunctionalityFactory:
         """
         dataFile = open(dataFilename, 'w')
         
-        dataFile.write('property\tname\tvalue\tunit\tconditions\n')
-        dataFile.write('\n'.join('{}\t{}\t{}\t{}\t{}'.
-                                 format(name, 
-                                        property.value.name, 
-                                        property.value.value, 
-                                        property.value.unit, 
+        dataFile.write('property\tname\tvalue\tunit\treference\conditions\n')
+        dataFile.write('\n'.join('{}\t{}\t{}\t{}\t{}\t{}'.
+                                 format(name, property.name, 
+                                        property.value, property.unit, 
+                                        property.referenceID 
+                                        if isinstance(property, 
+                                                      RelativeProperty) 
+                                        else '', 
                                         json.dumps(environment.toDict())) 
                                 for name, properties in 
                                     functionality.properties.items()
                                 for environment, property in 
-                                    properties.propertyMap.items()))
+                                    properties.items()))
         dataFile.close()

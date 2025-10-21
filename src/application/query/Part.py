@@ -9,7 +9,8 @@ from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import PartDB
 from infrastructure.reference.Reference import LinkReference
 from model.part.PartRepository import BasePartRepository
-from .Result import BaseQueryResult, Reference
+from model.part.Property import RelativeProperty
+from .Result import BaseQueryResult, Measure, Reference
 
 
 class PartsView(BaseQueryResult):
@@ -57,13 +58,49 @@ class PartsView(BaseQueryResult):
         self.functionalities = functionalities
         self.sequences = sequences
 
+class PartPropertyView:
+    """
+    The container class holding the view of part properties.
+    """
+    def __init__(self, name: str, property: Measure, 
+                 environment: list[Measure] = None, referenceID: int = None):
+        """
+        Initialize a PartPropertyView object.
+
+        Parameters
+        ----------
+        name : str
+            The name of the property.
+        property : Measure
+            A Measure object representing the physical property that 
+            characterizes the property.
+        environment : list[Measure] or NoneType, optional
+            A list of Measure objects representing the environmental 
+            conditions used to characterize the property, or None if no 
+            associated environmental conditions.
+            The default is None.
+        referenceID : int or NoneType, optional
+            An integer reresenting the reference part when the property is a 
+            relative one, or None if the property is an absolute one.
+            The default is None.
+
+        Returns
+        -------
+        None.
+        """
+        self.name = name
+        self.property = property
+        self.environment = environment or list()
+        self.referenceID = referenceID
+
 class PartView(BaseQueryResult):
     """
     The class holding the view of a single genetic part.
     """
     def __init__(self, successful: bool = False, message: str = '', 
                  ID: int = 0, name: str = '', functionality: str = '', 
-                 sequence: str = '', references: list[Reference] = None):
+                 sequence: str = '', properties: list[PartPropertyView] = None, 
+                 references: list[Reference] = None):
         """
         Initialize a PartView object.
 
@@ -87,6 +124,10 @@ class PartView(BaseQueryResult):
         sequence : str, optional
             A string representing the sequence of the part.
             The default is an empty string.
+        properties : list[PartPropertyView] or NoneType, optional
+            A list of PartPropertyView objects containing the properties 
+            of the part, or None if no associated property.
+            The default is None.
         references : list[Reference] or NoneType, optional
             A list of Reference objects containing the references to the part, 
             or None if no associated references.
@@ -101,6 +142,7 @@ class PartView(BaseQueryResult):
         self.name = name
         self.functionality = functionality
         self.sequence = sequence
+        self.properties = properties
         self.references = references
 
 class PartQuery:
@@ -167,6 +209,20 @@ class PartQuery:
             A PartView representing a view of the specified part.
         """
         part = self.repository.retrieveByID(ID)
+        properties = [PartPropertyView(name, 
+                                       property = 
+                                       Measure(property.value.name, 
+                                               property.value.value, 
+                                               property.value.unit), 
+                                       environment = 
+                                       [Measure(X.name, X.value, X.unit) 
+                                        for X in environment.conditions], 
+                                       referenceID = property.referenceID 
+                                       if isinstance(property,RelativeProperty)
+                                       else None) 
+                      for name, collections in 
+                          part.functionality.properties.items() 
+                      for environment, property in collections.items()]
         references = [Reference(X.ID, X.getNamespace(), 
                                 X.getURL() if isinstance(X, LinkReference)
                                 else '') 
@@ -174,4 +230,5 @@ class PartQuery:
         return PartView(True, ID = ID, name = part.name, 
                         functionality = part.functionality.name, 
                         sequence = str(part.sequence), 
+                        properties = properties, 
                         references = references)
