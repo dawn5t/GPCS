@@ -7,6 +7,8 @@ Created on Thu Jul 24 17:24:32 2025
 
 from model.experiment.Measurement import BaseMeasurement
 from .PropertyCollection import ConditionalProperty
+from .PropertyException import \
+    PropertyNotDeterminedException, PropertyNameAmbiguousException
 from .PropertyFactory import BasePropertyFactory
 
 
@@ -39,7 +41,7 @@ class ConditionalPropertyFactory:
         set[str]
             A set of property names pertaining to the measurements.
         """
-        return BasePropertyFactory.namesFromMeasures([X.result.name 
+        return BasePropertyFactory.namesFromMeasures([X.result 
                                                       for X in measurements])
     
     def createFromMeasurements(self, measurements: list[BaseMeasurement], 
@@ -63,8 +65,9 @@ class ConditionalPropertyFactory:
             A new conditional property.
         """
         factory = BasePropertyFactory()
+        name = factory.nameFromMeasures([X.result for X in measurements])
         environments = set(X.environment for X in measurements)
-        return ConditionalProperty(self.namesFromMeasurements(measurements), 
+        return ConditionalProperty(name, 
                                    {X: factory.createFromMeasures(
                                            [Y.result for Y in measurements 
                                             if X == Y.environment], 
@@ -100,13 +103,16 @@ class ConditionalPropertyFactory:
         ConditionalProperty
             An updated conditional property.
         """
+        newProperty: ConditionalProperty = property.clone()
         factory = BasePropertyFactory()
         environments = set(X.environment for X in measurements)
-        return ConditionalProperty(self.namesFromMeasurements(measurements), 
-                                   {X: factory.updateFromMeasures(
-                                           property.getProperty(X), 
-                                           [Y.result for Y in measurements 
-                                            if X == Y.environment], 
-                                           statistics = statistics, 
-                                           newDataWeight = newDataWeight) 
-                                    for X in environments})
+        for environment in environments:
+            newProperty.setProperty(factory.updateFromMeasures(
+                                        property.getProperty(environment), 
+                                        [X.result for X in measurements 
+                                         if X.environment == environment and 
+                                            X.result.name == property.name], 
+                                        statistics = statistics, 
+                                        newDataWeight = newDataWeight), 
+                                    environment)
+        return newProperty

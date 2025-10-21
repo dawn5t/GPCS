@@ -31,9 +31,22 @@ class ConditionalProperty:
         None.
         """
         self.name = name
-        self.propertyMap: dict[BaseEnvironment, BaseMeasure] = propertyMap
+        self.propertyMap: dict[BaseEnvironment, BaseProperty] = propertyMap
     
-    def getProperty(self, environment: BaseEnvironment = None) -> BaseMeasure:
+    def clone(self) -> object:
+        """
+        Clone the object.
+
+        Returns
+        -------
+        BaseProperty
+            A new ConditionalProperty object.
+        """
+        return ConditionalProperty(self.name, 
+                                   {X.clone(): Y.clone() 
+                                    for X, Y in self.propertyMap.items()})
+
+    def getProperty(self, environment: BaseEnvironment = None) -> BaseProperty:
         """
         Get a functional property of a part.        
 
@@ -50,14 +63,14 @@ class ConditionalProperty:
         """
         return self.propertyMap[environment]
     
-    def setProperty(self, property: BaseMeasure, 
+    def setProperty(self, property: BaseProperty, 
                     environment: BaseEnvironment = None):
         """
         Assign a functional property to a part.
 
         Parameters
         ----------
-        property : BaseMeasure
+        property : BaseProperty
             A functional property to assign to the part.
         environment : BaseEnvironment, optional
             The experimental conditions under which the property is determined.

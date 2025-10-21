@@ -58,6 +58,17 @@ class BaseMeasure:
         """
         return hash((self.name, hash(self.value), self.unit))
     
+    def clone(self) -> object:
+        """
+        Clone the object.
+
+        Returns
+        -------
+        BaseProperty
+            A new BaseMeasure object.
+        """
+        return BaseMeasure(self.name, self.value, self.unit)
+    
     @classmethod
     def fromDict(ClassType, classData: dict):
         """

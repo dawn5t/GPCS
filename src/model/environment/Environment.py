@@ -109,6 +109,17 @@ class BaseEnvironment:
                                for X in sorted(self.conditions, 
                                                key = lambda Y: Y.name)]}
     
+    def clone(self) -> object:
+        """
+        Clone the object.
+
+        Returns
+        -------
+        BaseProperty
+            A new BaseEnvironment object.
+        """
+        return BaseEnvironment({X.clone() for X in self.conditions}, self.name)
+    
     def conditionNames(self) -> list[str]:
         """
         Get the name of associated environmental conditions.

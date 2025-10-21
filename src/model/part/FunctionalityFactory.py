@@ -12,6 +12,7 @@ from model.quantity.Measure import BaseMeasure
 from .Functionality import \
     BaseFunctionality, PromoterFunctionality, \
     RbsFunctionality, TerminatorFunctionality
+from .Property import BaseProperty
 from .PropertyCollection import ConditionalProperty
 
 
@@ -101,9 +102,10 @@ class BaseFunctionalityFactory:
                 ConditionalProperty(name, 
                                     {BaseEnvironment.fromDict(
                                         json.loads(X[conditionColumnIndex])): 
-                                     BaseMeasure(X[nameColumnIndex], 
-                                                 X[valueColumnIndex], 
-                                                 X[unitColumnIndex]) 
+                                     BaseProperty(name, 
+                                         BaseMeasure(X[nameColumnIndex], 
+                                                     X[valueColumnIndex], 
+                                                     X[unitColumnIndex]))  
                                      for X in propertyGroup})
         
         return functionality
@@ -128,8 +130,10 @@ class BaseFunctionalityFactory:
         
         dataFile.write('property\tname\tvalue\tunit\tconditions\n')
         dataFile.write('\n'.join('{}\t{}\t{}\t{}\t{}'.
-                                 format(name, property.name, 
-                                        property.value, property.unit, 
+                                 format(name, 
+                                        property.value.name, 
+                                        property.value.value, 
+                                        property.value.unit, 
                                         json.dumps(environment.toDict())) 
                                 for name, properties in 
                                     functionality.properties.items()

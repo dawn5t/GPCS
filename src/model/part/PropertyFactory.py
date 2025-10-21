@@ -109,16 +109,17 @@ class BasePropertyFactory:
         BaseProperty
             A new property.
         """
+        name = self.nameFromMeasures(measures)
         statisticalFunction = self.selectStatisticByName(statistics)
-        return BaseProperty(self.nameFromMeasures(measures), 
-                            statisticalFunction(X.value for X in measures))
+        value = statisticalFunction(X.value for X in measures)
+        return BaseProperty(name, BaseMeasure(name, value))
     
     def updateFromMeasures(self, property: BaseProperty, 
                            measures: list[BaseMeasure], 
                            statistics: str = 'mean', 
                            newDataWeight: float = 1.0) -> BaseProperty:
         """
-        Construct a part property from a list of measures.
+        Update a part property from a list of measures.
 
         Parameters
         ----------
@@ -141,8 +142,12 @@ class BasePropertyFactory:
         BaseProperty
             An updated property.
         """
+        if len(measures) == 0:
+            return property
+        
         statisticalFunction = self.selectStatisticByName(statistics)
         newValue = statisticalFunction(X.value for X in measures)
-        return BaseProperty(self.nameFromMeasures(measures), 
-                            property.value * (1 - newDataWeight) + 
-                            newValue * newDataWeight)
+        newProperty: BaseProperty = property.clone()
+        newProperty.value.value = property.value.value * (1 - newDataWeight) +\
+                                  newValue * newDataWeight
+        return newProperty

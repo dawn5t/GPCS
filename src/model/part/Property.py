@@ -29,6 +29,17 @@ class BaseProperty:
         """
         self.name = name
         self.value = value
+    
+    def clone(self) -> object:
+        """
+        Clone the object.
+
+        Returns
+        -------
+        BaseProperty
+            A new BaseProperty object.
+        """
+        return BaseProperty(self.name, self.value.clone())
 
 class RelativeProperty(BaseProperty):
     """
@@ -51,5 +62,16 @@ class RelativeProperty(BaseProperty):
         -------
         None.
         """
-        super().__init__(name)
+        super().__init__(name, value)
         self.referenceID = referenceID
+    
+    def clone(self) -> object:
+        """
+        Clone the object.
+
+        Returns
+        -------
+        BaseProperty
+            A new BaseProperty object.
+        """
+        return RelativeProperty(self.name,self.value.clone(),self.referenceID)
