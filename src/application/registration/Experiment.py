@@ -89,22 +89,24 @@ class ExperimentFileRegistration(FileRegistration):
         """
         Overrides FileRegistration.metadata()
         """
-        entries = [BaseMetadataEntry(1, 'name', 'name', str, True, '')]
+        entries = [BaseMetadataEntry(1, 'name', 'name', str, True, ''), 
+                   BaseMetadataEntry(2, 'date', 'date', str, True, ''), 
+                   BaseMetadataEntry(3, 'author', 'author', str, True, '')]
         if formatName == 'XTSV':
             entries += [
-                BaseMetadataEntry(2, 'recordIdSection', 
+                BaseMetadataEntry(4, 'recordIdSection', 
                                   'section name for record IDs', 
                                   str, False, ''), 
-                BaseMetadataEntry(3, 'targetSections', 
+                BaseMetadataEntry(5, 'targetSections', 
                                   'section name for measurement targets', 
                                   list, True, []), 
-                BaseMetadataEntry(4, 'partIdSections', 
+                BaseMetadataEntry(6, 'partIdSections', 
                                   'section name for genetic part IDs', 
                                   list, False, []), 
-                BaseMetadataEntry(5, 'contextIdSection', 
+                BaseMetadataEntry(7, 'contextIdSection', 
                                   'section name for genetic context ID', 
                                   str, True, ''), 
-                BaseMetadataEntry(6, 'conditionSections', 
+                BaseMetadataEntry(8, 'conditionSections', 
                                   'section name for experimental conditions', 
                                   list, False, [])
             ]
@@ -184,6 +186,11 @@ class ExperimentFileRegistration(FileRegistration):
                 'parts of following identity not found in the database: {}'.\
                 format(','.join(str(X) for X in nonexistentIDs))
             return result
+        
+        # Complete the rest meta-information for the dataset
+        experiment.name = metadata['name']
+        experiment.date = metadata['date']
+        experiment.author = metadata['author']
         
         # Deposit the experiment dataset into repository
         ID = self.repository.deposit(experiment)
