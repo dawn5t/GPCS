@@ -9,6 +9,7 @@ from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ContextDB
 from infrastructure.reference.Reference import LinkReference
 from model.context.ContextRepository import BaseContextRepository
+from model.context.Unit import BaseUnit
 from .Result import BaseQueryResult, Reference
 
 
@@ -56,13 +57,48 @@ class ContextsView(BaseQueryResult):
         self.types = types
         self.hosts = hosts
 
+class UnitView:
+    """
+    The class holding the view of a genetic unit in a context.
+    """
+    def __init__(self, name: str, unitType: str, 
+                 subunits: list['UnitView'] = None,
+                 references: list[Reference] = None):
+        """
+        Initialize a UnitView object.
+
+        Parameters
+        ----------
+        name : str
+            A string representing the name of the context.
+        unitType : str
+            The type of the unit.
+        subunits : list[UnitView] or NoneType, optional
+            A list of UnitView objects representing the child unit belonging 
+            to the unit, or None if no child unit.
+            The default is None.
+        references : list[Reference] or NoneType, optional
+            A list of Reference objects containing the references to the unit, 
+            or None if no associated references.
+            The default is None.
+
+        Returns
+        -------
+        None.
+        """
+        self.name = name
+        self.unitType = unitType
+        self.subunits = subunits or list()
+        self.references = references or list()
+
 class ContextView(BaseQueryResult):
     """
     The class holding the view of a single genetic context.
     """
     def __init__(self, successful: bool = False, message: str = '', 
                  ID: int = 0, name: str = '', contextType: str = '', 
-                 host: str = '', references: list[Reference] = None):
+                 host: str = '', unit: UnitView = None, 
+                 references: list[Reference] = None):
         """
         Initialize a ContextView object.
 
@@ -86,9 +122,13 @@ class ContextView(BaseQueryResult):
         host : str, optional
             A string representing the host species of the context. 
             The default is an empty string.
+        unit: UnitView or NoneType, optional
+            A UnitView object representing the genetic unit associated with 
+            the context, or None if no associated unit.
+            The default is None.
         references : list[Reference] or NoneType, optional
-            A list of Reference objects containing the references to the context, 
-            or None if no associated references.
+            A list of Reference objects containing the references to 
+            the context, or None if no associated references.
             The default is None.
 
         Returns
@@ -100,6 +140,7 @@ class ContextView(BaseQueryResult):
         self.name = name
         self.contextType = contextType
         self.host = host
+        self.unit = unit
         self.references = references
 
 class ContextQuery:
@@ -140,6 +181,29 @@ class ContextQuery:
         """
         return self.repository.exists(ID)
     
+    @staticmethod
+    def getUnit(unit: BaseUnit) -> UnitView:
+        """
+        Assemble a UnitView object from a genetic unit model.
+
+        Parameters
+        ----------
+        unit : BaseUnit
+            A BaseUnit object representing a genetic unit.
+
+        Returns
+        -------
+        UnitView
+            A UnitView object holding the information about the unit.
+        """
+        return UnitView(unit.name, unit.unitType, 
+                        [ContextQuery.getUnit(X) 
+                         for X in unit.children if X is not None], 
+                        [Reference(X.ID, X.getNamespace(), 
+                                   X.getURL() if isinstance(X, LinkReference)
+                                   else '') 
+                         for X in unit.references])
+    
     def view(self) -> ContextsView:
         """
         View the contexts in the database.
@@ -171,4 +235,7 @@ class ContextQuery:
                       for X in context.references]
         return ContextView(True, ID = ID, name = context.name, 
                            contextType = context.contextType, 
-                           host = context.host, references = references)
+                           host = context.host, 
+                           unit = None if context.unit is None 
+                                  else self.getUnit(context.unit), 
+                           references = references)
