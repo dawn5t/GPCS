@@ -66,7 +66,8 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
         for table in targetTables:
             cells = [Y for X in table.values for Y in X]
             for i, cell in enumerate(cells):
-                measure = BaseMeasure(table.name, cell.value, cell.unit)
+                measure = BaseMeasure(table.name, cell.value, 
+                                      '' if cell.unit is None else cell.unit) 
                 measurementID += 1
                 measurements.append(BaseMeasurement(measurementID, measure))
                 recordIdMap[measurementID] = recordIDs[i]
@@ -76,7 +77,8 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
         for table in conditionTables:
             cells = [Y for X in table.values for Y in X]
             for i, cell in enumerate(cells):
-                measure = BaseMeasure(table.name, cell.value, cell.unit)
+                measure = BaseMeasure(table.name, cell.value, 
+                                      '' if cell.unit is None else cell.unit)
                 if recordIDs[i] not in conditionMap:
                     conditionMap[recordIDs[i]] = set()
                 conditionMap[recordIDs[i]].add(measure)

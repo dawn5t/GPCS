@@ -8,7 +8,7 @@ Created on Fri Sep 19 19:31:44 2025
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ExperimentDB
 from model.experiment.ExperimentRepository import BaseExperimentRepository
-from .Result import BaseQueryResult
+from .Result import BaseQueryResult, Measure
 
 
 class ExperimentsView(BaseQueryResult):
@@ -65,7 +65,8 @@ class RecordView(BaseQueryResult):
     The class holding the view of a record in an experimental dataset.
     """
     def __init__(self, ID: str, name: str, value: float, unit: str = '', 
-                 contextID: int = None, partIDs: list[int] = None):
+                 contextID: int = None, partIDs: list[int] = None, 
+                 environment: list[Measure] = None):
         """
         Initialize a RecordView object.
 
@@ -87,6 +88,11 @@ class RecordView(BaseQueryResult):
             The identity of the genetic parts associated with the record, 
             or NoneType if no known genetic parts.
             The default is None.
+        environment : list[Measure] or NoneType, optional
+            A list of Measure objects representing the environmental 
+            conditions under which the measurement was taken, or None if no 
+            associated environmental conditions.
+            The default is None.
 
         Returns
         -------
@@ -98,6 +104,7 @@ class RecordView(BaseQueryResult):
         self.unit = unit
         self.contextID = contextID
         self.partIDs = partIDs
+        self.environment = environment
         
 class ExperimentView(BaseQueryResult):
     """
@@ -213,7 +220,9 @@ class ExperimentQuery:
         records = [RecordView(ID, X.result.name, X.result.value, 
                               X.result.unit, 
                               None if X.gene is None else X.gene.contextID, 
-                              [] if X.gene is None else X.gene.partIDs) 
+                              [] if X.gene is None else X.gene.partIDs, 
+                              [Measure(Y.name, Y.value, Y.unit) 
+                               for Y in X.environment]) 
                    for ID, X in experiment.records.items()]
         return ExperimentView(True, ID = ID, name = experiment.name, 
                               date = experiment.date, 

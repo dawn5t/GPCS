@@ -81,6 +81,17 @@ class BaseEnvironment:
         """
         return hash(tuple(sorted(hash(X) for X in self.conditions)))
     
+    def __iter__(self) -> object:
+        """
+        Get an iterator for the environmental conditions.
+        
+        Returns
+        -------
+        object
+            An iterator for the environmental conditions.
+        """
+        return iter(self.conditions)
+    
     @classmethod
     def fromDict(ClassType, classData: dict):
         """
