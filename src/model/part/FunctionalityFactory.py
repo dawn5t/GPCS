@@ -13,7 +13,7 @@ from .Functionality import \
     BaseFunctionality, PromoterFunctionality, \
     RbsFunctionality, TerminatorFunctionality
 from .Property import BaseProperty, RelativeProperty
-from .PropertyCollection import ConditionalProperty
+from .PropertyCollection import PropertyList, ConditionalProperty
 
 
 class BaseFunctionalityFactory:
@@ -115,7 +115,10 @@ class BaseFunctionalityFactory:
                                                     data[referenceColumnIndex])
                     else:
                         property = BaseProperty(name, measure)
-                    propertyMap[environment] = property
+                    if environment not in propertyMap:
+                        propertyMap[environment] = PropertyList({property})
+                    else:
+                        propertyMap[environment].add(property)
             
             functionality.properties[name] = ConditionalProperty(name, 
                                                                  propertyMap)
@@ -140,7 +143,7 @@ class BaseFunctionalityFactory:
         """
         dataFile = open(dataFilename, 'w')
         
-        dataFile.write('property\tname\tvalue\tunit\treference\conditions\n')
+        dataFile.write('property\tname\tvalue\tunit\treference\tconditions\n')
         dataFile.write('\n'.join('{}\t{}\t{}\t{}\t{}\t{}'.
                                  format(name, property.name, 
                                         property.value, property.unit, 
@@ -149,8 +152,9 @@ class BaseFunctionalityFactory:
                                                       RelativeProperty) 
                                         else '', 
                                         json.dumps(environment.toDict())) 
-                                for name, properties in 
+                                for name, propertiesMap in 
                                     functionality.properties.items()
-                                for environment, property in 
-                                    properties.items()))
+                                for environment, properties in 
+                                    propertiesMap.items()
+                                for property in properties))
         dataFile.close()

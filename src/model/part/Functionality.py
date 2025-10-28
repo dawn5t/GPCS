@@ -51,7 +51,8 @@ class PromoterFunctionality(BaseFunctionality):
         super().__init__(name)
         self.properties['strength'] = ConditionalProperty('strength', dict())
     
-    def strength(self, environment: BaseEnvironment = None) -> BaseMeasure:
+    def strength(self, environment: BaseEnvironment = None) \
+                -> list[BaseMeasure]:
         """
         Get the transcriptional strength of a promoter.
         
@@ -60,8 +61,14 @@ class PromoterFunctionality(BaseFunctionality):
         environment : BaseEnvironment, optional
             The experimental conditions under which the strength is determined.
             The default is None, i.e. use the default experimental condition.
+        
+        Returns
+        -------
+        list[BaseMeasure]
+            A list of BaseMeasure representing the strength of the promoter 
+            presented in various measures.
         """
-        return self.properties['strength'].getProperty(environment)
+        return self.properties['strength'].getProperties(environment)
 
 class RbsFunctionality(BaseFunctionality):
     """
@@ -70,7 +77,7 @@ class RbsFunctionality(BaseFunctionality):
     """
     def __init__(self, name: str = 'RBS'):
         """
-        Initialize a PromoterFunctionality object.
+        Initialize a RbsFunctionality object.
 
         Parameters
         ----------
@@ -84,17 +91,24 @@ class RbsFunctionality(BaseFunctionality):
         super().__init__(name)
         self.properties['strength'] = ConditionalProperty('strength', dict())
     
-    def strength(self, environment: BaseEnvironment = None) -> BaseMeasure:
+    def strength(self, environment: BaseEnvironment = None) \
+                -> list[BaseMeasure]:
         """
-        Get the translational strength of a promoter.
+        Get the translational strength of an RBS.
         
         Parameters
         ----------
         environment : BaseEnvironment, optional
             The experimental conditions under which the strength is determined.
             The default is None, i.e. use the default experimental condition.
+        
+        Returns
+        -------
+        list[BaseMeasure]
+            A list of BaseMeasure representing the strength of the RBS 
+            presented in various measures.
         """
-        return self.properties['strength'].getProperty(environment)
+        return self.properties['strength'].getProperties(environment)
 
 class TerminatorFunctionality(BaseFunctionality):
     """
@@ -102,7 +116,7 @@ class TerminatorFunctionality(BaseFunctionality):
     """
     def __init__(self, name: str = 'Terminator'):
         """
-        Initialize a PromoterFunctionality object.
+        Initialize a TerminatorFunctionality object.
 
         Parameters
         ----------
@@ -116,14 +130,21 @@ class TerminatorFunctionality(BaseFunctionality):
         super().__init__(name)
         self.properties['strength'] = ConditionalProperty('strength', dict())
     
-    def strength(self, environment: BaseEnvironment = None) -> BaseMeasure:
+    def strength(self, environment: BaseEnvironment = None) \
+                -> list[BaseMeasure]:
         """
-        Get the terminational strength of a promoter.
+        Get the terminational strength of a terminator.
         
         Parameters
         ----------
         environment : BaseEnvironment, optional
             The experimental conditions under which the strength is determined.
             The default is None, i.e. use the default experimental condition.
+        
+        Returns
+        -------
+        list[BaseMeasure]
+            A list of BaseMeasure representing the strength of the terminator 
+            presented in various measures.
         """
-        return self.properties['strength'].getProperty(environment)
+        return self.properties['strength'].getProperties(environment)

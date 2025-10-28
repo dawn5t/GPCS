@@ -222,7 +222,8 @@ class PartQuery:
                                        else None) 
                       for name, collections in 
                           part.functionality.properties.items() 
-                      for environment, property in collections.items()]
+                      for environment, properties in collections.items() 
+                      for property in properties]
         references = [Reference(X.ID, X.getNamespace(), 
                                 X.getURL() if isinstance(X, LinkReference)
                                 else '') 

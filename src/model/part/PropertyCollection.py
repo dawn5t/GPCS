@@ -9,12 +9,134 @@ from model.environment.Environment import BaseEnvironment
 from .Property import BaseProperty
 
 
+class PropertyList:
+    """
+    The container class for a collection of unique properties.
+    """
+    def __init__(self, properties: set[BaseProperty]):
+        """
+        Initialize a PropertyList object.
+
+        Parameters
+        ----------
+        properties : set[BaseProperty]
+            A set of BaseProperty objects to include in the collection.
+
+        Returns
+        -------
+        None.
+        """
+        self.properties = set(properties)
+    
+    def __eq__(self, other: object) -> bool:
+        """
+        Assess the equality of the object.
+
+        Parameters
+        ----------
+        other : PropertyList
+            A PropertyList object to compare with.
+
+        Returns
+        -------
+        bool
+            Whether the object equals to the given object.
+        """
+        return isinstance(other, self.__class__) and \
+               self.properties == other.properties
+    
+    def __iter__(self) -> object:
+        """
+        Get an iterator for the reference items in the list.
+        
+        Returns
+        -------
+        object
+            An iterator for the references.
+        """
+        return iter(self.properties)
+    
+    def __len__(self) -> int:
+        """
+        Get the number of properties in the collection.
+
+        Returns
+        -------
+        int
+            The total number of properties.
+        """
+        return len(self.properties)
+    
+    def clone(self) -> 'PropertyList':
+        """
+        Clone the object.
+
+        Returns
+        -------
+        PropertyList
+            A new PropertyList object.
+        """
+        return PropertyList({X.clone() for X in self.properties})
+    
+    def getByMeasure(self, measureName: str) -> list[BaseProperty]:
+        """
+        Get a list of properties by their measure name.
+
+        Parameters
+        ----------
+        measureName : str
+            The name of the quantity associated with the desired properties.
+
+        Returns
+        -------
+        list[BaseProperty]
+            A list of BaseProperty objects, each associated with a measure 
+            of the specified name.
+        """
+        return [X for X in self.properties if X.value.name == measureName]
+    
+    def add(self, property: BaseProperty):
+        """
+        Add a property to the collection.
+
+        Parameters
+        ----------
+        property : BaseProperty
+            A new property to add to the collection.
+
+        Returns
+        -------
+        None.
+        """
+        self.properties.add(property)
+    
+    def update(self, oldProperty: BaseProperty, newProperty: BaseProperty):
+        """
+        Update a property in the collection.
+
+        Parameters
+        ----------
+        oldProperty : BaseProperty
+            An existing property in the collection.
+        newProperty : BaseProperty
+            A property to replace the existing property in the collection.
+
+        Returns
+        -------
+        None.
+        """
+        try:
+            self.properties.remove(oldProperty)
+        except KeyError:
+            return
+        self.properties.add(newProperty)
+
 class ConditionalProperty:
     """
     The class of part properties conditioned on other measures.
     """
     def __init__(self, name: str, 
-                 propertyMap: dict[BaseEnvironment, BaseProperty]):
+                 propertyMap: dict[BaseEnvironment, PropertyList]):
         """
         Initialize a ConditionalProperty object.
 
@@ -30,7 +152,7 @@ class ConditionalProperty:
         None.
         """
         self.name = name
-        self.propertyMap: dict[BaseEnvironment, BaseProperty] = propertyMap
+        self.propertyMap = propertyMap
     
     def clone(self) -> 'ConditionalProperty':
         """
@@ -45,9 +167,10 @@ class ConditionalProperty:
                                    {X.clone(): Y.clone() 
                                     for X, Y in self.propertyMap.items()})
 
-    def getProperty(self, environment: BaseEnvironment = None) -> BaseProperty:
+    def getProperties(self, environment: BaseEnvironment = None) \
+                     -> PropertyList:
         """
-        Get a functional property of a part.        
+        Get a list of properties associated with a specific environment.
 
         Parameters
         ----------
@@ -62,15 +185,15 @@ class ConditionalProperty:
         """
         return self.propertyMap[environment]
     
-    def setProperty(self, property: BaseProperty, 
-                    environment: BaseEnvironment = None):
+    def setProperties(self, properties: PropertyList, 
+                      environment: BaseEnvironment = None):
         """
         Assign a functional property to a part.
 
         Parameters
         ----------
-        property : BaseProperty
-            A functional property to assign to the part.
+        properties : PropertyList
+            A list of functional properties to assign to the part.
         environment : BaseEnvironment, optional
             The experimental conditions under which the property is determined.
             The default is None, i.e. use the default experimental condition.
@@ -80,7 +203,7 @@ class ConditionalProperty:
         None.
         """
         if property.name == self.name:
-            self.propertyMap[environment] = property
+            self.propertyMap[environment] = properties
     
     def environments(self) -> list[BaseEnvironment]:
         """
@@ -94,14 +217,14 @@ class ConditionalProperty:
         """
         return list(self.propertyMap.keys())
     
-    def items(self) -> list[tuple[BaseEnvironment, BaseProperty]]:
+    def items(self) -> list[tuple[BaseEnvironment, PropertyList]]:
         """
         Get all properties together with their associated environments.
 
         Returns
         -------
-        list[tuple[BaseEnvironment, BaseProperty]]
-            A list of tuples of (BaseEnvironment, BaseProperty) representing 
+        list[tuple[BaseEnvironment, PropertyList]]
+            A list of tuples of (BaseEnvironment, PropertyList) representing 
             all the properties and the corresponding experimental conditions 
             used to characterize them.
         """
