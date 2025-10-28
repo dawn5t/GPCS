@@ -58,7 +58,7 @@ class BaseMeasure:
         """
         return hash((self.name, hash(self.value), self.unit))
     
-    def clone(self) -> object:
+    def clone(self) -> 'BaseMeasure':
         """
         Clone the object.
 

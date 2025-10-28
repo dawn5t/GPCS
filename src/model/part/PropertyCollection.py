@@ -32,13 +32,13 @@ class ConditionalProperty:
         self.name = name
         self.propertyMap: dict[BaseEnvironment, BaseProperty] = propertyMap
     
-    def clone(self) -> object:
+    def clone(self) -> 'ConditionalProperty':
         """
         Clone the object.
 
         Returns
         -------
-        BaseProperty
+        ConditionalProperty
             A new ConditionalProperty object.
         """
         return ConditionalProperty(self.name, 

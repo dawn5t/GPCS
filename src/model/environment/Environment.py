@@ -120,7 +120,7 @@ class BaseEnvironment:
                                for X in sorted(self.conditions, 
                                                key = lambda Y: Y.name)]}
     
-    def clone(self) -> object:
+    def clone(self) -> 'BaseEnvironment':
         """
         Clone the object.
 
