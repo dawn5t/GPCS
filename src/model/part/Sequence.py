@@ -10,7 +10,8 @@ class PartSequence:
     """
     The container class for part sequences.
     """
-    def __init__(self, sequence = '', start = None):
+    def __init__(self, sequence = '', start = None, 
+                 insertStart = 0, insertStop = None):
         """
         Initialize a PartSequence object.
 
@@ -18,11 +19,19 @@ class PartSequence:
         ----------
         sequence : str, optional
             The sequence in the part. The default is an empty string.
-        start : int or NoneType
+        start : int or NoneType, optional
             An integer indicating the conventional start site (+1 position) 
             along the given sequence (0-based).
             The default is None, i.e. the +1 position is not included 
             in the sequence.
+        insertStart : int, optional
+            An integer indicating the start position of the insert sequence 
+            along the given sequence (0-based).
+            The default is 0.
+        insertStop : int or NoneType, optional
+            An integer indicating the stop position of the insert sequence 
+            along the given sequence (0-based).
+            The default is None, i.e. the last position on *sequence*.
 
         Returns
         -------
@@ -30,6 +39,8 @@ class PartSequence:
         """
         self.sequence = self.regularizeSequence(sequence)
         self.start = start
+        self.insertStart = insertStart
+        self.insertStop = insertStop
     
     def __eq__(self, other: object) -> bool:
         """
@@ -134,6 +145,17 @@ class PartSequence:
             The sequence string.
         """
         return self.sequence
+    
+    def insert(self) -> str:
+        """
+        Get the insert sequence of the part.
+
+        Returns
+        -------
+        str
+            The insert sequence of the part.
+        """
+        return self.sequence[self.insertStart : self.insertStop]
     
     def upstream(self) -> str:
         """

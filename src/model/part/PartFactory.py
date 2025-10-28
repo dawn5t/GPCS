@@ -32,7 +32,8 @@ class BasePartFactory:
     
     @staticmethod
     def createFromSequence(functionality: str, name: str, sequence: str, 
-                           start: int = None, 
+                           start: int = 0, insertStart: int = 0, 
+                           insertStop: int = None, 
                            references: ReferenceList = None) -> BasePart:
         """
         Create a BasePart object from a sequence string.
@@ -46,8 +47,15 @@ class BasePartFactory:
         sequence : str
             The sequence of the part.
         start : int, optional
-            The conventional start site (+1 position) along the sequence, or 
-            None if the first character in each sequence is its start site.
+            The conventional start site (+1 position) along the sequence.
+            The default is 0, i.e. the first character in the sequence.
+        insertStart : int, optional
+            The start position of insert fragment along the sequence, or 
+            None if the insert begins at the first character in the sequence.
+            The default is 0.
+        insertStop : int or NoneType, optional
+            The stop position of insert fragment along the sequence, or 
+            None if the insert ends at the last character in the sequence.
             The default is None.
         references : ReferenceList or NoneType, optional
             A list of references to the part, or None if no known reference.
@@ -64,12 +72,13 @@ class BasePartFactory:
         return BasePart(0, 
                         BaseFunctionalityFactory.createFromName(functionality),
                         name, 
-                        PartSequence(sequence, start), 
+                        PartSequence(sequence, start, insertStart, insertStop),
                         references)
     
     @staticmethod
     def createFromGenbank(genbankFilename: str, functionality: str, name: str, 
-                          qualifierKey: str = 'label', start: int = None, 
+                          qualifierKey: str = 'label', start: int = 0, 
+                          insertStart: int = 0, insertStop: int = None, 
                           references: ReferenceList = None) -> list[BasePart]:
         """
         Create a BasePart object from a Genbank file.
@@ -89,8 +98,15 @@ class BasePartFactory:
             The key of the qualifier associated with the part.
             The default is "label".
         start : int, optional
-            The conventional start site (+1 position) along the sequence, or 
-            None if the first character in each sequence is its start site.
+            The conventional start site (+1 position) along the sequence.
+            The default is 0, i.e. the first character in the sequence.
+        insertStart : int, optional
+            The start position of insert fragment along the sequence, or 
+            None if the insert begins at the first character in the sequence.
+            The default is 0.
+        insertStop : int or NoneType, optional
+            The stop position of insert fragment along the sequence, or 
+            None if the insert ends at the last character in the sequence.
             The default is None.
         references : ReferenceList or NoneType, optional
             A list of references to the part, or None if no known reference.
@@ -114,5 +130,5 @@ class BasePartFactory:
         return BasePart(0, 
                         BaseFunctionalityFactory.createFromName(functionality),
                         name, 
-                        PartSequence(sequence, start), 
+                        PartSequence(sequence, start, insertStart, insertStop),
                         references)

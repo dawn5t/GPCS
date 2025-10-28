@@ -32,7 +32,9 @@ class PartSequenceFactory:
         with open(jsonFilename, 'r') as jsonFile:
             data = json.loads(jsonFile.read())
             return PartSequence(sequence = data.get('sequence', ''), 
-                                start = data.get('start', None))
+                                start = data.get('start', None), 
+                                insertStart = data.get('insertStart', 0), 
+                                insertStop = data.get('insertStop', None))
     
     @staticmethod
     def dumpToDataFile(sequence: PartSequence, jsonFilename: str):

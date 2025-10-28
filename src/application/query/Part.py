@@ -93,13 +93,48 @@ class PartPropertyView:
         self.environment = environment or list()
         self.referenceID = referenceID
 
+class PartSequenceView:
+    """
+    The container class holding the view of a part sequence.
+    """
+    def __init__(self, sequence: str, start: int = 0, insertStart: int = 0, 
+                 insertStop: int = None):
+        """
+        Initialize a PartSequenceView object.
+
+        Parameters
+        ----------
+        sequence : str
+            The complete sequence of the part.
+        start : int, optional
+            The conventional start site (+1 position) along the sequence.
+            The default is 0, i.e. the first character in the sequence.
+        insertStart : int, optional
+            The start position of insert fragment along the sequence, or 
+            None if the insert begins at the first character in the sequence.
+            The default is None.
+        insertStop : int or NoneType, optional
+            The stop position of insert fragment along the sequence, or 
+            None if the insert ends at the last character in the sequence.
+            The default is None.
+
+        Returns
+        -------
+        None.
+        """
+        self.sequence = sequence
+        self.start = start
+        self.insertStart = insertStart
+        self.insertStop = insertStop
+        
 class PartView(BaseQueryResult):
     """
     The class holding the view of a single genetic part.
     """
     def __init__(self, successful: bool = False, message: str = '', 
                  ID: int = 0, name: str = '', functionality: str = '', 
-                 sequence: str = '', properties: list[PartPropertyView] = None, 
+                 sequence: PartSequenceView = None, 
+                 properties: list[PartPropertyView] = None, 
                  references: list[Reference] = None):
         """
         Initialize a PartView object.
@@ -121,9 +156,10 @@ class PartView(BaseQueryResult):
         functionality : str, optional
             A string representing the functionality of the part. 
             The default is an empty string.
-        sequence : str, optional
-            A string representing the sequence of the part.
-            The default is an empty string.
+        sequence : PartSequenceView or NoneType, optional
+            A PartSequenceView object representing the sequence of the part, 
+            or None if no associated sequence.
+            The default is None.
         properties : list[PartPropertyView] or NoneType, optional
             A list of PartPropertyView objects containing the properties 
             of the part, or None if no associated property.
@@ -197,7 +233,7 @@ class PartQuery:
                          names = [X.name for X in parts], 
                          functionalities = 
                          [X.functionality.name for X in parts], 
-                         sequences = [str(X.sequence) for X in parts])
+                         sequences = [str(X.sequence.insert()) for X in parts])
     
     def viewDetail(self, ID: int) -> PartView:
         """
@@ -224,12 +260,16 @@ class PartQuery:
                           part.functionality.properties.items() 
                       for environment, properties in collections.items() 
                       for property in properties]
+        sequence = PartSequenceView(str(part.sequence), part.sequence.start, 
+                                    part.sequence.insertStart, 
+                                    len(part.sequence) 
+                                    if part.sequence.insertStop is None 
+                                    else part.sequence.insertStop)
         references = [Reference(X.ID, X.getNamespace(), 
                                 X.getURL() if isinstance(X, LinkReference)
                                 else '') 
                       for X in part.references]
         return PartView(True, ID = ID, name = part.name, 
                         functionality = part.functionality.name, 
-                        sequence = str(part.sequence), 
-                        properties = properties, 
+                        sequence = sequence, properties = properties, 
                         references = references)

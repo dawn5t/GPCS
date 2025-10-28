@@ -67,6 +67,8 @@ class PartRegistration:
     
     def registerSequences(self, functionality: str, names: list[str], 
                           sequences: list[str], startPositions: list[int]=None,
+                          insertStartPositions: list[int] = None, 
+                          insertStopPositions: list[int] = None, 
                           referenceIDs: list[str] = None) \
                          -> PartsRegistrationResult:
         """
@@ -86,6 +88,16 @@ class PartRegistration:
             A list of integers representing the conventional start site 
             (+1 position) along each sequence in **sequences** (0-based), or 
             None if the first character in each sequence is its start site.
+            The default is None.
+        insertStartPositions : list[int] or NoneType, optional
+            A list of integers representing the start position of insert 
+            fragment along each sequence in **sequences** (0-based), or 
+            None if the insert fragment begins at the first character.
+            The default is None.
+        insertStopPositions : list[int] or NoneType, optional
+            A list of integers representing the stop position of insert 
+            fragment along each sequence in **sequences** (0-based), or 
+            None if the insert fragment ends at the last character.
             The default is None.
         referenceIDs : list[str] or NoneType, optional
             A list of string representing the unique identifier referred by 
@@ -110,9 +122,13 @@ class PartRegistration:
             referenceIDs = [None] * len(sequences)
         parts = [BasePartFactory.createFromSequence(functionality, name, 
                                                     sequence, start, 
+                                                    insertStart, insertStop, 
                                                     [referenceID]) 
-                 for name, sequence, start, referenceID in 
-                     zip(names, sequences, startPositions, referenceIDs)]
+                 for name, sequence, start, 
+                     insertStart, insertStop, referenceID in 
+                     zip(names, sequences, startPositions, 
+                         insertStartPositions, insertStopPositions, 
+                         referenceIDs)]
         
         # Deposit the parts into repository
         result.IDs = [self.repository.deposit(X) for X in parts]
@@ -172,8 +188,14 @@ class PartFileRegistration(FileRegistration):
                                   str, True, ''), 
                 BaseMetadataEntry(4, 'startPosition', 
                                   'start position of the part', 
+                                  int, False, 0), 
+                BaseMetadataEntry(5, 'insertStartPosition', 
+                                  'start position of the insert fragment', 
+                                  int, False, 0), 
+                BaseMetadataEntry(6, 'insertStopPosition', 
+                                  'stop position of the insert fragment', 
                                   int, False, None), 
-                BaseMetadataEntry(5, 'referenceID', 
+                BaseMetadataEntry(7, 'referenceID', 
                                   'unique identifier referred by the part', 
                                   str, False, '')
             ]
@@ -232,12 +254,11 @@ class PartFileRegistration(FileRegistration):
             references = None
         
         # Create a new part
-        part = BasePartFactory.createFromGenbank(filename, 
-                                                 metadata['functionality'], 
-                                                 metadata['name'], 
-                                                 metadata['qualifierKey'], 
-                                                 metadata['startPosition'], 
-                                                 references)
+        part = BasePartFactory.createFromGenbank(
+                filename, metadata['functionality'], 
+                metadata['name'], metadata['qualifierKey'], 
+                metadata['startPosition'], metadata['insertStartPosition'], 
+                metadata['insertStopPosition'], references)
         
         # Deposit the genetic part into repository
         ID = self.repository.deposit(part)
