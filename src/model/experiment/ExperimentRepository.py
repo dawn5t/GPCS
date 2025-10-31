@@ -11,6 +11,7 @@ from infrastructure.file.Metafile import BaseMetafile
 from model.environment.EnvironmentFactory import BaseEnvironmentFactory
 from .Experiment import BaseExperiment
 from .ExperimentException import ExperimentNotFoundException
+from .ExperimentRepresentation import ExperimentsPreview
 from .GeneFactory import BaseGeneFactory
 from .MeasurementFactory import BaseMeasurementFactory
 
@@ -31,7 +32,7 @@ class BaseExperimentRepository:
         Parameters
         ----------
         database : ExperimentDB
-            A database of experiment datasets.
+            A database of experimental datasets.
 
         Returns
         -------
@@ -39,10 +40,21 @@ class BaseExperimentRepository:
         """
         self.database = database
     
+    def count(self) -> int:
+        """
+        Count all genetic contexts in the database
+        
+        Returns
+        -------
+        int
+            Total number of contexts in the database.
+        """
+        return self.database.count()
+    
     def exists(self, ID: int) -> bool:
         """
-        Determine if an experiment dataset of given identity already exists in 
-        the database
+        Determine if an experimental dataset of given identity already exists 
+        in the database
         
         Parameters
         ----------
@@ -56,25 +68,38 @@ class BaseExperimentRepository:
         """
         return self.database.exists(ID)
     
-    def retrieveAll(self) -> list[BaseExperiment]:
+    def preview(self, startIndex: int = 0, size: int = 100) \
+               -> ExperimentsPreview:
         """
-        Retrieve all experiments from the database
+        Preview a subset of experimental datasets in the database
 
         Returns
         -------
-        list
-            A list of BaseExperiment objects.
+        ExperimentsPreview
+            An ExperimentsPreview object holding the meta-information about 
+            the specified subset of datasets.
         """
-        return [self.retrieveByID(X) for X in self.database.idList()]
+        IDs = self.database.idList()[startIndex : startIndex + size]
+        names = [None] * len(IDs)
+        dates = [None] * len(IDs)
+        authors = [None] * len(IDs)
+        recordCounts = [None] * len(IDs)
+        for i, ID in enumerate(IDs):
+            experiment = self.retrieveByID(ID)
+            names[i] = experiment.name
+            dates[i] = experiment.date
+            authors[i] = experiment.author
+            recordCounts[i] = len(experiment.records)
+        return ExperimentsPreview(IDs, names, dates, authors, recordCounts)
     
     def retrieveByID(self, ID: int) -> BaseExperiment:
         """
-        Retrieve an experiment dataset with given identity from database
+        Retrieve an experimental dataset with given identity from database
 
         Parameters
         ----------
         ID : int
-            The identity of an experiment dataset.
+            The identity of an experimental dataset.
         
         Raises
         ------
@@ -123,12 +148,12 @@ class BaseExperimentRepository:
         Parameters
         ----------
         experiment : BaseExperiment
-            An experiment dataset to deposit.
+            An experimental dataset to deposit.
 
         Returns
         -------
         int
-            An ID that can be used to retrieve the experiment dataset.
+            An ID that can be used to retrieve the experimental dataset.
         """
         ID = self.database.getAvailableIntID()
         if ID == 0:
@@ -165,7 +190,7 @@ class BaseExperimentRepository:
         Parameters
         ----------
         ID : int
-            The identity of an experiment dataset.
+            The identity of an experimental dataset.
         
         Raises
         ------

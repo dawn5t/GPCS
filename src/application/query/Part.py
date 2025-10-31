@@ -10,6 +10,7 @@ from infrastructure.database.StaticResource import PartDB
 from infrastructure.reference.Reference import LinkReference
 from model.part.PartRepository import BasePartRepository
 from model.part.Property import RelativeProperty
+from .Pagination import PaginationOption, PaginationResult
 from .Result import BaseQueryResult, Measure, Reference
 
 
@@ -18,8 +19,8 @@ class PartsView(BaseQueryResult):
     The class holding the view of genetic parts.
     """
     def __init__(self, successful: bool = False, message: str = '', 
-                 IDs: list[int] = None, names: list[str] = None, 
-                 functionalities: list[str] = None, 
+                 pagination: PaginationResult = None, IDs: list[int] = None, 
+                 names: list[str] = None, functionalities: list[str] = None, 
                  sequences: list[str] = None):
         """
         Initialize a PartView object.
@@ -32,6 +33,10 @@ class PartsView(BaseQueryResult):
         message : str, optional
             A string containing additional information about the query.
             The default is an empty string.
+        pagination : PaginationResult or NoneType, optional
+            A PaginationResult object holding the result of pagination, or 
+            None if the query failed.
+            The default is None.
         IDs : list[int] or NoneType, optional
             A list of integers representing the identity of each part.
             The default is None, i.e. no matched part in the database.
@@ -53,6 +58,7 @@ class PartsView(BaseQueryResult):
         None.
         """
         super().__init__(successful = successful, message = message)
+        self.pagination = pagination
         self.IDs = IDs
         self.names = names
         self.functionalities = functionalities
@@ -219,21 +225,33 @@ class PartQuery:
         """
         return self.repository.exists(ID)
     
-    def view(self) -> PartsView:
+    def view(self, pagination: PaginationOption = None) -> PartsView:
         """
         View the parts in the database.
 
+        Parameters
+        ----------
+        pagination: PaginationOption or NoneType, optional
+            A PaginationOption object specifying the partial result to show, 
+            or None if the default pagination shall be use.
+            The default is None.
+        
         Returns
         -------
         PartView
             A PartView representing a view of the specified parts.
         """
-        parts = self.repository.retrieveAll()
-        return PartsView(True, IDs = [X.ID for X in parts], 
-                         names = [X.name for X in parts], 
-                         functionalities = 
-                         [X.functionality.name for X in parts], 
-                         sequences = [str(X.sequence.insert()) for X in parts])
+        if pagination is None:
+            pagination = PaginationOption()
+        
+        preview = self.repository.preview(pagination.start(),pagination.stop())
+        paginationResult = \
+            PaginationResult.fromOptionAndResult(pagination, preview.IDs, 
+                                                 self.repository.count())
+        return PartsView(True, pagination = paginationResult, 
+                         IDs = preview.IDs, names = preview.names,  
+                         functionalities = preview.functionalities, 
+                         sequences = preview.sequences)
     
     def viewDetail(self, ID: int) -> PartView:
         """

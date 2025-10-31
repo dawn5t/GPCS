@@ -13,6 +13,7 @@ from .FunctionalityFactory import BaseFunctionalityFactory
 from .SequenceFactory import PartSequenceFactory
 from .Part import BasePart
 from .PartException import PartNotFoundException
+from .PartRepresentation import PartsPreview
 
 
 class BasePartRepository:
@@ -39,6 +40,17 @@ class BasePartRepository:
         """
         self.database = database
     
+    def count(self) -> int:
+        """
+        Count all parts in the database
+        
+        Returns
+        -------
+        int
+            Total number of parts in the database.
+        """
+        return self.database.count()
+    
     def exists(self, ID: int) -> bool:
         """
         Determine if a genetic part of given identity already exists in 
@@ -56,16 +68,26 @@ class BasePartRepository:
         """
         return self.database.exists(ID)
     
-    def retrieveAll(self) -> list[BasePart]:
+    def preview(self, startIndex: int = 0, size: int = 100) -> PartsPreview:
         """
-        Retrieve all parts from the database
+        Preview a subset of parts in the database
 
         Returns
         -------
-        list
-            A list of BasePart objects.
+        PartsPreview
+            A PartsPreview object holding the meta-information about 
+            the specified subset of parts.
         """
-        return [self.retrieveByID(X) for X in self.database.idList()]
+        IDs = self.database.idList()[startIndex : startIndex + size]
+        names = [None] * len(IDs)
+        functionalities = [None] * len(IDs)
+        sequences = [None] * len(IDs)
+        for i, ID in enumerate(IDs):
+            part = self.retrieveByID(ID)
+            names[i] = part.name
+            functionalities[i] = part.functionality.name
+            sequences[i] = part.sequence.insert()
+        return PartsPreview(IDs, names, functionalities, sequences)
     
     def retrieveByID(self, ID: int) -> BasePart:
         """

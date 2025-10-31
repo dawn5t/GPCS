@@ -8,6 +8,7 @@ Created on Fri Sep 19 19:31:44 2025
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ExperimentDB
 from model.experiment.ExperimentRepository import BaseExperimentRepository
+from .Pagination import PaginationOption, PaginationResult
 from .Result import BaseQueryResult, Measure
 
 
@@ -15,7 +16,8 @@ class ExperimentsView(BaseQueryResult):
     """
     The class holding the view of experimental datasets.
     """
-    def __init__(self, successful = False, message = '', IDs: list[int] = None,
+    def __init__(self, successful = False, message = '', 
+                 pagination: PaginationResult = None, IDs: list[int] = None, 
                  names: list[str] = None, dates: list[str] = None, 
                  authors: list[str] = None, recordCounts: list[int] = None):
         """
@@ -29,6 +31,10 @@ class ExperimentsView(BaseQueryResult):
         message : str, optional
             A string containing additional information about the query.
             The default is an empty string.
+        pagination : PaginationResult or NoneType, optional
+            A PaginationResult object holding the result of pagination, or 
+            None if the query failed.
+            The default is None.
         IDs : list[int] or NoneType, optional
             A list of integers representing the identity of each experiment.
             The default is None, i.e. no matched experiment in the database.
@@ -54,6 +60,7 @@ class ExperimentsView(BaseQueryResult):
         None.
         """
         super().__init__(successful = successful, message = message)
+        self.pagination = pagination
         self.IDs = IDs
         self.names = names
         self.dates = dates
@@ -190,22 +197,34 @@ class ExperimentQuery:
         """
         return self.repository.exists(ID)
     
-    def view(self) -> ExperimentsView:
+    def view(self, pagination: PaginationOption = None) -> ExperimentsView:
         """
         View the experiments in the database.
 
+        Parameters
+        ----------
+        pagination: PaginationOption or NoneType, optional
+            A PaginationOption object specifying the partial result to show, 
+            or None if the default pagination shall be use.
+            The default is None.
+        
         Returns
         -------
         ExperimentView
             An ExperimentView representing a view of the specified experiments.
         """
-        experiments = self.repository.retrieveAll()
-        return ExperimentsView(True, IDs = [X.ID for X in experiments], 
-                               names = [X.name for X in experiments], 
-                               dates = [X.date for X in experiments], 
-                               authors = [X.author for X in experiments], 
-                               recordCounts = 
-                               [len(X.records) for X in experiments])
+        if pagination is None:
+            pagination = PaginationOption()
+            
+        preview = self.repository.preview(pagination.start(),pagination.stop())
+        paginationResult = \
+            PaginationResult.fromOptionAndResult(pagination, preview.IDs, 
+                                                 self.repository.count())
+        return ExperimentsView(True, pagination = paginationResult, 
+                               IDs = preview.IDs, names = preview.names, 
+                               dates = preview.dates, 
+                               authors = preview.authors, 
+                               recordCounts = preview.recordCounts)
     
     def viewDetail(self, ID: int) -> ExperimentView:
         """

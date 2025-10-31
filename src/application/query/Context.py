@@ -10,6 +10,7 @@ from infrastructure.database.StaticResource import ContextDB
 from infrastructure.reference.Reference import LinkReference
 from model.context.ContextRepository import BaseContextRepository
 from model.context.Unit import BaseUnit
+from .Pagination import PaginationOption, PaginationResult
 from .Result import BaseQueryResult, Reference
 
 
@@ -17,7 +18,8 @@ class ContextsView(BaseQueryResult):
     """
     The class holding the view of genetic contexts.
     """
-    def __init__(self, successful = False, message = '', IDs: list[int] = None,
+    def __init__(self, successful = False, message = '', 
+                 pagination: PaginationResult = None, IDs: list[int] = None,
                  names: list[str] = None, types: list[str] = None, 
                  hosts: list[str] = None):
         """
@@ -31,6 +33,10 @@ class ContextsView(BaseQueryResult):
         message : str, optional
             A string containing additional information about the query.
             The default is an empty string.
+        pagination : PaginationResult or NoneType, optional
+            A PaginationResult object holding the result of pagination, or 
+            None if the query failed.
+            The default is None.
         IDs : list[int] or NoneType, optional
             A list of integers representing the identity of each context.
             The default is None, i.e. no matched context in the database.
@@ -52,6 +58,7 @@ class ContextsView(BaseQueryResult):
         None.
         """
         super().__init__(successful = successful, message = message)
+        self.pagination = pagination
         self.IDs = IDs
         self.names = names
         self.types = types
@@ -204,20 +211,32 @@ class ContextQuery:
                                    else '') 
                          for X in unit.references])
     
-    def view(self) -> ContextsView:
+    def view(self, pagination: PaginationOption = None) -> ContextsView:
         """
         View the contexts in the database.
 
+        Parameters
+        ----------
+        pagination: PaginationOption or NoneType, optional
+            A PaginationOption object specifying the partial result to show, 
+            or None if the default pagination shall be use.
+            The default is None.
+        
         Returns
         -------
         ContextView
             A ContextsView representing a view of the specified contexts.
         """
-        contexts = self.repository.retrieveAll()
-        return ContextsView(True, IDs = [X.ID for X in contexts], 
-                            names = [X.name for X in contexts], 
-                            types = [X.contextType for X in contexts], 
-                            hosts = [X.host for X in contexts])
+        if pagination is None:
+            pagination = PaginationOption()
+            
+        preview = self.repository.preview(pagination.start(),pagination.stop())
+        paginationResult = \
+            PaginationResult.fromOptionAndResult(pagination, preview.IDs, 
+                                                 self.repository.count())
+        return ContextsView(True, pagination = paginationResult, 
+                            IDs = preview.IDs, names = preview.names,  
+                            types = preview.types, hosts = preview.hosts)
 
     def viewDetail(self, ID: int) -> ContextView:
         """

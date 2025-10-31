@@ -8,10 +8,10 @@ Created on Sun Sep 14 10:49:14 2025
 import os
 from infrastructure.database.StaticResource import ContextDB
 from infrastructure.file.Metafile import BaseMetafile
-from infrastructure.reference.ReferenceCollection import ReferenceList
 from .Context import BaseContext
 from .ContextException import ContextNotFoundException
 from .ContextFactory import BaseContextFactory
+from .ContextRepresentation import ContextsPreview
 
 
 class BaseContextRepository:
@@ -37,6 +37,17 @@ class BaseContextRepository:
         """
         self.database = database
     
+    def count(self) -> int:
+        """
+        Count all genetic contexts in the database
+        
+        Returns
+        -------
+        int
+            Total number of contexts in the database.
+        """
+        return self.database.count()
+    
     def exists(self, ID: int) -> bool:
         """
         Determine if a genetic context of given identity already exists in 
@@ -54,16 +65,26 @@ class BaseContextRepository:
         """
         return self.database.exists(ID)
     
-    def retrieveAll(self) -> list[BaseContext]:
+    def preview(self, startIndex: int = 0, size: int = 100) -> ContextsPreview:
         """
-        Retrieve all contexts from the database
+        Preview a subset of genetic contexts in the database
 
         Returns
         -------
-        list
-            A list of BaseContext objects.
+        ContextsPreview
+            A ContextsPreview object holding the meta-information about 
+            the specified subset of contexts.
         """
-        return [self.retrieveByID(X) for X in self.database.idList()]
+        IDs = self.database.idList()[startIndex : startIndex + size]
+        names = [None] * len(IDs)
+        types = [None] * len(IDs)
+        hosts = [None] * len(IDs)
+        for i, ID in enumerate(IDs):
+            context = self.retrieveByID(ID)
+            names[i] = context.name
+            types[i] = context.contextType
+            hosts[i] = context.host
+        return ContextsPreview(IDs, names, types, hosts)
     
     def retrieveByID(self, ID: int) -> BaseContext:
         """
