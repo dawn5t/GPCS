@@ -145,8 +145,7 @@ class LinkReference(BaseReference):
         -------
         None.
         """
-        super().__init__(ID, namespace)
-        self.referenceType = 'link'
+        super().__init__(ID, namespace, referenceType)
     
     def getNamespace(self) -> str:
         """
@@ -173,3 +172,49 @@ class LinkReference(BaseReference):
             A string representing the URL form of the reference.
         """
         return '{}{}'.format(self.namespace, self.ID)
+
+class DOIReferenece(LinkReference):
+    """
+    The class for references presented as Digital Object Identifier (DOI).
+    """
+    def __init__(self, ID: str, namespace: str = '', 
+                 referenceType: str = 'DOI'):
+        """
+        Initialize a DOIReferenece object.
+
+        Parameters
+        ----------
+        ID : str
+            The identity of the referred object within a namespace.
+        namespace : str, optional
+            The parent namespace of the referred object.
+            The default is an empty string, i.e. the referred object is in 
+            the same namespace as the referring object.
+        referenceType : str, optional
+            The type of the reference. 
+            The default is 'DOI'.
+
+        Returns
+        -------
+        None.
+        """
+        super().__init__(ID, namespace, referenceType)
+    
+    def getOrganizer(self) -> str:
+        """
+        Get the organizer code of the DOI.
+
+        Returns
+        -------
+        str
+            A string representing the organizer code.
+        """
+        if '.' in self.namespace:
+            return self.namespace[self.namespace.index('.') + 1 :]
+        return ''
+    
+    def getURL(self) -> str:
+        """
+        Overrides LinkReference.getURL().
+        """
+        return 'https://doi.org/{}/{}'.format(self.namespace, self.ID)
