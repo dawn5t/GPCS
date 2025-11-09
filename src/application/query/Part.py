@@ -7,9 +7,11 @@ Created on Fri Sep 19 12:14:22 2025
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import PartDB
+from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
 from infrastructure.reference.Reference import LinkReference
 from model.part.PartRepository import BasePartRepository
 from model.part.Property import RelativeProperty
+from .Filter import QueryFilter
 from .Pagination import PaginationOption, PaginationResult
 from .Result import BaseQueryResult, Measure, Reference
 
@@ -225,12 +227,17 @@ class PartQuery:
         """
         return self.repository.exists(ID)
     
-    def view(self, pagination: PaginationOption = None) -> PartsView:
+    def view(self, filters: list[QueryFilter] = None, 
+             pagination: PaginationOption = None) -> PartsView:
         """
         View the parts in the database.
 
         Parameters
         ----------
+        filters : list[QueryFilter] or NoneType, optional
+            A list of QueryFilter objects specifying the filtering criteria to 
+            apply, or None if no filtering.
+            The default is None.
         pagination: PaginationOption or NoneType, optional
             A PaginationOption object specifying the partial result to show, 
             or None if the default pagination shall be use.
@@ -244,7 +251,14 @@ class PartQuery:
         if pagination is None:
             pagination = PaginationOption()
         
-        preview = self.repository.preview(pagination.start(),pagination.stop())
+        if filters is not None:
+            filters = CompoundValueFilterFactory.createFromFilters(
+                                                [(X.name, X.operator, X.value) 
+                                                 for X in filters])
+        
+        preview = self.repository.preview(filters, pagination.start(),
+                                          pagination.stop())
+        
         paginationResult = \
             PaginationResult.fromOptionAndResult(pagination, preview.IDs, 
                                                  self.repository.count())

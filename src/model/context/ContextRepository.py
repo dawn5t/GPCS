@@ -8,6 +8,7 @@ Created on Sun Sep 14 10:49:14 2025
 import os
 from infrastructure.database.StaticResource import ContextDB
 from infrastructure.file.Metafile import BaseMetafile
+from infrastructure.filter.ValueFilter import CompoundValueFilter
 from .Context import BaseContext
 from .ContextException import ContextNotFoundException
 from .ContextFactory import BaseContextFactory
@@ -21,6 +22,8 @@ class BaseContextRepository:
     metaFilename = 'meta.txt'
     unitFilename = 'unit.json'
     referenceFilename = 'reference.json'
+    filterNames = ['ID', 'name', 'contextType', 'host']
+    filterTypeMap = {'ID': int, 'name': str, 'contextType': str, 'host': str}
     
     def __init__(self, database: ContextDB):
         """
@@ -65,26 +68,60 @@ class BaseContextRepository:
         """
         return self.database.exists(ID)
     
-    def preview(self, startIndex: int = 0, size: int = 100) -> ContextsPreview:
+    def availabelFilters(self) -> list[str]:
+        """
+        Get the name of available filters (field names).
+
+        Returns
+        -------
+        list[str]
+            A list of string representing the field names that can be used in 
+            building filters for previewing items.
+        """
+        return list(self.filterTypeMap.keys())
+    
+    def preview(self, filter: CompoundValueFilter = None, startIndex: int = 0, 
+                size: int = 100) -> ContextsPreview:
         """
         Preview a subset of genetic contexts in the database
 
+        Parameters
+        ----------
+        filter : CompoundValueFilter or NoneType, optional
+            A CompoundValueFilter object holding the filtering criteria, or 
+            None if no filtering.
+            The default is None.
+        startIndex : int, optional
+            The index of the first matched item to include.
+            The default is 0, i.e. including from the first matched item.
+        size : int, optional
+            The size of each page. The default is 100.
+        
         Returns
         -------
         ContextsPreview
             A ContextsPreview object holding the meta-information about 
             the specified subset of contexts.
         """
-        IDs = self.database.idList()[startIndex : startIndex + size]
-        names = [None] * len(IDs)
-        types = [None] * len(IDs)
-        hosts = [None] * len(IDs)
-        for i, ID in enumerate(IDs):
-            context = self.retrieveByID(ID)
-            names[i] = context.name
-            types[i] = context.contextType
-            hosts[i] = context.host
-        return ContextsPreview(IDs, names, types, hosts)
+        IDs = self.database.idList()
+        currentIndex = 0
+        matchedCount = 0
+        matchedItems = []
+        while len(matchedItems) < size and currentIndex < len(IDs):
+            item = self.retrieveByID(IDs[currentIndex])
+            matched = filter.evaluate(self.filterNames, 
+                                      (item.ID, item.name, 
+                                       item.contextType, item.host))
+            if matched:
+                if matchedCount >= startIndex:
+                    matchedItems.append(item)
+                matchedCount += 1
+            currentIndex += 1
+        
+        return ContextsPreview([X.ID for X in matchedItems], 
+                               [X.name for X in matchedItems], 
+                               [X.contextType for X in matchedItems], 
+                               [X.host for X in matchedItems])
     
     def retrieveByID(self, ID: int) -> BaseContext:
         """

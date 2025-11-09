@@ -7,7 +7,9 @@ Created on Fri Sep 19 19:31:44 2025
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ExperimentDB
+from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
 from model.experiment.ExperimentRepository import BaseExperimentRepository
+from .Filter import QueryFilter
 from .Pagination import PaginationOption, PaginationResult
 from .Result import BaseQueryResult, Measure
 
@@ -197,12 +199,17 @@ class ExperimentQuery:
         """
         return self.repository.exists(ID)
     
-    def view(self, pagination: PaginationOption = None) -> ExperimentsView:
+    def view(self, filters: list[QueryFilter] = None, 
+             pagination: PaginationOption = None) -> ExperimentsView:
         """
         View the experiments in the database.
 
         Parameters
         ----------
+        filters : list[QueryFilter] or NoneType, optional
+            A list of QueryFilter objects specifying the filtering criteria to 
+            apply, or None if no filtering.
+            The default is None.
         pagination: PaginationOption or NoneType, optional
             A PaginationOption object specifying the partial result to show, 
             or None if the default pagination shall be use.
@@ -215,8 +222,15 @@ class ExperimentQuery:
         """
         if pagination is None:
             pagination = PaginationOption()
+        
+        if filters is not None:
+            filters = CompoundValueFilterFactory.createFromFilters(
+                                                [(X.name, X.operator, X.value) 
+                                                 for X in filters])
             
-        preview = self.repository.preview(pagination.start(),pagination.stop())
+        preview = self.repository.preview(filters, pagination.start(),
+                                          pagination.stop())
+        
         paginationResult = \
             PaginationResult.fromOptionAndResult(pagination, preview.IDs, 
                                                  self.repository.count())

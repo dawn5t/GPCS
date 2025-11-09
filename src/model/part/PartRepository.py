@@ -8,6 +8,7 @@ Created on Fri Jul 18 22:16:25 2025
 import os
 from infrastructure.database.StaticResource import PartDB
 from infrastructure.file.Metafile import BaseMetafile
+from infrastructure.filter.ValueFilter import CompoundValueFilter
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from .FunctionalityFactory import BaseFunctionalityFactory
 from .SequenceFactory import PartSequenceFactory
@@ -24,6 +25,9 @@ class BasePartRepository:
     functionalityFilename = 'functionality.tsv'
     sequenceFilename = 'sequence.json'
     referenceFilename = 'reference.json'
+    filterNames = ['ID', 'name', 'functionality', 'sequence']
+    filterTypeMap = {'ID': int, 'name': str, 
+                     'functionality': str, 'sequence': str}
     
     def __init__(self, database: PartDB):
         """
@@ -68,26 +72,61 @@ class BasePartRepository:
         """
         return self.database.exists(ID)
     
-    def preview(self, startIndex: int = 0, size: int = 100) -> PartsPreview:
+    def availabelFilters(self) -> list[str]:
+        """
+        Get the name of available filters (field names).
+
+        Returns
+        -------
+        list[str]
+            A list of string representing the field names that can be used in 
+            building filters for previewing items.
+        """
+        return list(self.filterTypeMap.keys())
+    
+    def preview(self, filter: CompoundValueFilter = None, startIndex: int = 0, 
+                size: int = 100) -> PartsPreview:
         """
         Preview a subset of parts in the database
-
+        
+        Parameters
+        ----------
+        filter : CompoundValueFilter or NoneType, optional
+            A CompoundValueFilter object holding the filtering criteria, or 
+            None if no filtering.
+            The default is None.
+        startIndex : int, optional
+            The index of the first matched item to include.
+            The default is 0, i.e. including from the first matched item.
+        size : int, optional
+            The size of each page. The default is 100.
+        
         Returns
         -------
         PartsPreview
             A PartsPreview object holding the meta-information about 
             the specified subset of parts.
         """
-        IDs = self.database.idList()[startIndex : startIndex + size]
-        names = [None] * len(IDs)
-        functionalities = [None] * len(IDs)
-        sequences = [None] * len(IDs)
-        for i, ID in enumerate(IDs):
-            part = self.retrieveByID(ID)
-            names[i] = part.name
-            functionalities[i] = part.functionality.name
-            sequences[i] = part.sequence.insert()
-        return PartsPreview(IDs, names, functionalities, sequences)
+        IDs = self.database.idList()
+        currentIndex = 0
+        matchedCount = 0
+        matchedItems = []
+        while len(matchedItems) < size and currentIndex < len(IDs):
+            item = self.retrieveByID(IDs[currentIndex])
+            matched = filter.evaluate(self.filterNames, 
+                                      (item.ID, item.name, 
+                                       item.functionality.name, 
+                                       item.sequence.insert()))
+            if matched:
+                if matchedCount >= startIndex:
+                    matchedItems.append(item)
+                matchedCount += 1
+            currentIndex += 1
+        
+        return PartsPreview([X.ID for X in matchedItems], 
+                            [X.name for X in matchedItems], 
+                            [X.functionality.name for X in matchedItems], 
+                            [X.sequence.insert() for X in matchedItems])
     
     def retrieveByID(self, ID: int) -> BasePart:
         """
