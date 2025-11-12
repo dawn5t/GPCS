@@ -47,15 +47,15 @@ class BaseFunctionalityFactory:
         BaseFunctionality
             A new BaseFunctionality object.
         """
-        name = name.strip().lower()
-        if name == 'promoter':
+        simplifiedName = name.strip().lower()
+        if simplifiedName == 'promoter':
             return PromoterFunctionality()
-        elif name == 'rbs':
+        elif simplifiedName == 'rbs':
             return RbsFunctionality()
-        elif name == 'terminator':
+        elif simplifiedName == 'terminator':
             return TerminatorFunctionality()
         else:
-            return BaseFunctionality()
+            return BaseFunctionality(name)
     
     @staticmethod
     def createFromFile(dataFilename: str, name: str) -> BaseFunctionality:
