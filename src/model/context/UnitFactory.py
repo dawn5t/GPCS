@@ -6,7 +6,7 @@ Created on Sun Sep 14 18:55:40 2025
 """
 
 import json
-from infrastructure.file.Genbank import GenbankFeature
+from infrastructure.file.Sequence import SequenceFeature
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from .Unit import BaseUnit, ReplicationUnit, TranscriptionUnit, TranslationUnit
 
@@ -106,16 +106,16 @@ class BaseUnitFactory:
             dataFile.write(json.dumps(unit.toDict()))
     
     @staticmethod
-    def createFromGenbankFeature(feature: GenbankFeature, parentType: str, 
-                                 qualifierKey: str = 'label') -> BaseUnit:
+    def createFromSequenceFeature(feature: SequenceFeature, parentType: str, 
+                                  qualifierKey: str = 'label') -> BaseUnit:
         """
-        Create a BaseUnit object from a Genbank feature.
+        Create a BaseUnit object from a sequence feature.
 
         Parameters
         ----------
-        feature : GenbankFeature
-            A GenbankFeature object holding a subsequence and its annotations 
-            associated with a record in a Genbank file.
+        feature : SequenceFeature
+            A SequenceFeature object holding a subsequence and its annotations 
+            associated with a record in a sequence file.
         parentType : str
             A string indicating the type of the parent unit of the unit 
             to create.
@@ -154,17 +154,17 @@ class BaseUnitFactory:
                         unitType = featureType)
     
     @staticmethod
-    def createFromGenbankFeatures(features: list[GenbankFeature], 
-                                  unitType: str, name: str = '', 
-                                  qualifierKey: str = 'label') -> BaseUnit:
+    def createFromSequenceFeatures(features: list[SequenceFeature], 
+                                   unitType: str, name: str = '', 
+                                   qualifierKey: str = 'label') -> BaseUnit:
         """
-        Create a parent BaseUnit object from a series of Genbank features.
+        Create a parent BaseUnit object from a series of sequence features.
 
         Parameters
         ----------
-        features : list[GenbankFeature]
-            A list of GenbankFeature objects holding the subsequences and 
-            annotations associated with a record in a Genbank file.
+        features : list[SequenceFeature]
+            A list of SequenceFeature objects holding the subsequences and 
+            annotations associated with a record in a sequence file.
         unitType : str
             A string indicating the type of the unit to create.
         name : str, optional
@@ -182,13 +182,13 @@ class BaseUnitFactory:
             A new BaseUnit object with subunits (children) created from 
             the given features.
         """
-        children = [BaseUnitFactory.createFromGenbankFeature(X, unitType, 
+        children = [BaseUnitFactory.createFromSequenceFeature(X, unitType, 
                                                              qualifierKey)
                     for X in features]
         children = [X for X in children if X is not None]
         
         if unitType == 'replication':
-            subunits = BaseUnitFactory.createMultipleFromGenbankFeatures(
+            subunits = BaseUnitFactory.createMultipleFromSequenceFeatures(
                                     features, 'transcription', qualifierKey)
             origin = next(iter(X for X in children 
                                if X.unitType == 'rep_origin'), None)
@@ -196,7 +196,7 @@ class BaseUnitFactory:
             payload.children = [X for X in subunits if X != origin]
             unit = ReplicationUnit(name, origin = origin, payload = payload)
         elif unitType == 'transcription':
-            subunits = BaseUnitFactory.createMultipleFromGenbankFeatures(
+            subunits = BaseUnitFactory.createMultipleFromSequenceFeatures(
                                     features, 'translation', qualifierKey)
             promoter = next(iter(X for X in children 
                                  if X.unitType == 'promoter'), None)
@@ -221,18 +221,18 @@ class BaseUnitFactory:
         return unit
     
     @staticmethod
-    def createMultipleFromGenbankFeatures(features: list[GenbankFeature], 
-                                          unitType: str, 
-                                          qualifierKey: str = 'label') \
-                                         -> list[BaseUnit]:
+    def createMultipleFromSequenceFeatures(features: list[SequenceFeature], 
+                                           unitType: str, 
+                                           qualifierKey: str = 'label') \
+                                          -> list[BaseUnit]:
         """
-        Group a series of Genbank features into BaseUnit objects.
+        Group a series of sequence features into BaseUnit objects.
 
         Parameters
         ----------
-        features : list[GenbankFeature]
-            A list of GenbankFeature objects holding the subsequences and 
-            annotations associated with a record in a Genbank file.
+        features : list[SequenceFeature]
+            A list of SequenceFeature objects holding the subsequences and 
+            annotations associated with a record in a sequence file.
         unitType : str
             A string indicating the type of the units to create.
         qualifierKey : str, optional
@@ -245,7 +245,7 @@ class BaseUnitFactory:
         list[BaseUnit]
             A list of new BaseUnit objects created from the given features.
         """
-        units = [BaseUnitFactory.createFromGenbankFeature(X, unitType, 
+        units = [BaseUnitFactory.createFromSequenceFeature(X, unitType, 
                                                           qualifierKey)
                  for X in features]
         features = [X for X, Y in zip(features, units) if Y is not None]
@@ -271,7 +271,7 @@ class BaseUnitFactory:
                    startIndex is not None:
                     # End of a transcription unit
                     validUnits.append(BaseUnitFactory.
-                                      createFromGenbankFeatures(
+                                      createFromSequenceFeatures(
                                                   features[startIndex : i + 1],
                                                   'transcription',
                                                   qualifierKey = qualifierKey))
@@ -281,7 +281,7 @@ class BaseUnitFactory:
                      unitType == 'translation':
                     # End of a translation unit
                     validUnits.append(BaseUnitFactory.
-                                      createFromGenbankFeatures(
+                                      createFromSequenceFeatures(
                                                   features[startIndex : i + 1],
                                                   'translation',
                                                   qualifierKey = qualifierKey))
@@ -291,12 +291,12 @@ class BaseUnitFactory:
             # Unterminated unit
             if unitType == 'transcription':
                 validUnits.append(BaseUnitFactory.
-                                  createFromGenbankFeatures(
+                                  createFromSequenceFeatures(
                                       features[startIndex:], 'transcription',
                                       qualifierKey = qualifierKey))
             elif unitType == 'translation':
                 validUnits.append(BaseUnitFactory.
-                                  createFromGenbankFeatures(
+                                  createFromSequenceFeatures(
                                       features[startIndex:], 'translation',
                                       qualifierKey = qualifierKey))
         

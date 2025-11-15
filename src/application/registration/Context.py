@@ -69,7 +69,7 @@ class ContextFileRegistration(FileRegistration):
         """
         Overrides FileRegistration.availableFormat()
         """
-        return ['Genbank']
+        return ['Genbank', 'Snapgene']
     
     def defaultSuffixes(self, formatName: str) -> list:
         """
@@ -77,6 +77,8 @@ class ContextFileRegistration(FileRegistration):
         """
         if formatName == 'Genbank':
             return ['.gb']
+        elif formatName == 'Snapgene':
+            return ['.dna']
         else:
             return []
     
@@ -88,7 +90,7 @@ class ContextFileRegistration(FileRegistration):
                                      'name of the species that provides '
                                      'the context', 
                                      str, True, '')]
-        if formatName == 'Genbank':
+        if formatName == 'Genbank' or formatName == 'Snapgene':
             entries += [
                 BaseMetadataEntry(2, 'name', 'context name', str, False, ''), 
                 BaseMetadataEntry(3, 'type', 'context type', str, False, 
@@ -119,21 +121,25 @@ class ContextFileRegistration(FileRegistration):
             return result
         
         matchedMetadata = self.parseMetadata(metadata, formatName)
-        if formatName == 'Genbank' and len(filenames) > 0:
-            result = self.registerGenbank(filenames[0], matchedMetadata)
+        if formatName in ('Genbank', 'Snapgene') and len(filenames) > 0:
+            result = self.registerSequenceFile(filenames[0], formatName, 
+                                               matchedMetadata)
         
         return result
     
-    def registerGenbank(self, filename: str, metadata: dict[str, object]) \
-                       -> ContextsRegistrationResult:
+    def registerSequenceFile(self, filename: str, fileFormat: str, 
+                             metadata: dict[str, object]) \
+                            -> ContextsRegistrationResult:
         """
-        Register a genetic context from a Genbank file.
+        Register a genetic context from a sequence file.
 
         Parameters
         ----------
-        xtsvFilename : str
-            The path to a Genbank file containing the sequence and annotations 
-            of a genetic context.
+        filename : str
+            The path to a sequence file containing the sequence and 
+            annotations of a genetic context.
+        fileFormat : str
+            The format of the sequence file.
         metadata : dict[str, object]
             A dict of key-value pairs representing IDs and values of 
             the required meta-information about the file.
@@ -158,13 +164,11 @@ class ContextFileRegistration(FileRegistration):
         
         # Create a new context
         context = \
-            BaseContextFactory.createFromGenbank(filename, metadata['type'], 
-                                                 metadata['host'], 
-                                                 metadata['name'], 
-                                                 metadata['startFeature'], 
-                                                 metadata['stopFeature'], 
-                                                 metadata['qualifierKey'], 
-                                                 references)
+            BaseContextFactory.createFromSequenceFile(
+                filename, fileFormat.lower(), metadata['type'], 
+                metadata['host'], metadata['name'],
+                metadata['startFeature'], metadata['stopFeature'], 
+                metadata['qualifierKey'], references)
         
         # Deposit the genetic context into repository
         ID = self.repository.deposit(context)

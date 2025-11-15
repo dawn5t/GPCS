@@ -162,7 +162,7 @@ class PartFileRegistration(FileRegistration):
         """
         Overrides FileRegistration.availableFormat()
         """
-        return ['Genbank']
+        return ['Genbank', 'Snapgene']
     
     def defaultSuffixes(self, formatName: str) -> list:
         """
@@ -170,6 +170,8 @@ class PartFileRegistration(FileRegistration):
         """
         if formatName == 'Genbank':
             return ['.gb']
+        elif formatName == 'Snapgene':
+            return ['.dna']
         else:
             return []
     
@@ -178,7 +180,7 @@ class PartFileRegistration(FileRegistration):
         Overrides FileRegistration.metadata()
         """
         entries = [BaseMetadataEntry(1, 'name', 'name', str, True, '')]
-        if formatName == 'Genbank':
+        if formatName == 'Genbank' or formatName == 'Snapgene':
             entries += [
                 BaseMetadataEntry(2, 'qualifierKey', 
                                   'key of the qualifier specific to the part', 
@@ -212,21 +214,25 @@ class PartFileRegistration(FileRegistration):
             return result
         
         matchedMetadata = self.parseMetadata(metadata, formatName)
-        if formatName == 'Genbank' and len(filenames) > 0:
-            result = self.registerGenbank(filenames[0], matchedMetadata)
+        if formatName in ('Genbank', 'Snapgene') and len(filenames) > 0:
+            result = self.registerSequenceFile(filenames[0], formatName, 
+                                               matchedMetadata)
         
         return result
     
-    def registerGenbank(self, filename: str, metadata: dict[str, object]) \
-                       -> PartsRegistrationResult:
+    def registerSequenceFile(self, filename: str, fileFormat: str, 
+                             metadata: dict[str, object]) \
+                            -> PartsRegistrationResult:
         """
-        Register a genetic part from a Genbank file.
+        Register a genetic part from a sequence file.
 
         Parameters
         ----------
-        xtsvFilename : str
-            The path to a Genbank file containing the sequence and annotations 
-            of a genetic part.
+        filename : str
+            The path to a sequence file containing the sequence and 
+            annotations of a genetic part.
+        fileFormat : str
+            The format of the sequence file.
         metadata : dict[str, object]
             A dict of key-value pairs representing IDs and values of 
             the required meta-information about the file.
@@ -254,8 +260,8 @@ class PartFileRegistration(FileRegistration):
             references = None
         
         # Create a new part
-        part = BasePartFactory.createFromGenbank(
-                filename, metadata['functionality'], 
+        part = BasePartFactory.createFromSequenceFile(
+                filename, fileFormat.lower(), metadata['functionality'], 
                 metadata['name'], metadata['qualifierKey'], 
                 metadata['startPosition'], metadata['insertStartPosition'], 
                 metadata['insertStopPosition'], references)

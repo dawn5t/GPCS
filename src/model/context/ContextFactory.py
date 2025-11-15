@@ -6,6 +6,7 @@ Created on Sun Sep 14 20:23:16 2025
 """
 
 from infrastructure.file.Genbank import GenbankFile
+from infrastructure.file.Snapgene import SnapgeneFile
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from .Context import BaseContext
 from .ContextException import \
@@ -98,18 +99,24 @@ class BaseContextFactory:
             file.write(context.references.toJSON())
     
     @staticmethod
-    def createFromGenbank(genbankFilename: str, contextType: str, host: str, 
-                          name: str = '', startFeature: str = '', 
-                          stopFeature: str = '', qualifierKey: str = 'label', 
-                          references: ReferenceList = None) -> BaseContext:
+    def createFromSequenceFile(filename: str, fileType: str, 
+                               contextType: str, host: str, 
+                               name: str = '', startFeature: str = '', 
+                               stopFeature: str = '', 
+                               qualifierKey: str = 'label', 
+                               references: ReferenceList = None) \
+                              -> BaseContext:
         """
-        Create a BaseContext object from a Genbank file.
+        Create a BaseContext object from a sequence file.
 
         Parameters
         ----------
-        genbankFilename : str
-            The path to a Genbank file containing a gene sequence and its 
+        filename : str
+            The path to a sequence file containing a gene sequence and its 
             annotations (qualifiers).
+        fileType : str
+            A string of either "genbank" or "snapgene", indicating the type 
+            of the sequence file.
         contextType : str
             A string indicating the type of the context to register.
         host : str
@@ -117,20 +124,20 @@ class BaseContextFactory:
         name : str, optional
             The name of the context to register.
             The default is an empty string, i.e. try to determine the context 
-            name from the Genbank file.
+            name from the sequence file.
         startFeature : str, optional
             The name of the feature at the beginning of the context, as 
             specified by the value of qualifiers associated with the feature.
             The default is an empty string, i.e. the context begins at 
-            the beginning of the first sequence in the Genbank file.
+            the beginning of the first sequence in the sequence file.
         stopFeature : str, optional
             The name of the feature at the end of the context, as 
             specified by the value of qualifiers associated with the feature.
             The default is an empty string, i.e. the context ends at the end 
-            of the first sequence in the Genbank file.
+            of the first sequence in the sequence file.
         qualifierKey : str, optional
             The key of the qualifier associated with the features in 
-            the Genbank file.
+            the sequence file.
             The default is "label".
         references : ReferenceList or NoneType, optional
             A list of references to the context, or None if no known reference.
@@ -144,8 +151,11 @@ class BaseContextFactory:
         if contextType not in BaseContextFactory.availableType():
             raise ContextTypeUnsupportedException(contextType)
         
-        # Extract gene sequences from the Genbank file
-        file = GenbankFile(genbankFilename)
+        # Extract gene sequences from the sequence file
+        if fileType == 'snapgene':
+            file = SnapgeneFile(filename)
+        else:
+            file = GenbankFile(filename)
         records = file.getFeatureGroupByQualifier(startFeature, stopFeature, 
                                                   qualifierKey)
         if len(records) == 0 or len(records[0].features) == 0:
@@ -154,8 +164,8 @@ class BaseContextFactory:
         if len(name) == 0:
             name = records[0].locus
             
-        unit = BaseUnitFactory.createFromGenbankFeatures(records[0].features, 
-                                                         contextType)
+        unit = BaseUnitFactory.createFromSequenceFeatures(records[0].features, 
+                                                          contextType)
         
         if contextType == 'replication':
             return ReplicationalContext(0, host, unit, name, references)

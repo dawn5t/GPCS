@@ -6,6 +6,7 @@ Created on Thu Aug 28 17:36:01 2025
 """
 
 from infrastructure.file.Genbank import GenbankFile
+from infrastructure.file.Snapgene import SnapgeneFile
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from .FunctionalityFactory import BaseFunctionalityFactory
 from .Part import BasePart
@@ -76,18 +77,23 @@ class BasePartFactory:
                         references)
     
     @staticmethod
-    def createFromGenbank(genbankFilename: str, functionality: str, name: str, 
-                          qualifierKey: str = 'label', start: int = 0, 
-                          insertStart: int = 0, insertStop: int = None, 
-                          references: ReferenceList = None) -> list[BasePart]:
+    def createFromSequenceFile(filename: str, fileType: str, 
+                               functionality: str, name: str, 
+                               qualifierKey: str = 'label', start: int = 0, 
+                               insertStart: int = 0, insertStop: int = None, 
+                               references: ReferenceList = None) \
+                              -> list[BasePart]:
         """
-        Create a BasePart object from a Genbank file.
+        Create a BasePart object from a sequence file.
 
         Parameters
         ----------
-        genbankFilename : str
-            The path to a Genbank file containing a part sequence and its 
+        filename : str
+            The path to a sequence file containing a part sequence and its 
             annotations (qualifiers).
+        fileType : str
+            A string of either "genbank" or "snapgene", indicating the type 
+            of the sequence file.
         functionality : str
             A string indicating the functionality of the parts to register.
         name : str
@@ -121,8 +127,11 @@ class BasePartFactory:
             raise PartFunctionalityUnsupportedException(functionality)
         
         # Extract the part sequence from the GenBank file
-        file = GenbankFile(genbankFilename)
-        records = file.getSequenceByQualifier(name, qualifierKey)
+        if fileType == 'snapgene':
+            file = SnapgeneFile(filename)
+        else:
+            file = GenbankFile(filename)
+        records = file.getSequencesByQualifier(name, qualifierKey)
         if len(records) == 0 or len(records[0].features) == 0:
             raise PartNotFoundInFileException(name)
         sequence = records[0].features[0].sequence
