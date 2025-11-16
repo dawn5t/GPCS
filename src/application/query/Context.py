@@ -243,7 +243,7 @@ class ContextQuery:
                                                  for X in filters])
             
         preview = self.repository.preview(filters, pagination.start(),
-                                          pagination.stop())
+                                          pagination.size)
         
         paginationResult = \
             PaginationResult.fromOptionAndResult(pagination, preview.IDs, 

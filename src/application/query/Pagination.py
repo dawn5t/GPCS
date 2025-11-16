@@ -50,7 +50,9 @@ class PaginationOption:
         int
             The index of the first matched item.
         """
-        return (self.index + 1) + self.size
+        if self.size > 0:
+            return (self.index + 1) * self.size - 1
+        return 0
 
 class PaginationResult:
     """
