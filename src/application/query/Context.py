@@ -8,7 +8,8 @@ Created on Fri Sep 19 19:41:37 2025
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ContextDB
 from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
-from infrastructure.reference.Reference import LinkReference
+from infrastructure.reference.ReferenceResolver import \
+    DatabaseReferenceResolver
 from model.context.ContextRepository import BaseContextRepository
 from model.context.Unit import BaseUnit
 from .Filter import QueryFilter
@@ -190,8 +191,7 @@ class ContextQuery:
         """
         return self.repository.exists(ID)
     
-    @staticmethod
-    def getUnit(unit: BaseUnit) -> UnitView:
+    def getUnit(self, unit: BaseUnit) -> UnitView:
         """
         Assemble a UnitView object from a genetic unit model.
 
@@ -205,12 +205,13 @@ class ContextQuery:
         UnitView
             A UnitView object holding the information about the unit.
         """
+        referenceResolver = DatabaseReferenceResolver(self.config.
+                                                      referenceOption)
         return UnitView(unit.name, unit.unitType, 
-                        [ContextQuery.getUnit(X) 
+                        [self.getUnit(X) 
                          for X in unit.children if X is not None], 
-                        [Reference(X.ID, X.getNamespace(), 
-                                   X.getURL() if isinstance(X, LinkReference)
-                                   else '') 
+                        [Reference(X.referenceType, X.ID, X.getNamespace(), 
+                                   referenceResolver.resolveURL(X)) 
                          for X in unit.references])
     
     def view(self, filters: list[QueryFilter] = None, 
@@ -262,9 +263,10 @@ class ContextQuery:
             A ContextView representing a view of the specified context.
         """
         context = self.repository.retrieveByID(ID)
-        references = [Reference(X.ID, X.getNamespace(), 
-                                X.getURL() if isinstance(X, LinkReference)
-                                else '') 
+        referenceResolver = DatabaseReferenceResolver(self.config.
+                                                      referenceOption)
+        references = [Reference(X.referenceType, X.ID, X.getNamespace(), 
+                                referenceResolver.resolveURL(X)) 
                       for X in context.references]
         return ContextView(True, ID = ID, name = context.name, 
                            contextType = context.contextType, 

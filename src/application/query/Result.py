@@ -106,12 +106,16 @@ class Reference:
     """
     The container class holding the reference to an object.
     """
-    def __init__(self, ID: str, namespace: str = '', link: str = ''):
+    def __init__(self, referenceType: str, ID: str, namespace: str = '', 
+                 link: str = ''):
         """
         Initialize a Reference object.
 
         Parameters
         ----------
+        referenceType : str
+            A string of either 'link', 'DOI' or 'database' indicating the type 
+            of the reference.
         ID : str
             The identity of the referred object within a namespace.
         namespace : str, optional
@@ -126,6 +130,7 @@ class Reference:
         -------
         None.
         """
+        self.referenceType = referenceType
         self.ID = ID
         self.namespace = namespace
         self.link = link

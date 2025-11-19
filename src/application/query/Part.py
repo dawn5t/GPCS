@@ -8,7 +8,8 @@ Created on Fri Sep 19 12:14:22 2025
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import PartDB
 from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
-from infrastructure.reference.Reference import LinkReference
+from infrastructure.reference.ReferenceResolver import \
+    DatabaseReferenceResolver
 from model.part.PartRepository import BasePartRepository
 from model.part.Property import RelativeProperty
 from .Filter import QueryFilter
@@ -297,9 +298,10 @@ class PartQuery:
                                     len(part.sequence) 
                                     if part.sequence.insertStop is None 
                                     else part.sequence.insertStop)
-        references = [Reference(X.ID, X.getNamespace(), 
-                                X.getURL() if isinstance(X, LinkReference)
-                                else '') 
+        referenceResolver = DatabaseReferenceResolver(self.config.
+                                                      referenceOption)
+        references = [Reference(X.referenceType, X.ID, X.getNamespace(), 
+                                referenceResolver.resolveURL(X)) 
                       for X in part.references]
         return PartView(True, ID = ID, name = part.name, 
                         functionality = part.functionality.name, 

@@ -8,7 +8,7 @@ Created on Mon Sep 15 21:16:48 2025
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ContextDB
 from infrastructure.reference.ReferenceCollection import ReferenceList
-from infrastructure.reference.ReferenceResolver import StringReferenceResolver
+from infrastructure.reference.ReferenceParser import StringReferenceParser
 from model.context.ContextException import ContextNotFoundException
 from model.context.ContextFactory import BaseContextFactory
 from model.context.ContextRepository import BaseContextRepository
@@ -157,7 +157,7 @@ class ContextFileRegistration(FileRegistration):
         # Parse the reference
         referenceID = metadata.get('referenceID', '')
         if len(referenceID) > 0:
-            references = ReferenceList([StringReferenceResolver().
+            references = ReferenceList([StringReferenceParser().
                                         parse(referenceID)])
         else:
             references = None

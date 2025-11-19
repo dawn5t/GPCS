@@ -218,3 +218,58 @@ class DOIReferenece(LinkReference):
         Overrides LinkReference.getURL().
         """
         return 'https://doi.org/{}/{}'.format(self.namespace, self.ID)
+
+class DatabaseReference(BaseReference):
+    """
+    The class for references to an external database.
+    """
+    def __init__(self, ID: str, namespace: str = '', 
+                 referenceType: str = 'database', database: str = ''):
+        """
+        Initialize a DatabaseReference object.
+
+        Parameters
+        ----------
+        ID : str
+            The identity of the referred object within a namespace.
+        namespace : str, optional
+            The parent namespace of the referred object.
+            The default is an empty string, i.e. the referred object is in 
+            the same namespace as the referring object.
+        referenceType : str, optional
+            The type of the reference. 
+            The default is 'database'.
+        database : str, optional
+            The type of the database. 
+            The default is an empty string, i.e. unknown database.
+
+        Returns
+        -------
+        None.
+        """
+        super().__init__(ID, namespace, referenceType)
+        self.database = database
+    
+    def __eq__(self, other: object) -> bool:
+        """
+        Overrides BaseReference.__eq__().
+        """
+        return super().__eq__(other) and self.database == other.database
+    
+    @classmethod
+    def fromDict(ClassType, classData: dict):
+        """
+        Overrides BaseReference.fromDict().
+        """
+        newObject = super().fromDict(classData)
+        if 'database' in classData:
+            newObject.database = classData['database']
+        return newObject
+    
+    def toDict(self) -> dict:
+        """
+        Overrides BaseReference.toDict().
+        """
+        return {'ID': self.ID, 'namespace': self.namespace, 
+                'referenceType': self.referenceType, 'database': self.database}
+    

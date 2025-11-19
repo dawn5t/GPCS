@@ -5,69 +5,80 @@ Created on Fri Oct 10 16:43:14 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
-from .Reference import BaseReference
-from .ReferenceException import ReferenceTypeUnknownException
+from infrastructure.config.Reference import BaseReferenceConfig
+from .Reference import BaseReference, LinkReference, DatabaseReference
 
 
 class BaseReferenceResolver:
     """
     The base class for resolvers of BaseReference.
     """
-    def __init__(self):
+    def __init__(self, config: BaseReferenceConfig = BaseReferenceConfig()):
         """
         Initialize a BaseReferenceResolver object.
-
+        
+        Parameters
+        ----------
+        config : BaseReferenceConfig, optional
+            A BaseReferenceConfig object holding the configuration for 
+            parsing and resolving references.
+            The default is a BaseReferenceConfig object initialized with 
+            default arguments.
+        
         Returns
         -------
         None.
         """
-        self.resolverType = ''
+        self.config = config
     
-    def parse(self, ID: str) -> BaseReference:
+    def resolveURL(self, reference: BaseReference) -> str:
         """
-        Construct a BaseReference object from a simplified identity string.
+        Resolve a reference to a URL.
 
         Parameters
         ----------
-        ID : str
-            A string representing the simplified identity of a reference.
-        
-        Raises
-        ------
-        ReferenceNotFoundException
-            Raised when the given identity does not match any reference.
-        ReferenceTypeUnknownException
-            Raised when the given identity can not be understood 
-            (i.e. of invalid format).
+        reference : BaseReference
+            A BaseReference object to resolve.
 
         Returns
         -------
-        BaseReference
-            The parsed reference.
+        str
+            A URL representation of the given reference.
         """
-        raise NotImplementedError(BaseReferenceResolver.parse)
+        if isinstance(reference, LinkReference):
+            return reference.getURL()
+        return ''
 
-class StringReferenceResolver(BaseReferenceResolver):
+class DatabaseReferenceResolver(BaseReferenceResolver):
     """
-    The class that resolve references with integer identity.
+    The class that resolve references with string identity.
     """
-    def __init__(self, namespace: str = '', referenceType: str = ''):
+    def __init__(self, config: BaseReferenceConfig = BaseReferenceConfig()):
         """
-        Initialize an IntegerReferenceResolver.
-
+        Initialize a StringReferenceResolver.
+        
+        Parameters
+        ----------
+        config : BaseReferenceConfig, optional
+            A BaseReferenceConfig object holding the configuration for 
+            parsing and resolving references.
+            The default is a BaseReferenceConfig object initialized with 
+            default arguments.
+        
         Returns
         -------
         None.
         """
+        super().__init__(config)
         self.resolverType = 'string'
-        self.namespace = namespace
-        self.referenceType = referenceType
     
-    def parse(self, ID: str) -> BaseReference:
+    def resolveURL(self, reference: DatabaseReference) -> str:
         """
-        Overrides BaseReferenceResolver.parse().
+        Overrides BaseReferenceResolver.resolveURL().
         """
-        if len(ID) == 0:
-            raise ReferenceTypeUnknownException(ID)
-        
-        return BaseReference(ID, self.namespace, self.referenceType)
+        if isinstance(reference, DatabaseReference) and \
+           reference.database in self.config.baseUrlMap:
+            return '{}/{}/{}'.format(self.config.baseUrlMap[reference.
+                                                            database], 
+                                     reference.namespace, reference.ID)
+        return super().resolveURL(reference)
