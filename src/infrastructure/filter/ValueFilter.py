@@ -313,6 +313,33 @@ class InclusionFilter(BaseBinaryFilter):
         super().__init__(name, value)
         self.operator = lambda X, Y: Y in X if X is not None else False
 
+class SubstringFilter(BaseBinaryFilter):
+    """
+    The container class holding the atomic criterion for filtering with 
+    the "inclusion" operator for case-insensitive string comparison.
+    """
+    symbol = '#'
+    
+    def __init__(self, name: str, value = None):
+        """
+        Initialize a SubstringFilter object.
+
+        Parameters
+        ----------
+        name : str
+            The name of the value to filter.
+        value : object, optional
+            The value to be used for binary operators. 
+            The default is None.
+
+        Returns
+        -------
+        None.
+        """
+        super().__init__(name, value)
+        self.operator = lambda X, Y: Y.casefold() in X.casefold() \
+                                     if type(X) == type(Y) == str else False
+
 class ValueFilterClause:
     """
     The container class holding the disjunctive atomic criterion for filtering.

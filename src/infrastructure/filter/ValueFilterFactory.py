@@ -8,7 +8,7 @@ Created on Sat Nov  8 11:51:14 2025
 from .ValueFilter \
     import BaseBinaryFilter, EqualityFilter, InequalityFilter, \
            GtFilter, LtFilter, GeFilter, LeFilter, InclusionFilter, \
-           ValueFilterClause, CompoundValueFilter
+           SubstringFilter, ValueFilterClause, CompoundValueFilter
 
 
 class BinaryFilterFactory:
@@ -32,7 +32,8 @@ class BinaryFilterFactory:
             A BaseBinaryFilter object indicated by the symbol.
         """
         for unit in (EqualityFilter, InequalityFilter, 
-                     GtFilter, LtFilter, GeFilter, LeFilter, InclusionFilter):
+                     GtFilter, LtFilter, GeFilter, LeFilter, 
+                     SubstringFilter, InclusionFilter):
             if unit.symbol == symbol:
                 return unit(name, value)
 
