@@ -165,7 +165,8 @@ class BaseContextFactory:
             name = records[0].locus
             
         unit = BaseUnitFactory.createFromSequenceFeatures(records[0].features, 
-                                                          contextType)
+                                                          contextType, name, 
+                                                          qualifierKey)
         
         if contextType == 'replication':
             return ReplicationalContext(0, host, unit, name, references)
