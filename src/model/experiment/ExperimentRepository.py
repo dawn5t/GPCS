@@ -205,7 +205,7 @@ class BaseExperimentRepository:
         
         # Write the meaurement results
         resultFilename = os.path.join(dataDir, self.resultFilename)
-        measurements = sorted(experiment.records, key = lambda X: X.ID)
+        measurements = sorted(experiment.records.values(), key = lambda X:X.ID)
         genes, environments = \
             BaseMeasurementFactory.dumpToDataFile(measurements, resultFilename)
         

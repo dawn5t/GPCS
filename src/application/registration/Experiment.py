@@ -108,7 +108,15 @@ class ExperimentFileRegistration(FileRegistration):
                                   str, True, ''), 
                 BaseMetadataEntry(8, 'conditionSections', 
                                   'section name for experimental conditions', 
-                                  list, False, [])
+                                  list, False, []), 
+                BaseMetadataEntry(9, 'partIdByName', 
+                                  'search genetic parts by their names '
+                                  'instead of IDs', 
+                                  bool, False, False), 
+                BaseMetadataEntry(10, 'contextIdByName', 
+                                  'search genetic contexts by their names '
+                                  'instead of IDs', 
+                                  bool, False, False)
             ]
         return entries
     
@@ -159,33 +167,17 @@ class ExperimentFileRegistration(FileRegistration):
             return result
         
         # Create a new experiment dataset
-        experiment = BaseExperimentFactory.createFromXtsvFile(
-                                                xtsvFilename, 
+        factory = BaseExperimentFactory()
+        if metadata['partIdByName']:
+            factory.setPartMapper(self.partRepository)
+        if metadata['contextIdByName']:
+            factory.setContextMapper(self.contextRepository)
+        experiment = factory.createFromXtsvFile(xtsvFilename, 
                                                 metadata['targetSections'], 
                                                 metadata['conditionSections'], 
                                                 metadata['partIdSections'], 
                                                 metadata['contextIdSection'], 
                                                 metadata['recordIdSection'])
-        
-        # Check for the validity of context identities
-        nonexistentIDs = [X for X in experiment.associatedContext() 
-                          if X is not None and 
-                             not self.contextRepository.exists(X)]
-        if len(nonexistentIDs) > 0:
-            result.message = \
-                'contexts of following identity not found in the database: {}'.\
-                format(','.join(str(X) for X in nonexistentIDs))
-            return result
-        
-        # Check for the validity of part identities
-        nonexistentIDs = [X for X in experiment.associatedParts() 
-                          if X is not None and \
-                             not self.partRepository.exists(X)]
-        if len(nonexistentIDs) > 0:
-            result.message = \
-                'parts of following identity not found in the database: {}'.\
-                format(','.join(str(X) for X in nonexistentIDs))
-            return result
         
         # Complete the rest meta-information for the dataset
         experiment.name = metadata['name']

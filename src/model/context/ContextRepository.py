@@ -9,13 +9,14 @@ import os
 from infrastructure.database.StaticResource import ContextDB
 from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.filter.ValueFilter import CompoundValueFilter
+from infrastructure.search.Entity import BaseEntitySearch
 from .Context import BaseContext
 from .ContextException import ContextNotFoundException
 from .ContextFactory import BaseContextFactory
 from .ContextRepresentation import ContextsPreview
 
 
-class BaseContextRepository:
+class BaseContextRepository(BaseEntitySearch):
     """
     The base class of repositories for BaseContext.
     """
@@ -236,3 +237,17 @@ class BaseContextRepository:
             if os.path.isfile(filename):
                 os.remove(filename)
         os.rmdir(dataDir)
+    
+    def searchByName(self, name: str) -> list[int]:
+        """
+        Overrides BaseEntitySearch.searchByName().
+        """
+        IDs = []
+        for ID in self.database.idList():
+            filename = os.path.join(self.database.dataDirectory(ID), 
+                                    self.metaFilename)
+            if os.path.isfile(filename):
+                metaFile = BaseMetafile(filename)
+                if metaFile.get(['name'])['name'] == name:
+                    IDs.append(ID)
+        return IDs

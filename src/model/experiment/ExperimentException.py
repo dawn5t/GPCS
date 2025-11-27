@@ -21,3 +21,35 @@ class RecordIdDuplicatedException(Exception):
     def __str__(self) -> str:
         return 'A record of ID "{}" already exists in the experiment "{}"'.\
                format(self.recordID, self.experimentID)
+
+class ContextIdsNotFoundException(Exception):
+    def __init__(self, contextIDs: list[int]):
+        self.contextIDs = contextIDs
+    
+    def __str__(self) -> str:
+        return 'contexts of following identity not found in the database: {}'.\
+               format(','.join(str(X) for X in self.contextIDs))
+
+class ContextNamesNotFoundException(Exception):
+    def __init__(self, contextNames: list[str]):
+        self.contextNames = contextNames
+    
+    def __str__(self) -> str:
+        return 'contexts of following name not found in the database: {}'.\
+               format(','.join(str(X) for X in self.contextNames))
+
+class PartIdsNotFoundException(Exception):
+    def __init__(self, partIDs: list[int]):
+        self.partIDs = partIDs
+    
+    def __str__(self) -> str:
+        return 'parts of following identity not found in the database: {}'.\
+               format(','.join(str(X) for X in self.partIDs))
+
+class PartNamesNotFoundException(Exception):
+    def __init__(self, partNames: list[str]):
+        self.partNames = partNames
+    
+    def __str__(self) -> str:
+        return 'parts of following name not found in the database: {}'.\
+               format(','.join(str(X) for X in self.partNames))

@@ -10,6 +10,7 @@ from infrastructure.database.StaticResource import PartDB
 from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.filter.ValueFilter import CompoundValueFilter
 from infrastructure.reference.ReferenceCollection import ReferenceList
+from infrastructure.search.Entity import BaseEntitySearch
 from .FunctionalityFactory import BaseFunctionalityFactory
 from .SequenceFactory import PartSequenceFactory
 from .Part import BasePart
@@ -17,7 +18,7 @@ from .PartException import PartNotFoundException
 from .PartRepresentation import PartsPreview
 
 
-class BasePartRepository:
+class BasePartRepository(BaseEntitySearch):
     """
     The base class of repositories for BasePart.
     """
@@ -252,3 +253,17 @@ class BasePartRepository:
             if os.path.isfile(filename):
                 os.remove(filename)
         os.rmdir(dataDir)
+    
+    def searchByName(self, name: str) -> list[int]:
+        """
+        Overrides BaseEntitySearch.searchByName().
+        """
+        IDs = []
+        for ID in self.database.idList():
+            filename = os.path.join(self.database.dataDirectory(ID), 
+                                    self.metaFilename)
+            if os.path.isfile(filename):
+                metaFile = BaseMetafile(filename)
+                if metaFile.get(['name'])['name'] == name:
+                    IDs.append(ID)
+        return IDs
