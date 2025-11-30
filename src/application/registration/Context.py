@@ -172,7 +172,7 @@ class ContextFileRegistration(FileRegistration):
         
         # Deposit the genetic context into repository
         ID = self.repository.deposit(context)
-        result.ID = ID
+        result.IDs = [ID]
         
         result.setSuccessful()
         return result
