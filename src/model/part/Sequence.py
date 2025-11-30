@@ -121,19 +121,14 @@ class PartSequence:
     
     def __len__(self) -> int:
         """
-        Get the length of upstream sequence of the part.
+        Get the length of the whole sequence of the part.
 
         Returns
         -------
         int
-            The length of the upstream sequence.
+            The length of the whole sequence.
         """
-        if self.start == None:
-            return len(self.sequence)
-        elif self.start > 0:
-            return self.start
-        else:
-            return 0
+        return len(self.sequence)
     
     def __str__(self) -> str:
         """
