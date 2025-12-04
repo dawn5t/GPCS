@@ -8,6 +8,8 @@ Created on Sat Aug  9 16:05:51 2025
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import \
     ContextDB, ExperimentDB, PartDB
+from infrastructure.reference.ReferenceCollection import ReferenceList
+from infrastructure.reference.ReferenceParser import StringReferenceParser
 from model.context.ContextRepository import BaseContextRepository
 from model.experiment.ExperimentException import ExperimentNotFoundException
 from model.experiment.ExperimentRepository import BaseExperimentRepository
@@ -98,25 +100,33 @@ class ExperimentFileRegistration(FileRegistration):
                                   'section name for record IDs', 
                                   str, False, ''), 
                 BaseMetadataEntry(5, 'targetSections', 
-                                  'section name for measurement targets', 
-                                  list, True, []), 
+                                  'section names for measurement targets', 
+                                  list, True, ['OD600']), 
                 BaseMetadataEntry(6, 'partIdSections', 
-                                  'section name for genetic part IDs', 
+                                  'section names for genetic part IDs', 
                                   list, False, []), 
-                BaseMetadataEntry(7, 'contextIdSection', 
-                                  'section name for genetic context ID', 
-                                  str, True, ''), 
-                BaseMetadataEntry(8, 'conditionSections', 
-                                  'section name for experimental conditions', 
-                                  list, False, []), 
-                BaseMetadataEntry(9, 'partIdByName', 
+                BaseMetadataEntry(7, 'partIdByName', 
                                   'search genetic parts by their names '
                                   'instead of IDs', 
-                                  bool, False, False), 
-                BaseMetadataEntry(10, 'contextIdByName', 
+                                  bool, False, True), 
+                BaseMetadataEntry(8, 'contextIdSection', 
+                                  'section name for genetic context ID', 
+                                  str, True, 'Plasmid'), 
+                BaseMetadataEntry(9, 'contextIdByName', 
                                   'search genetic contexts by their names '
                                   'instead of IDs', 
-                                  bool, False, False)
+                                  bool, False, True), 
+                BaseMetadataEntry(10, 'conditionSections', 
+                                  'section names for experimental conditions', 
+                                  list, False, ['Medium', 'Strain']), 
+                BaseMetadataEntry(11, 'globalSections', 
+                                  'section names for global experimental '
+                                  'conditions', 
+                                  list, False, ['Time']), 
+                BaseMetadataEntry(12, 'referenceID', 
+                                  'unique identifier referred by '
+                                  'the experimental dataset', 
+                                  str, False, '')
             ]
         return entries
     
@@ -166,6 +176,14 @@ class ExperimentFileRegistration(FileRegistration):
             result.message = 'missing context identities in the XTSV file'
             return result
         
+        # Resolve the reference
+        referenceID = metadata.get('referenceID', '')
+        if len(referenceID) > 0:
+            references = ReferenceList([StringReferenceParser().
+                                        parse(referenceID)])
+        else:
+            references = None
+        
         # Create a new experiment dataset
         factory = BaseExperimentFactory()
         if metadata['partIdByName']:
@@ -175,9 +193,11 @@ class ExperimentFileRegistration(FileRegistration):
         experiment = factory.createFromXtsvFile(xtsvFilename, 
                                                 metadata['targetSections'], 
                                                 metadata['conditionSections'], 
+                                                metadata['globalSections'], 
                                                 metadata['partIdSections'], 
                                                 metadata['contextIdSection'], 
-                                                metadata['recordIdSection'])
+                                                metadata['recordIdSection'], 
+                                                references)
         
         # Complete the rest meta-information for the dataset
         experiment.name = metadata['name']

@@ -5,6 +5,8 @@ Created on Thu Jul 10 15:23:33 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from infrastructure.reference.ReferenceCollection import ReferenceList
+from model.environment.Environment import BaseEnvironment
 from .ExperimentException import RecordIdDuplicatedException
 from .Measurement import BaseMeasurement
 
@@ -14,7 +16,8 @@ class BaseExperiment:
     The base class of experiment classes.
     """
     def __init__(self, ID: int, name: str = '', date: str = '', 
-                 author: str = ''):
+                 author: str = '', globalEnvironment: BaseEnvironment = None, 
+                 references: ReferenceList = None):
         """
         Initialize a BaseExperiment object.
 
@@ -30,12 +33,22 @@ class BaseExperiment:
         author : str, optional
             The author's name of the experiment. 
             The default is an empty string.
+        globalEnvironment : BaseEnvironment or NoneType, optional
+            The global environmental condition (setup) of the experiment, 
+            or None if no known global conditions.
+            The default is None.
+        references : ReferenceList or NoneType, optional
+            A list of references to the experiment, or None if no known 
+            reference.
+            The default is None.
         """
         self.ID = ID
         self.name = name
         self.date = date
         self.author = author
+        self.globalEnvironment = globalEnvironment or BaseEnvironment()
         self.records: dict[str, BaseMeasurement] = dict()
+        self.references = references or ReferenceList()
     
     def addRecord(self, record: BaseMeasurement):
         """

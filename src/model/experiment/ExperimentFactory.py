@@ -6,7 +6,10 @@ Created on Sat Aug 16 16:39:22 2025
 """
 
 from infrastructure.file.XTSV import XtsvFile
+from infrastructure.reference.ReferenceCollection import ReferenceList
 from infrastructure.search.Entity import BaseEntitySearch
+from model.environment.Environment import BaseEnvironment
+from model.quantity.Measure import BaseMeasure
 from .Experiment import BaseExperiment
 from .ExperimentException import \
     ContextIdsNotFoundException, ContextNamesNotFoundException, \
@@ -62,9 +65,11 @@ class BaseExperimentFactory:
     def createFromXtsvFile(self, xtsvFilename: str, 
                            targetTableNames: list[str], 
                            conditionTableNames: list[str], 
+                           globalConditionNames: list[str], 
                            partTableNames: list[str] = None, 
                            contextTableName: str = None, 
-                           recordIdTableName: str = None) -> BaseExperiment:
+                           recordIdTableName: str = None, 
+                           references: ReferenceList = None) -> BaseExperiment:
         """
         Create a BaseExperiment object from an XTSV file.
 
@@ -76,6 +81,8 @@ class BaseExperimentFactory:
             The name of the tables containing measurement targets.
         conditionTableNames : list[str]
             The name of the tables containing experimental conditions.
+        globalConditionNames : list[str]
+            The name of the tables containing global experimental conditions.
         partTableNames : list[str] or NoneType, optional
             The name of the tables containing the identity of associated 
             genetic parts.
@@ -88,6 +95,9 @@ class BaseExperimentFactory:
             The name of the table containing the identity of each experimental  
             records.
             The default is None, i.e. no identity information is available.
+        references : ReferenceList or NoneType, optional
+            A list of references to the part, or None if no known reference.
+            The default is None.
 
         Returns
         -------
@@ -97,6 +107,17 @@ class BaseExperimentFactory:
         """
         file = XtsvFile(xtsvFilename)
         sections = file.parse()
+        
+        # Parse global environmental conditions
+        globalEnvironment = BaseEnvironment()
+        for section in sections:
+            if section.name in globalConditionNames and \
+               section.value is not None:
+                globalEnvironment.conditions.add(
+                    BaseMeasure(section.name, section.value.value,
+                                section.value.unit))
+        
+        # Parse experimental records
         tables = [Y for X in sections for Y in X.tables]
         targetTables = [X for X in tables if X.name in targetTableNames]
         conditionTables = [X for X in tables if X.name in conditionTableNames]
@@ -164,6 +185,7 @@ class BaseExperimentFactory:
             if len(nonexistentIDs) > 0:
                 raise PartIdsNotFoundException(nonexistentIDs)
         
-        experiment = BaseExperiment(0)
+        experiment = BaseExperiment(0, globalEnvironment = globalEnvironment, 
+                                    references = references)
         experiment.records = {X.ID: X for X in records}
         return experiment

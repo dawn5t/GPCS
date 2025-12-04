@@ -8,10 +8,12 @@ Created on Fri Sep 19 19:31:44 2025
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ExperimentDB
 from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
+from infrastructure.reference.ReferenceResolver import \
+    DatabaseReferenceResolver
 from model.experiment.ExperimentRepository import BaseExperimentRepository
 from .Filter import QueryFilter
 from .Pagination import PaginationOption, PaginationResult
-from .Result import BaseQueryResult, Measure
+from .Result import BaseQueryResult, Measure, Reference
 
 
 class ExperimentsView(BaseQueryResult):
@@ -121,7 +123,9 @@ class ExperimentView(BaseQueryResult):
     """
     def __init__(self, successful: bool = False, message: str = '', 
                  ID: int = 0, name: str = '', date: str = '', 
-                 author: str = '', records: list[RecordView] = None):
+                 author: str = '', globalEnvironment: list[Measure] = None, 
+                 records: list[RecordView] = None, 
+                 references: list[Reference] = None):
         """
         Initialize an ExperimentView object.
 
@@ -145,9 +149,18 @@ class ExperimentView(BaseQueryResult):
         author : str, optional
             A string representing the author of the experiment. 
             The default is an empty string.
+        globalEnvironment : list[Measure] or NoneType, optional
+            A list of Measure objects representing the global environmental 
+            conditions under which the experiment was performed, or None if no 
+            associated global conditions.
+            The default is None.
         records : list[RecordView] or NoneType, optional
             A list of RecordView objects containing the records in the dataset,
             or None if no associated record.
+            The default is None.
+        references : list[Reference] or NoneType, optional
+            A list of Reference objects containing the references to the part, 
+            or None if no associated references.
             The default is None.
 
         Returns
@@ -159,7 +172,9 @@ class ExperimentView(BaseQueryResult):
         self.name = name
         self.date = date
         self.author = author
+        self.globalEnvironment = globalEnvironment
         self.records = records
+        self.references = references
 
 class ExperimentQuery:
     """
@@ -250,6 +265,8 @@ class ExperimentQuery:
             An ExperimentView representing a view of the specified context.
         """
         experiment = self.repository.retrieveByID(ID)
+        globalEnvironment = [Measure(X.name, X.value, X.unit) 
+                             for X in experiment.globalEnvironment]
         records = [RecordView(ID, X.result.name, X.result.value, 
                               X.result.unit, 
                               None if X.gene is None else X.gene.contextID, 
@@ -257,7 +274,13 @@ class ExperimentQuery:
                               [Measure(Y.name, Y.value, Y.unit) 
                                for Y in X.environment]) 
                    for ID, X in experiment.records.items()]
+        referenceResolver = DatabaseReferenceResolver(self.config.
+                                                      referenceOption)
+        references = [Reference(X.referenceType, X.ID, X.getNamespace(), 
+                                referenceResolver.resolveURL(X)) 
+                      for X in experiment.references]
         return ExperimentView(True, ID = ID, name = experiment.name, 
                               date = experiment.date, 
                               author = experiment.author, 
-                              records = records)
+                              globalEnvironment = globalEnvironment, 
+                              records = records, references = references)

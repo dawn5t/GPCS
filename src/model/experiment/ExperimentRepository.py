@@ -9,6 +9,7 @@ import os
 from infrastructure.database.StaticResource import ExperimentDB
 from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.filter.ValueFilter import CompoundValueFilter
+from infrastructure.reference.ReferenceCollection import ReferenceList
 from model.environment.EnvironmentFactory import BaseEnvironmentFactory
 from .Experiment import BaseExperiment
 from .ExperimentException import ExperimentNotFoundException
@@ -24,7 +25,9 @@ class BaseExperimentRepository:
     metaFilename = 'meta.txt'
     geneFilename = 'gene.tsv'
     environmentFilename = 'environment.tsv'
+    globalEnvironmentFilename = 'global.tsv'
     resultFilename = 'result.tsv'
+    referenceFilename = 'reference.json'
     filterNames = ['ID', 'name', 'date', 'author', 'recordCount']
     filterTypeMap = {'ID': int, 'name': str, 'date': str, 
                      'author': str, 'recordCount': int}
@@ -166,7 +169,8 @@ class BaseExperimentRepository:
         # Read the associated environmental conditions
         environmentFilename = os.path.join(dataDir, self.environmentFilename)
         environmentMap = dict(enumerate(BaseEnvironmentFactory.
-                                        createFromFile(environmentFilename)))
+                                        createFromWideTableFile(
+                                                environmentFilename)))
         
         # Read the meaurement results
         resultFilename = os.path.join(dataDir, self.resultFilename)
@@ -174,6 +178,17 @@ class BaseExperimentRepository:
                               for X in 
                               BaseMeasurementFactory.createFromFile(
                                   resultFilename, geneMap, environmentMap)}
+        
+        # Read the global environmental conditions
+        globalFilename = os.path.join(dataDir, self.globalEnvironmentFilename)
+        experiment.globalEnvironment = \
+            BaseEnvironmentFactory.createFromLongTableFile(globalFilename)
+        
+        # Read the references
+        referenceFilename = os.path.join(dataDir, self.referenceFilename)
+        with open(referenceFilename, 'r') as referenceFile:
+            references = ReferenceList.fromJSON(referenceFile.read())
+        experiment.references = references
         
         return experiment
     
@@ -215,7 +230,20 @@ class BaseExperimentRepository:
         
         # Write the associated environmental conditions
         environmentFilename = os.path.join(dataDir, self.environmentFilename)
-        BaseEnvironmentFactory.dumpToDataFile(environments,environmentFilename)
+        BaseEnvironmentFactory.dumpToWideTableFile(environments, 
+                                                   environmentFilename)
+        
+        # Write the global environmental conditions
+        globalFilename = os.path.join(dataDir, 
+                                           self.globalEnvironmentFilename)
+        BaseEnvironmentFactory.dumpToLongTableFile(experiment.
+                                                   globalEnvironment, 
+                                                   globalFilename)
+        
+        # Write the references
+        referenceFilename = os.path.join(dataDir, self.referenceFilename)
+        with open(referenceFilename, 'w') as referenceFile:
+            referenceFile.write(experiment.references.toJSON())
         
         return ID
     

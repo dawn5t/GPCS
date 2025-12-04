@@ -15,15 +15,38 @@ class BaseEnvironmentFactory:
     The base class of factories for BaseEnvironment.
     """
     @staticmethod
-    def createFromFile(dataFilename: str) -> list[BaseEnvironment]:
+    def createFromLongTableFile(dataFilename: str) -> BaseEnvironment:
         """
-        Create a BaseEnvironment object from a dictionary.
+        Create a BaseEnvironment object from a table file of long format.
 
         Parameters
         ----------
         dataFilename : str
             A string representing the path to a table (TSV) file containing 
-            the environmental conditions.
+            the environmental conditions organized into long format.
+
+        Returns
+        -------
+        BaseEnvironment
+            A BaseEnvironment object.
+        """
+        dataFile = BaseTabularfile(dataFilename)
+        return BaseEnvironment(set(BaseMeasure(values[0], values[1], 
+                                               unit = 
+                                               values[2] if len(values) > 2
+                                               else '') 
+                               for values in dataFile.getByRow(1)))
+    
+    @staticmethod
+    def createFromWideTableFile(dataFilename: str) -> list[BaseEnvironment]:
+        """
+        Create BaseEnvironment objects from a table file of wide format.
+
+        Parameters
+        ----------
+        dataFilename : str
+            A string representing the path to a table (TSV) file containing 
+            the environmental conditions organized into wide format.
 
         Returns
         -------
@@ -44,14 +67,40 @@ class BaseEnvironmentFactory:
                 for i, values in enumerate(dataFile.getByRow(1))]
     
     @staticmethod
-    def dumpToDataFile(environments: list[BaseEnvironment], dataFilename: str):
+    def dumpToLongTableFile(environment: BaseEnvironment, dataFilename: str):
         """
-        Write environmental conditions to a data file (TSV).
+        Write environmental conditions to a table file of long format.
 
         Parameters
         ----------
-        environmentMap : ExpressionDataset
-            A list of environmental conditions to write to file.
+        environment : BaseEnvironment
+            A BaseEnvironment object containing the environmental conditions 
+            to write to a table (TSV) file, where the associated measures are 
+            organized into long format.
+        dataFilename : str
+            Path to write the records.
+
+        Returns
+        -------
+        None.
+        """
+        dataFile = open(dataFilename, 'w')
+        dataFile.write('name\tvalue\tunit\n')
+        dataFile.write('\n'.join('\t'.join(X.name, str(X.value), X.unit) 
+                                 for X in environment.conditions))
+        dataFile.close()
+    
+    @staticmethod
+    def dumpToWideTableFile(environments: list[BaseEnvironment], 
+                            dataFilename: str):
+        """
+        Write environmental conditions to a table file of wide format.
+
+        Parameters
+        ----------
+        environments: list[BaseEnvironment]
+            A list of environmental conditions to write to a table (TSV) file, 
+            where the associated measures are organized into wide format.
         dataFilename : str
             Path to write the records.
 
