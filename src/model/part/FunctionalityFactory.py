@@ -145,8 +145,10 @@ class BaseFunctionalityFactory:
         
         dataFile.write('property\tname\tvalue\tunit\treference\tconditions\n')
         dataFile.write('\n'.join('{}\t{}\t{}\t{}\t{}\t{}'.
-                                 format(name, property.name, 
-                                        property.value, property.unit, 
+                                 format(name, 
+                                        property.value.name, 
+                                        property.value.value, 
+                                        property.value.unit, 
                                         property.referenceID 
                                         if isinstance(property, 
                                                       RelativeProperty) 

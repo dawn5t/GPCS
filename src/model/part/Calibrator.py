@@ -35,18 +35,18 @@ class BaseCalibrator:
         """
         # Get all measurements associated with the part
         measurements = [Y for X in experiments for Y in X.records.values() 
-                        if Y.part == part]
+                        if Y.gene is not None and part.ID in Y.gene.partIDs]
         
         # Get the name of all properties to be calibrated
         factory = ConditionalPropertyFactory()
         measureNames = set(X.result.name for X in measurements)
-        propertyNames = factory.namesFromMeasurements(measureNames)
+        propertyNames = factory.namesFromMeasurements(measurements)
         
         # Calibrate the property one-by-one
         for name in propertyNames:
-            relevantMeasurements = [[Y for Y in measurements 
-                                     if Y.result.name == X] 
-                                    for X in measureNames]
+            relevantMeasurements = [Y 
+                                    for X in measureNames 
+                                    for Y in measurements if Y.result.name==X]
             if name in part.functionality.properties.keys():
                 # Update the existing property
                 oldProperty = part.functionality.properties[name]

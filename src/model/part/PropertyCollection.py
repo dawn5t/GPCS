@@ -202,8 +202,7 @@ class ConditionalProperty:
         -------
         None.
         """
-        if property.name == self.name:
-            self.propertyMap[environment] = properties
+        self.propertyMap[environment] = properties
     
     def environments(self) -> list[BaseEnvironment]:
         """

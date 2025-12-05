@@ -15,7 +15,7 @@ class PropertyListFactory:
     The factory for PropertyList.
     """
     @staticmethod
-    def createFromMeasurements(self, measurements: list[BaseMeasurement], 
+    def createFromMeasurements(measurements: list[BaseMeasurement], 
                                statistics: str = 'mean') \
                               -> PropertyList:
         """
@@ -43,7 +43,8 @@ class PropertyListFactory:
                                                         statistics=statistics) 
                              for X in measureNames})
     
-    def updateFromMeasurements(self, collection: PropertyList, 
+    @staticmethod
+    def updateFromMeasurements(collection: PropertyList, 
                                measurements: list[BaseMeasurement], 
                                statistics: str = 'mean', 
                                newDataWeight: float = 1.0) \
@@ -73,6 +74,7 @@ class PropertyListFactory:
             An updated property collection.
         """
         collection = collection.clone()
+        factory = BasePropertyFactory()
         measureNames = set(X.result.name for X in measurements)
         for measureName in measureNames:
             newMeasures = [X.result for X in measurements 
@@ -81,14 +83,13 @@ class PropertyListFactory:
             if len(oldProperties) > 0:
                 for property in oldProperties:
                     collection.update(property, 
-                                      BasePropertyFactory.
-                                      updateFromMeasures(property, newMeasures,
-                                                         statistics, 
-                                                         newDataWeight))
+                                      factory.updateFromMeasures(
+                                                  property, newMeasures,
+                                                  statistics, newDataWeight))
             else:
-                collection.add(BasePropertyFactory.
-                               createFromMeasures(newMeasures, 
-                                                  statistics = statistics))
+                collection.add(factory.createFromMeasures(newMeasures, 
+                                                          statistics = 
+                                                          statistics))
         return collection
 
 class ConditionalPropertyFactory:
@@ -191,11 +192,15 @@ class ConditionalPropertyFactory:
         collection = collection.clone()
         environments = set(X.environment for X in measurements)
         for environment in environments:
-            newProperties = [X.result for X in measurements 
-                             if X.environment == environment]
+            newMeasurements = [X for X in measurements 
+                               if X.environment == environment]
             if environment in collection.environments():
                 properties = collection.getProperties(environment)
                 newProperties = PropertyListFactory.updateFromMeasurements(
-                                                    properties, newProperties)
+                                                            properties, 
+                                                            newMeasurements)
+            else:
+                newProperties = PropertyListFactory.createFromMeasurements(
+                                                            newMeasurements)
             collection.setProperties(newProperties, environment)
         return collection

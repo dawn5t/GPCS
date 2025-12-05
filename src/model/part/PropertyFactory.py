@@ -109,10 +109,12 @@ class BasePropertyFactory:
         BaseProperty
             A new property.
         """
-        name = self.nameFromMeasures(measures)
+        propertyName = self.nameFromMeasures(measures)
+        measureName = next((X.name for X in measures if len(X.name) > 0), 
+                           propertyName)
         statisticalFunction = self.selectStatisticByName(statistics)
         value = statisticalFunction(X.value for X in measures)
-        return BaseProperty(name, BaseMeasure(name, value))
+        return BaseProperty(propertyName, BaseMeasure(measureName, value))
     
     def updateFromMeasures(self, property: BaseProperty, 
                            measures: list[BaseMeasure], 

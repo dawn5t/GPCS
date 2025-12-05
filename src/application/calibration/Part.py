@@ -51,8 +51,8 @@ class EnvironmentalCalibration:
         None.
         """
         self.config = config or BaseServiceConfig()
-        self.experimentDB = ExperimentDB()
-        self.partDB = PartDB()
+        self.experimentDB = ExperimentDB(config.staticResource)
+        self.partDB = PartDB(config.staticResource)
     
     def calibrate(self, partID: int, experimentIDs: list[int], 
                   referencePartID: int = None) -> CalibrationResult:
