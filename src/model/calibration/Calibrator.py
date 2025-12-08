@@ -6,8 +6,8 @@ Created on Fri Jul 18 21:33:02 2025
 """
 
 from model.experiment.Experiment import BaseExperiment
-from .Part import BasePart
-from .PropertyCollectionFactory import ConditionalPropertyFactory
+from model.part.Part import BasePart
+from model.part.PropertyCollectionFactory import ConditionalPropertyFactory
 
 
 class BaseCalibrator:
