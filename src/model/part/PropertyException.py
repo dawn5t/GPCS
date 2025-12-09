@@ -22,3 +22,22 @@ class PropertyNameAmbiguousException(Exception):
         return 'The name of part property is ambiguous from the following '\
                'candidates: {}.'.format(', '.join('"{}"'.format(X) 
                                                   for X in self.names))
+
+class PropertyValueInvalidException(Exception):
+    def __init__(self, name: str, value: str):
+        self.name = name
+        self.value = value
+    
+    def __str__(self) -> str:
+        return 'The property "{}" has an invalid value "{}"'.format(self.name, 
+                                                                    self.value)
+
+class ReferencePropertyUnmatchedException(Exception):
+    def __init__(self, propertyName: str, measureName: str):
+        self.propertyName = propertyName
+        self.measureName = measureName
+    
+    def __str__(self) -> str:
+        return 'No matched reference property with measure "{}" was found '\
+               'for the property "{}"'.format(self.measureName, 
+                                              self.propertyName)

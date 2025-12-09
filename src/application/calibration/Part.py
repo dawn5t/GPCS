@@ -93,7 +93,10 @@ class EnvironmentalCalibration:
         
         # Calibrate the part
         calibrator = BaseCalibrator()
-        calibrator.calibrate(part, experiments)
+        if referencePart:
+            calibrator.calibrateRelative(part, referencePart, experiments)
+        else:
+            calibrator.calibrate(part, experiments)
         
         # Save the calibrated part
         partRepository.deposit(part)

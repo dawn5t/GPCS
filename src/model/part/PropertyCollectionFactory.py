@@ -5,6 +5,7 @@ Created on Thu Jul 24 17:24:32 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from model.environment.Environment import BaseEnvironment
 from model.experiment.Measurement import BaseMeasurement
 from .PropertyCollection import PropertyList, ConditionalProperty
 from .PropertyFactory import BasePropertyFactory
@@ -16,8 +17,7 @@ class PropertyListFactory:
     """
     @staticmethod
     def createFromMeasurements(measurements: list[BaseMeasurement], 
-                               statistics: str = 'mean') \
-                              -> PropertyList:
+                               factory: BasePropertyFactory) -> PropertyList:
         """
         Construct a list of part properties from a list of measures.
 
@@ -25,30 +25,25 @@ class PropertyListFactory:
         ----------
         measurements : list[BaseMeasurement]
             A list of experimental measurements.
-        statistics : str, optional
-            A statistical function, either 'mean' or 'median', to convert 
-            multiple instances of a physical quantity into a single instance.
-            The default is 'mean'.
+        factory : BasePropertyFactory
+            A BasePropertyFactory object used to create each property from 
+            pertaining measurements.
 
         Returns
         -------
         PropertyList
             A new list of properties.
         """
-        factory = BasePropertyFactory()
         measureNames = set(X.result.name for X in measurements)
         return PropertyList({factory.createFromMeasures([Y.result 
                                                          for Y in measurements 
-                                                         if Y.result.name==X], 
-                                                        statistics=statistics) 
+                                                         if Y.result.name==X]) 
                              for X in measureNames})
     
     @staticmethod
     def updateFromMeasurements(collection: PropertyList, 
                                measurements: list[BaseMeasurement], 
-                               statistics: str = 'mean', 
-                               newDataWeight: float = 1.0) \
-                              -> PropertyList:
+                               factory: BasePropertyFactory) -> PropertyList:
         """
         Construct a part property from a list of measures.
 
@@ -58,15 +53,6 @@ class PropertyListFactory:
             A collection of properties to update.
         measurements : list[BaseMeasurement]
             A list of experimental measurements.
-        statistics : str, optional
-            A statistical function, either 'mean' or 'median', to convert 
-            multiple instances of a physical quantity into a single instance.
-            The default is 'mean'.
-        newDataWeight : float, optional
-            The weight of new data (**measures**) when updating the existing 
-            value of the property; the weight must be greater than 0 and lower 
-            than 1.0.
-            The default is 1.0, i.e. ignore the existing value completely.
 
         Returns
         -------
@@ -74,7 +60,6 @@ class PropertyListFactory:
             An updated property collection.
         """
         collection = collection.clone()
-        factory = BasePropertyFactory()
         measureNames = set(X.result.name for X in measurements)
         for measureName in measureNames:
             newMeasures = [X.result for X in measurements 
@@ -83,13 +68,10 @@ class PropertyListFactory:
             if len(oldProperties) > 0:
                 for property in oldProperties:
                     collection.update(property, 
-                                      factory.updateFromMeasures(
-                                                  property, newMeasures,
-                                                  statistics, newDataWeight))
+                                      factory.updateFromMeasures(property, 
+                                                                 newMeasures))
             else:
-                collection.add(factory.createFromMeasures(newMeasures, 
-                                                          statistics = 
-                                                          statistics))
+                collection.add(factory.createFromMeasures(newMeasures))
         return collection
 
 class ConditionalPropertyFactory:
@@ -107,7 +89,8 @@ class ConditionalPropertyFactory:
         pass
     
     @staticmethod
-    def namesFromMeasurements(measurements: list[BaseMeasurement]) -> set[str]:
+    def namesFromMeasurements(measurements: list[BaseMeasurement]) -> \
+                             dict[str, list[BaseMeasurement]]:
         """
         Determine the name of properties from relevant measurements.
 
@@ -118,15 +101,21 @@ class ConditionalPropertyFactory:
 
         Returns
         -------
-        set[str]
-            A set of property names pertaining to the measurements.
+        dict[str, list[BaseMeasurement]]
+            A dictionary of strings pointing to lists of BaseMeasurement 
+            objects, representing the mapping between measurementss and 
+            the pertaining property names.
         """
-        return BasePropertyFactory.namesFromMeasures([X.result 
-                                                      for X in measurements])
+        mapping = BasePropertyFactory.namesFromMeasures([X.result for X in 
+                                                         measurements])
+        return {X: [next(iter(M for M in measurements if M.result is Z)) 
+                    for Z in Y] 
+                for X, Y in mapping.items()}
     
     def createFromMeasurements(self, measurements: list[BaseMeasurement], 
-                               name: str = None, statistics: str = 'mean') \
-                              -> ConditionalProperty:
+                               factoryMap: dict[BaseEnvironment, 
+                                                BasePropertyFactory], 
+                               name: str = None) -> ConditionalProperty:
         """
         Construct a part property from a list of measures.
 
@@ -134,36 +123,39 @@ class ConditionalPropertyFactory:
         ----------
         measurements : list[BaseMeasurement]
             A list of experimental measurements.
+        factoryMap : dict[BaseEnvironment, BasePropertyFactory]
+            A dictionary of BaseEnvironment objects pointing to 
+            BasePropertyFactory objects, representing the factory to create 
+            each property from pertaining measurements under various 
+            environmental conditions.
         name : str or NoneType, optional
             A string representing the name of the new property, or None if 
             the name shall be automatically determined from the measurements.
             The default is None.
-        statistics : str, optional
-            A statistical function, either 'mean' or 'median', to convert 
-            multiple instances of a physical quantity into a single instance.
-            The default is 'mean'.
 
         Returns
         -------
         ConditionalProperty
             A new conditional property.
         """
+        environments = set(X.environment for X in measurements 
+                           if X.environment in factoryMap)
+        measurementsMap = {X: [Y for Y in measurements if Y.environment == X] 
+                           for X in environments}
         if name is None:
-            name = BasePropertyFactory.nameFromMeasures(
-                                            [X.result for X in measurements])
-        environments = set(X.environment for X in measurements)
+            names = [factoryMap[X].nameFromMeasures([Z.result for Z in Y]) 
+                     for X, Y in measurementsMap.items()]
+            name = names[0]
         return ConditionalProperty(name, 
                                    {X: 
-                                    PropertyListFactory.createFromMeasurements(
-                                           [Y for Y in measurements 
-                                            if X == Y.environment], 
-                                           statistics = statistics) 
-                                    for X in environments})
+                                    PropertyListFactory.
+                                    createFromMeasurements(Y, factoryMap[X]) 
+                                    for X, Y in measurementsMap.items()})
     
     def updateFromMeasurements(self, collection: ConditionalProperty, 
                                measurements: list[BaseMeasurement], 
-                               statistics: str = 'mean', 
-                               newDataWeight: float = 1.0) \
+                               factoryMap: dict[BaseEnvironment, 
+                                                BasePropertyFactory]) \
                               -> ConditionalProperty:
         """
         Construct a part property from a list of measures.
@@ -174,15 +166,11 @@ class ConditionalPropertyFactory:
             A conditional property to update.
         measures : list[BaseMeasure]
             A list of measured physical quantities.
-        statistics : str, optional
-            A statistical function, either 'mean' or 'median', to convert 
-            multiple instances of a physical quantity into a single instance.
-            The default is 'mean'.
-        newDataWeight : float, optional
-            The weight of new data (**measures**) when updating the existing 
-            value of the property; the weight must be greater than 0 and lower 
-            than 1.0.
-            The default is 1.0, i.e. ignore the existing value completely.
+        factoryMap : dict[BaseEnvironment, BasePropertyFactory]
+            A dictionary of BaseEnvironment objects pointing to 
+            BasePropertyFactory objects, representing the factory to create 
+            each property from pertaining measurements under various 
+            environmental conditions.
 
         Returns
         -------
@@ -190,17 +178,17 @@ class ConditionalPropertyFactory:
             An updated conditional property.
         """
         collection = collection.clone()
-        environments = set(X.environment for X in measurements)
+        environments = set(X.environment for X in measurements 
+                           if X.environment in factoryMap)
         for environment in environments:
             newMeasurements = [X for X in measurements 
                                if X.environment == environment]
             if environment in collection.environments():
                 properties = collection.getProperties(environment)
                 newProperties = PropertyListFactory.updateFromMeasurements(
-                                                            properties, 
-                                                            newMeasurements)
+                        properties, newMeasurements, factoryMap[environment])
             else:
                 newProperties = PropertyListFactory.createFromMeasurements(
-                                                            newMeasurements)
+                                    newMeasurements, factoryMap[environment])
             collection.setProperties(newProperties, environment)
         return collection
