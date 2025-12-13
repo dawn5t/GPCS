@@ -167,7 +167,7 @@ class BaseExperimentFactory:
                 if record.gene is None:
                     continue
                 matchedIDs = [self.partMapper.searchByName(X) 
-                              for X in record.gene.partIDs]
+                              for X in record.gene.partIDs if X is not None]
                 if any(len(X) == 0 for X in matchedIDs):
                     nonexistentNames.update({X for X, Y in 
                                              zip(record.gene.partIDs, 
@@ -326,7 +326,7 @@ class BaseExperimentFactory:
                section.value is not None:
                 globalEnvironment.conditions.add(
                     BaseMeasure(section.name, section.value.value,
-                                section.value.unit))
+                                section.value.unit or ''))
         
         # Parse experimental records
         tables = [Y for X in sections for Y in X.tables]
