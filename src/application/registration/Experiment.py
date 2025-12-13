@@ -76,7 +76,7 @@ class ExperimentFileRegistration(FileRegistration):
         """
         Overrides FileRegistration.availableFormat()
         """
-        return ['XTSV']
+        return ['XTSV', 'CSV']
     
     def defaultSuffixes(self, formatName: str) -> list:
         """
@@ -84,6 +84,8 @@ class ExperimentFileRegistration(FileRegistration):
         """
         if formatName == 'XTSV':
             return ['.xtsv']
+        elif formatName == 'CSV':
+            return ['.csv']
         else:
             return []
     
@@ -105,29 +107,55 @@ class ExperimentFileRegistration(FileRegistration):
                 BaseMetadataEntry(6, 'partIdSections', 
                                   'section names for genetic part IDs', 
                                   list, False, []), 
-                BaseMetadataEntry(7, 'partIdByName', 
-                                  'search genetic parts by their names '
-                                  'instead of IDs', 
-                                  bool, False, True), 
                 BaseMetadataEntry(8, 'contextIdSection', 
                                   'section name for genetic context ID', 
                                   str, True, 'Plasmid'), 
-                BaseMetadataEntry(9, 'contextIdByName', 
-                                  'search genetic contexts by their names '
-                                  'instead of IDs', 
-                                  bool, False, True), 
                 BaseMetadataEntry(10, 'conditionSections', 
                                   'section names for experimental conditions', 
                                   list, False, ['Medium', 'Strain']), 
                 BaseMetadataEntry(11, 'globalSections', 
                                   'section names for global experimental '
                                   'conditions', 
-                                  list, False, ['Time']), 
+                                  list, False, ['Time'])
+            ]
+        if formatName == 'CSV':
+            entries += [
+                BaseMetadataEntry(4, 'recordIdColumn', 
+                                  'column name for record IDs', 
+                                  str, False, ''), 
+                BaseMetadataEntry(5, 'targetColumns', 
+                                  'column names for measurement targets', 
+                                  list, True, ['OD600']), 
+                BaseMetadataEntry(6, 'partIdColumns', 
+                                  'column names for genetic part IDs', 
+                                  list, False, []), 
+                BaseMetadataEntry(8, 'contextIdColumn', 
+                                  'column name for genetic context ID', 
+                                  str, True, 'Plasmid'), 
+                BaseMetadataEntry(10, 'conditionColumns', 
+                                  'column names for experimental conditions', 
+                                  list, False, ['Medium', 'Strain']), 
+                BaseMetadataEntry(11, 'globalColumns', 
+                                  'column names for global experimental '
+                                  'conditions', 
+                                  list, False, ['Time'])
+            ]
+        if formatName in ('XTSV', 'CSV'):
+            entries += [
+                BaseMetadataEntry(7, 'partIdByName', 
+                                  'search genetic parts by their names '
+                                  'instead of IDs', 
+                                  bool, False, True), 
+                BaseMetadataEntry(9, 'contextIdByName', 
+                                  'search genetic contexts by their names '
+                                  'instead of IDs', 
+                                  bool, False, True), 
                 BaseMetadataEntry(12, 'referenceID', 
                                   'unique identifier referred by '
                                   'the experimental dataset', 
                                   str, False, '')
             ]
+        entries = sorted(entries, key = lambda X: X.ID)
         return entries
     
     def registerFiles(self, formatName: str, filenames: list[str], 
@@ -144,6 +172,8 @@ class ExperimentFileRegistration(FileRegistration):
         matchedMetadata = self.parseMetadata(metadata, formatName)
         if formatName == 'XTSV' and len(filenames) > 0:
             result = self.registerXTSV(filenames[0], matchedMetadata)
+        elif formatName == 'CSV' and len(filenames) > 0:
+            result = self.registerCSV(filenames[0], matchedMetadata)
         
         return result
     
@@ -198,6 +228,70 @@ class ExperimentFileRegistration(FileRegistration):
                                                 metadata['contextIdSection'], 
                                                 metadata['recordIdSection'], 
                                                 references)
+        
+        # Complete the rest meta-information for the dataset
+        experiment.name = metadata['name']
+        experiment.date = metadata['date']
+        experiment.author = metadata['author']
+        
+        # Deposit the experiment dataset into repository
+        ID = self.repository.deposit(experiment)
+        result.ID = ID
+        
+        result.setSuccessful()
+        return result
+    
+    def registerCSV(self, csvFilename: str, metadata: dict[str, object]) \
+                   -> ExperimentFileRegistrationResult:
+        """
+        Register an experimental dataset from a CSV file.
+
+        Parameters
+        ----------
+        csvFilename : str
+            The path to a CSV file holding the experimental dataset.
+        metadata : dict[str, object]
+            A dict of key-value pairs representing IDs and values of 
+            the required meta-information about the file.
+
+        Returns
+        -------
+        ExperimentFileRegistrationResult
+            The result of registration.
+        """
+        result = ExperimentFileRegistrationResult(0)
+        if metadata.get('name', '') == '':
+            result.message = 'missing dataset name'
+            return result
+        if metadata.get('targetColumns', '') == '':
+            result.message = 'missing experimental targets in the CSV file'
+            return result
+        if metadata.get('contextIdColumn', '') == '':
+            result.message = 'missing context identities in the CSV file'
+            return result
+        
+        # Resolve the reference
+        referenceID = metadata.get('referenceID', '')
+        if len(referenceID) > 0:
+            references = ReferenceList([StringReferenceParser().
+                                        parse(referenceID)])
+        else:
+            references = None
+        
+        # Create a new experiment dataset
+        factory = BaseExperimentFactory()
+        if metadata['partIdByName']:
+            factory.setPartMapper(self.partRepository)
+        if metadata['contextIdByName']:
+            factory.setContextMapper(self.contextRepository)
+        experiment = factory.createFromCsvFile(csvFilename, 
+                                               metadata['targetColumns'], 
+                                               metadata['conditionColumns'], 
+                                               metadata['globalColumns'], 
+                                               metadata['partIdColumns'], 
+                                               metadata['contextIdColumn'], 
+                                               metadata['recordIdColumn'], 
+                                               references)
         
         # Complete the rest meta-information for the dataset
         experiment.name = metadata['name']
