@@ -62,7 +62,8 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
         recordCount = min(len(X) for X in targetColumns.values())
         
         # Gather record idenetities
-        if recordIdColumn is None:
+        if recordIdColumn is None or len(set(recordIdColumn)) < recordCount:
+            # Invalid record IDs provided; use integer IDs instead
             recordIDs = [str(i) for i in range(1, recordCount + 1)]
         else:
             recordIDs = recordIdColumn
@@ -70,14 +71,13 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
         # Gather measured quantities
         measurements: list[BaseMeasurement] = []
         recordIdMap: dict[str, str] = {}
-        measurementID = 0
-        for name, column in targetColumns.items():
-            for i, value in enumerate(column):
+        for i, name in enumerate(targetColumns.keys()):
+            for j, value in enumerate(targetColumns[name]):
                 measure = BaseMeasure(name, value.value, 
                                       '' if value.unit is None else value.unit) 
-                measurementID += 1
+                measurementID = '{}_{}'.format(recordIDs[j], i + 1)
                 measurements.append(BaseMeasurement(measurementID, measure))
-                recordIdMap[measurementID] = recordIDs[i]
+                recordIdMap[measurementID] = recordIDs[j]
         
         # Gather environmental conditions
         conditionMap: dict[str, set[BaseMeasure]] = {}
@@ -151,23 +151,27 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
         recordCount = max(X.rowCount() * X.columnCount() for X in targetTables)
         
         # Gather record idenetities
-        if recordIdTable is None:
-            recordIDs = [str(i) for i in range(1, recordCount + 1)]
-        else:
+        recordIDs = None
+        if recordIdTable is not None:
             recordIDs = [Y.value for X in recordIdTable.values for Y in X]
+            if len(set(recordIDs)) < len(recordIDs):
+                recordIDs = None
+        if recordIDs is None:
+            # Invalid record IDs provided; use integer IDs instead
+            recordIDs = [str(i) for i in range(1, recordCount + 1)]
         
         # Gather measured quantities
         measurements: list[BaseMeasurement] = []
         recordIdMap: dict[str, str] = {}
         measurementID = 0
-        for table in targetTables:
+        for i, table in enumerate(targetTables):
             cells = [Y for X in table.values for Y in X]
-            for i, cell in enumerate(cells):
+            for j, cell in enumerate(cells):
                 measure = BaseMeasure(table.name, cell.value, 
                                       '' if cell.unit is None else cell.unit) 
-                measurementID += 1
+                measurementID = '{}_{}'.format(recordIDs[j], i + 1)
                 measurements.append(BaseMeasurement(measurementID, measure))
-                recordIdMap[measurementID] = recordIDs[i]
+                recordIdMap[measurementID] = recordIDs[j]
         
         # Gather environmental conditions
         conditionMap: dict[str, set[BaseMeasure]] = {}
