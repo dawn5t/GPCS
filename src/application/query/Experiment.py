@@ -76,8 +76,8 @@ class RecordView(BaseQueryResult):
     The class holding the view of a record in an experimental dataset.
     """
     def __init__(self, ID: str, name: str, value: float, unit: str = '', 
-                 contextID: int = None, partIDs: list[int] = None, 
-                 environment: list[Measure] = None):
+                 sampleID: str = '', contextID: int = None, 
+                 partIDs: list[int] = None, environment: list[Measure] = None):
         """
         Initialize a RecordView object.
 
@@ -91,6 +91,9 @@ class RecordView(BaseQueryResult):
             The value of a measured quantity.
         unit : str, optional
             The unit of a measured quantity. The default is an empty string.
+        sampleID : str, optional
+            The identity of the sample associated with the record.
+            The default is an empty string.
         contextID : int or NoneType, optional
             The identity of the genetic context associated with the record, 
             or NoneType if no known genetic context.
@@ -113,6 +116,7 @@ class RecordView(BaseQueryResult):
         self.name = name
         self.value = value
         self.unit = unit
+        self.sampleID = sampleID
         self.contextID = contextID
         self.partIDs = partIDs
         self.environment = environment
@@ -268,7 +272,7 @@ class ExperimentQuery:
         globalEnvironment = [Measure(X.name, X.value, X.unit) 
                              for X in experiment.globalEnvironment]
         records = [RecordView(ID, X.result.name, X.result.value, 
-                              X.result.unit, 
+                              X.result.unit, X.sampleID, 
                               None if X.gene is None else X.gene.contextID, 
                               [] if X.gene is None else X.gene.partIDs, 
                               [Measure(Y.name, Y.value, Y.unit) 

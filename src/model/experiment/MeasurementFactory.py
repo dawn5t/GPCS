@@ -44,7 +44,7 @@ class BaseMeasurementFactory:
         columnNames = dataFile.columnNames()
         missingColumnNames = [X 
                               for X in ('ID', 'name', 'value', 'unit', 
-                                        'gene', 'environment') 
+                                        'sample', 'gene', 'environment') 
                               if X not in columnNames]
         if len(missingColumnNames) > 0:
             raise ValueError('missing column "{}" in data file "{}"'.
@@ -53,6 +53,7 @@ class BaseMeasurementFactory:
         nameColumnIndex = columnNames.index('name')
         valueColumnIndex = columnNames.index('value')
         unitColumnIndex = columnNames.index('unit')
+        sampleColumnIndex = columnNames.index('sample')
         geneColumnIndex = columnNames.index('gene')
         environmentColumnIndex = columnNames.index('environment')
         
@@ -61,6 +62,7 @@ class BaseMeasurementFactory:
                                 BaseMeasure(values[nameColumnIndex], 
                                             values[valueColumnIndex], 
                                             values[unitColumnIndex]), 
+                                str(values[sampleColumnIndex]), 
                                 geneMap.get(values[geneColumnIndex], None), 
                                 environmentMap.get(
                                     values[environmentColumnIndex], None)) 
@@ -100,10 +102,10 @@ class BaseMeasurementFactory:
         uniqueEnvironments = sorted(set(environments), 
                                     key = lambda X: environments.index(X))
         
-        dataFile.write('ID\tname\tvalue\tunit\tgene\tenvironment\n')
-        dataFile.write('\n'.join('{}\t{}\t{}\t{}\t{}\t{}'.
+        dataFile.write('ID\tname\tvalue\tunit\tsample\tgene\tenvironment\n')
+        dataFile.write('\n'.join('{}\t{}\t{}\t{}\t{}\t{}\t{}'.
                                  format(X.ID, X.result.name, X.result.value, 
-                                        X.result.unit, 
+                                        X.result.unit, X.sampleID, 
                                         None if X.gene is None 
                                         else uniqueGenes.index(X.gene), 
                                         uniqueEnvironments.

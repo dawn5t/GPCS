@@ -188,6 +188,7 @@ class BaseExperimentFactory:
                           partColumnNames: list[str] = None, 
                           contextColumnName: str = None, 
                           recordIdColumnName: str = None, 
+                          sampleIdColumnName: str = None, 
                           references: ReferenceList = None) -> BaseExperiment:
         """
         Create a BaseExperiment object from an XTSV file.
@@ -214,6 +215,9 @@ class BaseExperimentFactory:
             The name of the column containing the identity of each experimental  
             records.
             The default is None, i.e. no identity information is available.
+        sampleIdColumnName : str or NoneType, optional
+            The name of the column containing the identity of each sample.
+            The default is None, i.e. no sample information is available.
         references : ReferenceList or NoneType, optional
             A list of references to the part, or None if no known reference.
             The default is None.
@@ -260,12 +264,19 @@ class BaseExperimentFactory:
             recordIdColumn = None
         else:
             recordIdColumn = [X[recordIdColumnIndex].value for X in rows]
+        sampleIdColumnIndex = next(iter(i for i, X in enumerate(columnNames) 
+                                         if X == sampleIdColumnName), None)
+        if sampleIdColumnIndex is None:
+            sampleIdColumn = None
+        else:
+            sampleIdColumn = [X[sampleIdColumnIndex].value for X in rows]
         records = \
             TabularMeasurementFactory.createFromList(targetColumns, 
                                                      conditionColumns, 
                                                      partIdColumns, 
                                                      contextIdColumn, 
-                                                     recordIdColumn)
+                                                     recordIdColumn, 
+                                                     sampleIdColumn)
         self.regularizeMeasurements(records)
         
         experiment = BaseExperiment(0, globalEnvironment = globalEnvironment, 
@@ -279,7 +290,7 @@ class BaseExperimentFactory:
                            globalConditionNames: list[str], 
                            partTableNames: list[str] = None, 
                            contextTableName: str = None, 
-                           recordIdTableName: str = None, 
+                           sampleIdTableName: str = None, 
                            references: ReferenceList = None) -> BaseExperiment:
         """
         Create a BaseExperiment object from an XTSV file.
@@ -302,10 +313,10 @@ class BaseExperimentFactory:
             The name of the table containing the identity of associated 
             genetic contexts.
             The default is None, i.e. no identity information is available.
-        recordIdTableName : str or NoneType, optional
-            The name of the table containing the identity of each experimental  
-            records.
-            The default is None, i.e. no identity information is available.
+        sampleIdTableName : str or NoneType, optional
+            The name of the table containing the identity of associated 
+            samples.  
+            The default is None, i.e. no sample information is available.
         references : ReferenceList or NoneType, optional
             A list of references to the part, or None if no known reference.
             The default is None.
@@ -336,14 +347,14 @@ class BaseExperimentFactory:
                         for X in partTableNames]
         contextIdTable = next(iter(X for X in tables 
                                    if X.name == contextTableName), None)
-        recordIdTable = next(iter(X for X in tables 
-                                  if X.name == recordIdTableName), None)
+        sampleIdTable = next(iter(X for X in tables 
+                                  if X.name == sampleIdTableName), None)
         records = \
             TabularMeasurementFactory.createFromXtsv(targetTables, 
                                                      conditionTables, 
                                                      partIdTables, 
                                                      contextIdTable, 
-                                                     recordIdTable)
+                                                     sampleIdTable)
         self.regularizeMeasurements(records)
         
         experiment = BaseExperiment(0, globalEnvironment = globalEnvironment, 

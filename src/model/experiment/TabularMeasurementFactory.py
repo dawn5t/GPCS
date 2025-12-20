@@ -23,7 +23,8 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
                        conditionColumns: dict[str, list[MeasuredValue]], 
                        partIdColumns: list[list[object]] = None, 
                        contextIdColumn: list[object] = None, 
-                       recordIdColumn: list[object] = None) \
+                       recordIdColumn: list[object] = None, 
+                       sampleIdColumn: list[str] = None) \
                       -> list[BaseMeasurement]:
         """
         Create BaseMeasurement objects from tables containing measured values.
@@ -53,6 +54,10 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
             A list of objects containing the identity of each experimental 
             record. The length of the list equals to the number of records.
             The default is None, i.e. no identity information is available.
+        sampleIdColumn : list[str] or NoneType, optional
+            A list of strings representing the identity of the associated 
+            sample. The length of the list equals to the number of records.
+            The default is None, i.e. no sample information is available.
 
         Returns
         -------
@@ -68,6 +73,13 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
         else:
             recordIDs = recordIdColumn
         
+        # Gather sample idenetities
+        if sampleIdColumn is None or len(set(sampleIdColumn)) < recordCount:
+            # Invalid sample IDs provided; use integer IDs instead
+            sampleIDs = [str(i) for i in range(1, recordCount + 1)]
+        else:
+            sampleIDs = sampleIdColumn
+        
         # Gather measured quantities
         measurements: list[BaseMeasurement] = []
         recordIdMap: dict[str, str] = {}
@@ -76,7 +88,8 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
                 measure = BaseMeasure(name, value.value, 
                                       '' if value.unit is None else value.unit) 
                 measurementID = '{}_{}'.format(recordIDs[j], i + 1)
-                measurements.append(BaseMeasurement(measurementID, measure))
+                measurements.append(BaseMeasurement(measurementID, measure, 
+                                                    sampleID = sampleIDs[j]))
                 recordIdMap[measurementID] = recordIDs[j]
         
         # Gather environmental conditions
@@ -119,7 +132,7 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
                        conditionTables: list[XtsvTable], 
                        partIdTables: list[XtsvTable] = None, 
                        contextIdTable: XtsvTable = None, 
-                       recordIdTable: XtsvTable = None) \
+                       sampleIdTable: XtsvTable = None) \
                       -> list[BaseMeasurement]:
         """
         Create BaseMeasurement objects from XTSV tables.
@@ -138,9 +151,8 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
             An XtsvTable object containing the identity of associated genetic 
             context.
             The default is None, i.e. no identity information is available.
-        recordIdTable : XtsvTable or NoneType, optional
-            An XtsvTable object containing the identity of each experimental 
-            record.
+        sampleIdTable : XtsvTable or NoneType, optional
+            An XtsvTable object containing the identity of associated samples.
             The default is None, i.e. no identity information is available.
 
         Returns
@@ -150,28 +162,39 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
         """
         recordCount = max(X.rowCount() * X.columnCount() for X in targetTables)
         
-        # Gather record idenetities
-        recordIDs = None
-        if recordIdTable is not None:
-            recordIDs = [Y.value for X in recordIdTable.values for Y in X]
-            if len(set(recordIDs)) < len(recordIDs):
-                recordIDs = None
-        if recordIDs is None:
-            # Invalid record IDs provided; use integer IDs instead
-            recordIDs = [str(i) for i in range(1, recordCount + 1)]
+        # Gather sample idenetities
+        sampleIDs = None
+        if sampleIdTable is not None:
+            sampleIDs = [Y.value for X in sampleIdTable.values for Y in X]
+            if len(set(sampleIDs)) < len(sampleIDs):
+                sampleIDs = None
+        if sampleIDs is None:
+            # Invalid record IDs provided
+            columnNames = targetTables[0].columnNames
+            rowNames = targetTables[0].rowNames
+            if len(set(columnNames)) < len(columnNames) or \
+               len(set(rowNames)) < len(rowNames):
+                # Duplicated column or row names; use integer IDs instead
+                sampleIDs = [str(i) for i in range(1, recordCount + 1)]
+            else:
+                # Use combinations of column and row names as each cell's name
+                sampleIDs = ['{}{}'.format(rowNames[i], columnNames[j]) 
+                             for i, cells in enumerate(targetTables[0].values) 
+                             for j in range(0, len(cells))]
         
         # Gather measured quantities
         measurements: list[BaseMeasurement] = []
-        recordIdMap: dict[str, str] = {}
+        sampleIdMap: dict[str, str] = {}
         measurementID = 0
         for i, table in enumerate(targetTables):
             cells = [Y for X in table.values for Y in X]
             for j, cell in enumerate(cells):
                 measure = BaseMeasure(table.name, cell.value, 
                                       '' if cell.unit is None else cell.unit) 
-                measurementID = '{}_{}'.format(recordIDs[j], i + 1)
-                measurements.append(BaseMeasurement(measurementID, measure))
-                recordIdMap[measurementID] = recordIDs[j]
+                measurementID = '{}_{}'.format(sampleIDs[j], i + 1)
+                measurements.append(BaseMeasurement(measurementID, measure, 
+                                                    sampleID = sampleIDs[j]))
+                sampleIdMap[measurementID] = sampleIDs[j]
         
         # Gather environmental conditions
         conditionMap: dict[str, set[BaseMeasure]] = {}
@@ -180,16 +203,16 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
             for i, cell in enumerate(cells):
                 measure = BaseMeasure(table.name, cell.value, 
                                       '' if cell.unit is None else cell.unit)
-                if recordIDs[i] not in conditionMap:
-                    conditionMap[recordIDs[i]] = set()
-                conditionMap[recordIDs[i]].add(measure)
+                if sampleIDs[i] not in conditionMap:
+                    conditionMap[sampleIDs[i]] = set()
+                conditionMap[sampleIDs[i]].add(measure)
         
         # Gather context identities
         contextMap: dict[str, object] = {}
         if contextIdTable is not None:
             cells = [Y for X in contextIdTable.values for Y in X]
             for i, cell in enumerate(cells):
-                contextMap[recordIDs[i]] = cell.value
+                contextMap[sampleIDs[i]] = cell.value
         
         # Gather part identities
         partsMap: dict[str, set[object]] = {}
@@ -197,16 +220,16 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
             for table in partIdTables:
                 cells = [Y for X in table.values for Y in X]
                 for i, cell in enumerate(cells):
-                    if recordIDs[i] not in partsMap:
-                        partsMap[recordIDs[i]] = set()
-                    partsMap[recordIDs[i]].add(cell.value)
+                    if sampleIDs[i] not in partsMap:
+                        partsMap[sampleIDs[i]] = set()
+                    partsMap[sampleIDs[i]].add(cell.value)
         
         # Associate measured quantities with parts and experimental conditions
         for measurement in measurements:
-            recordID = recordIdMap[measurement.ID]
-            if recordID in contextMap and contextMap[recordID] is not None:
-                partIDs = partsMap.get(recordID, set())
-                measurement.gene = BaseGene(contextMap[recordID], partIDs)
-            measurement.environment = BaseEnvironment(conditionMap[recordID])
+            sampleID = sampleIdMap[measurement.ID]
+            if sampleID in contextMap and contextMap[sampleID] is not None:
+                partIDs = partsMap.get(sampleID, set())
+                measurement.gene = BaseGene(contextMap[sampleID], partIDs)
+            measurement.environment = BaseEnvironment(conditionMap[sampleID])
         
         return measurements

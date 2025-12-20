@@ -14,8 +14,8 @@ class BaseMeasurement:
     """
     The base class of experimental records.
     """
-    def __init__(self, ID: str, result: BaseMeasure, gene: BaseGene = None, 
-                 environment: BaseEnvironment = None):        
+    def __init__(self, ID: str, result: BaseMeasure, sampleID: str = '', 
+                 gene: BaseGene = None, environment: BaseEnvironment = None):        
         """
         Initialize a BaseMeasurement object.
 
@@ -25,6 +25,9 @@ class BaseMeasurement:
             The identity of the measurement.
         result : BaseMeasure
             The measured value of a physical quantity.
+        sampleID : str, optional
+            The sample that was measured.
+            The default is an empty string, i.e. no associated sample.
         gene : BaseGene or NoneType, optional
             The genetic materials associated with the measurement.
             The default is None, i.e. no associated genetic material.
@@ -34,6 +37,7 @@ class BaseMeasurement:
         """
         self.ID = ID
         self.gene = gene
+        self.sampleID = sampleID
         self.result = result
         self.environment = environment or BaseEnvironment()
     
@@ -53,5 +57,6 @@ class BaseMeasurement:
         """
         return isinstance(other, self.__class__) and \
                self.gene == other.gene and \
+               self.sampleID == other.sampleID and \
                self.result == other.result and \
                self.environment == other.environment
