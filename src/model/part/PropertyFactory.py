@@ -132,7 +132,7 @@ class BasePropertyFactory:
         propertyName = self.nameFromMeasures(measures)
         measureName = next((X.name for X in measures if len(X.name) > 0), 
                            propertyName)
-        statisticalFunction = self.selectStatisticByName(statistics)
+        statisticalFunction = self.selectStatisticByName(self.statistics)
         value = statisticalFunction(X.value for X in measures)
         
         return BaseProperty(propertyName, BaseMeasure(measureName, value))
@@ -161,7 +161,7 @@ class BasePropertyFactory:
         if len(measures) == 0:
             return property
         
-        statisticalFunction = self.selectStatisticByName(statistics)
+        statisticalFunction = self.selectStatisticByName(self.statistics)
         newValue = statisticalFunction(X.value for X in measures)
         
         newProperty: BaseProperty = property.clone()
@@ -224,7 +224,7 @@ class RelativePropertyFactory(BasePropertyFactory):
             raise PropertyValueInvalidException(self.referenceProperty.name, 
                                                 referenceValue)
         
-        statisticalFunction = self.selectStatisticByName(statistics)
+        statisticalFunction = self.selectStatisticByName(self.statistics)
         value = statisticalFunction(X.value for X in measures) / referenceValue
         
         return RelativeProperty(propertyName, BaseMeasure(measureName, value), 
@@ -250,7 +250,7 @@ class RelativePropertyFactory(BasePropertyFactory):
             raise PropertyValueInvalidException(self.referenceProperty.name, 
                                                 referenceValue)
         
-        statisticalFunction = self.selectStatisticByName(statistics)
+        statisticalFunction = self.selectStatisticByName(self.statistics)
         newValue = statisticalFunction(X.value for X in measures)
         
         newProperty: RelativeProperty = property.clone()
