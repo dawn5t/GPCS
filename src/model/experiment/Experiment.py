@@ -9,6 +9,7 @@ from infrastructure.reference.ReferenceCollection import ReferenceList
 from model.environment.Environment import BaseEnvironment
 from .ExperimentException import RecordIdDuplicatedException
 from .Measurement import BaseMeasurement
+from .Method import BaseMethod
 
 
 class BaseExperiment:
@@ -17,7 +18,7 @@ class BaseExperiment:
     """
     def __init__(self, ID: int, name: str = '', date: str = '', 
                  author: str = '', globalEnvironment: BaseEnvironment = None, 
-                 references: ReferenceList = None):
+                 method: BaseMethod = None, references: ReferenceList = None):
         """
         Initialize a BaseExperiment object.
 
@@ -37,6 +38,10 @@ class BaseExperiment:
             The global environmental condition (setup) of the experiment, 
             or None if no known global conditions.
             The default is None.
+        method : BaseMethod or NoneType, optional
+            A BaseMethod object containing the method for the experiment, 
+            or None if no known method.
+            The default is None.
         references : ReferenceList or NoneType, optional
             A list of references to the experiment, or None if no known 
             reference.
@@ -47,6 +52,7 @@ class BaseExperiment:
         self.date = date
         self.author = author
         self.globalEnvironment = globalEnvironment or BaseEnvironment()
+        self.method = method or BaseMethod(name)
         self.records: dict[str, BaseMeasurement] = dict()
         self.references = references or ReferenceList()
     

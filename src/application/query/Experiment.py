@@ -71,6 +71,54 @@ class ExperimentsView(BaseQueryResult):
         self.authors = authors
         self.recordCounts = recordCounts
 
+class OperationView:
+    """
+    The container class holding an operational step in a method.
+    """
+    def __init__(self, name: str, description: str):
+        """
+        Initialize an Operation object.
+        
+        Parameters
+        ----------
+        name : str, optional
+            A string representing the name of the operation. 
+        description : str, optional
+            A string representing the descriptive text of the operation. 
+        """
+        self.name = name
+        self.description = description
+
+class MethodView:
+    """
+    The container class holding the method for an experiment.
+    """
+    def __init__(self, name: str, date: str = '', author: str = '', 
+                 operations: list[OperationView] = None):
+        """
+        Initialize a Method object.
+
+        Parameters
+        ----------
+        name : str, optional
+            A string representing the name of the method. 
+            The default is an empty string.
+        date : str, optional
+            A string representing the date of the method. 
+            The default is an empty string.
+        author : str, optional
+            A string representing the author of the method. 
+            The default is an empty string.
+        operations : list[OperationView] or NoneType, optional
+            A list of OperationView objects representing the operational steps 
+            required by the method, or None if no knwon operations.
+            The default is None.
+        """
+        self.name = name
+        self.date = date
+        self.author = author
+        self.operations = operations
+
 class RecordView(BaseQueryResult):
     """
     The class holding the view of a record in an experimental dataset.
@@ -128,7 +176,7 @@ class ExperimentView(BaseQueryResult):
     def __init__(self, successful: bool = False, message: str = '', 
                  ID: int = 0, name: str = '', date: str = '', 
                  author: str = '', globalEnvironment: list[Measure] = None, 
-                 records: list[RecordView] = None, 
+                 method: MethodView = None, records: list[RecordView] = None, 
                  references: list[Reference] = None):
         """
         Initialize an ExperimentView object.
@@ -158,6 +206,10 @@ class ExperimentView(BaseQueryResult):
             conditions under which the experiment was performed, or None if no 
             associated global conditions.
             The default is None.
+        method : MethodView or NoneType, optional
+            A MethodView object containing the method of the experiment,
+            or None if no associated method.
+            The default is None.
         records : list[RecordView] or NoneType, optional
             A list of RecordView objects containing the records in the dataset,
             or None if no associated record.
@@ -177,6 +229,7 @@ class ExperimentView(BaseQueryResult):
         self.date = date
         self.author = author
         self.globalEnvironment = globalEnvironment
+        self.method = method
         self.records = records
         self.references = references
 
@@ -271,6 +324,10 @@ class ExperimentQuery:
         experiment = self.repository.retrieveByID(ID)
         globalEnvironment = [Measure(X.name, X.value, X.unit) 
                              for X in experiment.globalEnvironment]
+        method = MethodView(experiment.method.name, experiment.method.date, 
+                            experiment.method.author, 
+                            [OperationView(X.name, X.description) 
+                             for X in experiment.method.operations])
         records = [RecordView(ID, X.result.name, X.result.value, 
                               X.result.unit, X.sampleID, 
                               None if X.gene is None else X.gene.contextID, 
@@ -287,4 +344,5 @@ class ExperimentQuery:
                               date = experiment.date, 
                               author = experiment.author, 
                               globalEnvironment = globalEnvironment, 
-                              records = records, references = references)
+                              method = method, records = records, 
+                              references = references)

@@ -16,6 +16,7 @@ from .ExperimentException import ExperimentNotFoundException
 from .ExperimentRepresentation import ExperimentsPreview
 from .GeneFactory import BaseGeneFactory
 from .MeasurementFactory import BaseMeasurementFactory
+from .MethodFactory import BaseMethodFactory
 
 
 class BaseExperimentRepository:
@@ -26,6 +27,7 @@ class BaseExperimentRepository:
     geneFilename = 'gene.tsv'
     environmentFilename = 'environment.tsv'
     globalEnvironmentFilename = 'global.tsv'
+    methodFilename = 'method.md'
     resultFilename = 'result.tsv'
     referenceFilename = 'reference.json'
     filterNames = ['ID', 'name', 'date', 'author', 'recordCount']
@@ -172,6 +174,10 @@ class BaseExperimentRepository:
                                         createFromWideTableFile(
                                                 environmentFilename)))
         
+        # Read the method
+        methodFilename = os.path.join(dataDir, self.methodFilename)
+        experiment.method = BaseMethodFactory.createFromFile(methodFilename)
+        
         # Read the meaurement results
         resultFilename = os.path.join(dataDir, self.resultFilename)
         experiment.records = {X.ID: X 
@@ -239,6 +245,10 @@ class BaseExperimentRepository:
         BaseEnvironmentFactory.dumpToLongTableFile(experiment.
                                                    globalEnvironment, 
                                                    globalFilename)
+        
+        # Write the method
+        methodFilename = os.path.join(dataDir, self.methodFilename)
+        BaseMethodFactory.dumpToDataFile(experiment.method, methodFilename)
         
         # Write the references
         referenceFilename = os.path.join(dataDir, self.referenceFilename)
