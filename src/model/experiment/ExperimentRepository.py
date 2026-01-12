@@ -30,9 +30,11 @@ class BaseExperimentRepository:
     methodFilename = 'method.md'
     resultFilename = 'result.tsv'
     referenceFilename = 'reference.json'
-    filterNames = ['ID', 'name', 'date', 'author', 'recordCount']
+    filterNames = ['ID', 'name', 'date', 'author', 'recordCount', 
+                   'contextID', 'partID']
     filterTypeMap = {'ID': int, 'name': str, 'date': str, 
-                     'author': str, 'recordCount': int}
+                     'author': str, 'recordCount': int, 
+                     'contextID': int, 'partID': int}
     
     def __init__(self, database: ExperimentDB):
         """
@@ -89,6 +91,22 @@ class BaseExperimentRepository:
         """
         return list(self.filterTypeMap.keys())
     
+    def valueType(self, name: str) -> type:
+        """
+        Get the type of value for a specific field.
+
+        Parameters
+        ----------
+        name : str
+            The name of a field.
+
+        Returns
+        -------
+        type
+            The type of values for the given field.
+        """
+        return self.filterTypeMap.get(name, None)
+    
     def preview(self, filter: CompoundValueFilter = None, startIndex: int = 0, 
                 size: int = 100) -> ExperimentsPreview:
         """
@@ -120,7 +138,14 @@ class BaseExperimentRepository:
             item = self.retrieveByID(IDs[currentIndex])
             matched = filter.evaluate(self.filterNames, 
                                       (item.ID, item.name, item.date, 
-                                       item.author, len(item.records)))
+                                       item.author, len(item.records), 
+                                       (X.gene.contextID 
+                                        for X in item.records.values() 
+                                        if X.gene is not None), 
+                                       (Y 
+                                        for X in item.records.values() 
+                                        if X.gene is not None
+                                        for Y in X.gene.partIDs)))
             if matched:
                 if matchedCount >= startIndex:
                     matchedItems.append(item)

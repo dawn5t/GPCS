@@ -296,10 +296,12 @@ class ExperimentQuery:
             pagination = PaginationOption()
         
         if filters is not None:
+            availableFilters = self.repository.availabelFilters()
             filters = CompoundValueFilterFactory.createFromFilters(
-                                                [(X.name, X.operator, X.value) 
-                                                 for X in filters])
-            
+                [(X.name, X.operator, 
+                  self.repository.valueType(X.name)(X.value)) 
+                 for X in filters if X.name in availableFilters])
+        
         preview = self.repository.preview(filters, pagination.start(),
                                           pagination.size)
         
