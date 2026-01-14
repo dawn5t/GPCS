@@ -203,8 +203,11 @@ class MeasuredTableFile(BaseTabularfile):
             return MeasuredValue(None, '')
         
         nonNumericPosition = next(iter(i for i, X in enumerate(value) 
-                                       if not X.isnumeric() and \
-                                          X not in ('.', 'e', 'E', '+', '-')), 
+                                       if not (X.isnumeric() or 
+                                               i == 0 and 
+                                               X in ('.', '+', '-') or 
+                                               i > 0 and 
+                                               X in ('.','e','E','+','-'))), 
                                   None)
         if nonNumericPosition is None or nonNumericPosition == 0:
             return MeasuredValue(BaseTabularfile.convertType(value.strip()),'')
