@@ -333,7 +333,7 @@ class ExperimentQuery:
         records = [RecordView(ID, X.result.name, X.result.value, 
                               X.result.unit, X.sampleID, 
                               None if X.gene is None else X.gene.contextID, 
-                              [] if X.gene is None else X.gene.partIDs, 
+                              [] if X.gene is None else sorted(X.gene.partIDs),
                               [Measure(Y.name, Y.value, Y.unit) 
                                for Y in X.environment]) 
                    for ID, X in experiment.records.items()]
