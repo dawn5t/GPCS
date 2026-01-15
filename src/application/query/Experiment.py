@@ -337,6 +337,7 @@ class ExperimentQuery:
                               [Measure(Y.name, Y.value, Y.unit) 
                                for Y in X.environment]) 
                    for ID, X in experiment.records.items()]
+        records = sorted(records, key = lambda X: str(X.sampleID))
         referenceResolver = DatabaseReferenceResolver(self.config.
                                                       referenceOption)
         references = [Reference(X.referenceType, X.ID, X.getNamespace(), 
