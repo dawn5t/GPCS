@@ -32,7 +32,7 @@ class BaseMethodFactory:
                 raise ValueError('Invalid method file')
             
             dataFile.readlines(2)
-            name = dataFile.readline().strip()
+            methodName = dataFile.readline().strip()
             dataFile.readlines(2)
             date = dataFile.readline().strip()
             dataFile.readlines(2)
@@ -55,7 +55,7 @@ class BaseMethodFactory:
                         description += line
                     operations.append(BaseOperation(name, description))
             
-            return BaseMethod(name, operations, date, author)
+            return BaseMethod(methodName, operations, date, author)
     
     @staticmethod
     def dumpToDataFile(method: BaseMethod, dataFilename: str):
