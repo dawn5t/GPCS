@@ -30,7 +30,7 @@ class BaseFunctionalityFactory:
         list[str]
             A list of string representing the supported functionalities.
         """
-        return ['promoter', 'RBS', 'terminator']
+        return ['promoter', 'RBS', 'CDS', 'terminator']
     
     @staticmethod
     def createFromName(name: str) -> BaseFunctionality:
@@ -52,6 +52,8 @@ class BaseFunctionalityFactory:
             return PromoterFunctionality()
         elif simplifiedName == 'rbs':
             return RbsFunctionality()
+        elif simplifiedName == 'cds':
+            return BaseFunctionality('CDS')
         elif simplifiedName == 'terminator':
             return TerminatorFunctionality()
         else:
