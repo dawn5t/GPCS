@@ -1,0 +1,147 @@
+# The Chinese translation for GPCS.
+# Copyright (C) 2026 Tz Wang
+# Tz Wang <wangtianze23@mails.ucas.ac.cn>, 2026.
+#
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-01-19 13:18+0800\n"
+"PO-Revision-Date: 2026-01-19 13:18+0800\n"
+"Last-Translator: Tz Wang <wangtianze23@mails.ucas.ac.cn>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: pygettext.py 1.5\n"
+
+
+#: application/registration/Context.py:92
+msgid "name of the species that provides the context"
+msgstr "提供该遗传背景的物种名称"
+
+#: application/registration/Context.py:97
+msgid "context name"
+msgstr "遗传背景名"
+
+#: application/registration/Context.py:99
+msgid "context type"
+msgstr "遗传背景类别"
+
+#: application/registration/Context.py:102
+msgid "name of the feature at the beginning of the context"
+msgstr "该遗传背景中第一个特征的名称"
+
+#: application/registration/Context.py:106
+msgid "name of the feature at the end of the context"
+msgstr "该遗传背景中最后一个特征的名称"
+
+#: application/registration/Context.py:110
+msgid "key of the qualifier specific to features"
+msgstr "用于描述序列特征的限定符（qualifier）"
+
+#: application/registration/Context.py:114
+msgid "unique identifier referred by the context"
+msgstr "该遗传背景的唯一标识符"
+
+#: application/registration/Experiment.py:98
+msgid "experiment name"
+msgstr "实验名"
+
+#: application/registration/Experiment.py:100
+msgid "date"
+msgstr "日期"
+
+#: application/registration/Experiment.py:101
+msgid "author"
+msgstr "作者"
+
+#: application/registration/Experiment.py:105
+msgid "section name for sample IDs"
+msgstr "包含样本编号的子表的名称"
+
+#: application/registration/Experiment.py:108
+msgid "section names for measurement targets"
+msgstr "包含测量值的子表的名称"
+
+#: application/registration/Experiment.py:111
+msgid "section names for genetic part IDs"
+msgstr "包含基因元件编号的子表的名称"
+
+#: application/registration/Experiment.py:114
+msgid "section name for genetic context ID"
+msgstr "包含遗传背景编号的子表的名称"
+
+#: application/registration/Experiment.py:117
+msgid "section names for experimental conditions"
+msgstr "包含实验条件的子表的名称"
+
+#: application/registration/Experiment.py:121
+msgid "section names for global experimental conditions"
+msgstr "包含全局条件的子表的名称"
+
+#: application/registration/Experiment.py:128
+msgid "column name for record IDs"
+msgstr "包含记录编号的列的名称"
+
+#: application/registration/Experiment.py:131
+msgid "column name for sample IDs"
+msgstr "包含样本编号的列的名称"
+
+#: application/registration/Experiment.py:134
+msgid "column names for measurement targets"
+msgstr "包含测量值的列的名称"
+
+#: application/registration/Experiment.py:137
+msgid "column names for genetic part IDs"
+msgstr "包含元件编号的列的名称"
+
+#: application/registration/Experiment.py:140
+msgid "column name for genetic context ID"
+msgstr "包含遗传背景编号的列的名称"
+
+#: application/registration/Experiment.py:143
+msgid "column names for experimental conditions"
+msgstr "包含实验条件的列的名称"
+
+#: application/registration/Experiment.py:147
+msgid "column names for global experimental conditions"
+msgstr "包含全局条件的列的名称"
+
+#: application/registration/Experiment.py:154
+msgid "search genetic parts by their names instead of IDs"
+msgstr "按名称（而非编号）匹配基因元件"
+
+#: application/registration/Experiment.py:158
+msgid "search genetic contexts by their names instead of IDs"
+msgstr "按名称（而非编号）匹配遗传背景"
+
+#: application/registration/Experiment.py:162
+msgid "unique identifier referred by the experimental dataset"
+msgstr "该实验的唯一标识符"
+
+#: application/registration/Part.py:184
+msgid "part name"
+msgstr "元件名"
+
+#: application/registration/Part.py:188
+msgid "key of the qualifier specific to the part"
+msgstr "用于描述元件特征的限定符（qualifier）"
+
+#: application/registration/Part.py:192
+msgid "functionality of the part"
+msgstr "元件功能"
+
+#: application/registration/Part.py:195
+msgid "start position of the part"
+msgstr "元件起始位置"
+
+#: application/registration/Part.py:198
+msgid "start position of the insert fragment"
+msgstr "插入序列的起始位置"
+
+#: application/registration/Part.py:201
+msgid "stop position of the insert fragment"
+msgstr "插入序列的结束位置"
+
+#: application/registration/Part.py:204
+msgid "unique identifier referred by the part"
+msgstr "该元件的唯一标识符"
+

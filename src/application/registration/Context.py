@@ -7,6 +7,7 @@ Created on Mon Sep 15 21:16:48 2025
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ContextDB
+from infrastructure.localization.Translation import BaseTranslation
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from infrastructure.reference.ReferenceParser import StringReferenceParser
 from model.context.ContextException import ContextNotFoundException
@@ -86,26 +87,32 @@ class ContextFileRegistration(FileRegistration):
         """
         Overrides FileRegistration.metadata()
         """
+        _ = BaseTranslation(self.config.localizationOption).getTranslator()
         entries = [BaseMetadataEntry(1, 'host', 
-                                     'name of the species that provides '
-                                     'the context', 
+                                     _('name of the species that provides '
+                                       'the context'), 
                                      str, True, '')]
         if formatName == 'Genbank' or formatName == 'Snapgene':
             entries += [
-                BaseMetadataEntry(2, 'name', 'context name', str, False, ''), 
-                BaseMetadataEntry(3, 'type', 'context type', str, False, 
-                                  'replication'), 
+                BaseMetadataEntry(2, 'name',  _('context name'), 
+                                  str, False, ''), 
+                BaseMetadataEntry(3, 'type', _('context type'), 
+                                  str, False, 'replication'), 
                 BaseMetadataEntry(4, 'startFeature', 
-                                  'name of the feature at the beginning of '
-                                  'the context', str, False, ''), 
+                                  _('name of the feature at the beginning of '
+                                    'the context'), 
+                                  str, False, ''), 
                 BaseMetadataEntry(5, 'stopFeature', 
-                                  'name of the feature at the end of '
-                                  'the context', str, False, ''), 
+                                  _('name of the feature at the end of '
+                                    'the context'), 
+                                  str, False, ''), 
                 BaseMetadataEntry(6, 'qualifierKey', 
-                                  'key of the qualifier specific to features', 
+                                  _('key of the qualifier specific to '
+                                    'features'), 
                                   str, False, 'label'), 
                 BaseMetadataEntry(7, 'referenceID', 
-                                  'unique identifier referred by the context', 
+                                  _('unique identifier referred by '
+                                    'the context'), 
                                   str, False, '')
             ]
         return entries

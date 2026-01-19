@@ -7,6 +7,7 @@ Created on Thu Aug 28 17:20:43 2025
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import PartDB
+from infrastructure.localization.Translation import BaseTranslation
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from infrastructure.reference.ReferenceParser import StringReferenceParser
 from model.part.PartException import PartNotFoundException
@@ -179,26 +180,28 @@ class PartFileRegistration(FileRegistration):
         """
         Overrides FileRegistration.metadata()
         """
-        entries = [BaseMetadataEntry(1, 'name', 'name', str, True, '')]
+        _ = BaseTranslation(self.config.localizationOption).getTranslator()
+        entries = [BaseMetadataEntry(1, 'name', _('part name'), str, True, '')]
         if formatName == 'Genbank' or formatName == 'Snapgene':
             entries += [
                 BaseMetadataEntry(2, 'qualifierKey', 
-                                  'key of the qualifier specific to the part', 
+                                  _('key of the qualifier specific '
+                                    'to the part'), 
                                   str, False, 'label'), 
                 BaseMetadataEntry(3, 'functionality', 
-                                  'functionality of the part', 
+                                  _('functionality of the part'), 
                                   str, True, ''), 
                 BaseMetadataEntry(4, 'startPosition', 
-                                  'start position of the part', 
+                                  _('start position of the part'), 
                                   int, False, 0), 
                 BaseMetadataEntry(5, 'insertStartPosition', 
-                                  'start position of the insert fragment', 
+                                  _('start position of the insert fragment'), 
                                   int, False, 0), 
                 BaseMetadataEntry(6, 'insertStopPosition', 
-                                  'stop position of the insert fragment', 
+                                  _('stop position of the insert fragment'), 
                                   int, False, None), 
                 BaseMetadataEntry(7, 'referenceID', 
-                                  'unique identifier referred by the part', 
+                                  _('unique identifier referred by the part'), 
                                   str, False, '')
             ]
         return entries

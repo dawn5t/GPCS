@@ -8,6 +8,7 @@ Created on Sat Aug  9 16:05:51 2025
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import \
     ContextDB, ExperimentDB, PartDB
+from infrastructure.localization.Translation import BaseTranslation
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from infrastructure.reference.ReferenceParser import StringReferenceParser
 from model.context.ContextRepository import BaseContextRepository
@@ -93,69 +94,73 @@ class ExperimentFileRegistration(FileRegistration):
         """
         Overrides FileRegistration.metadata()
         """
-        entries = [BaseMetadataEntry(1, 'name', 'name', str, True, ''), 
-                   BaseMetadataEntry(2, 'date', 'date', str, True, ''), 
-                   BaseMetadataEntry(3, 'author', 'author', str, True, '')]
+        _ = BaseTranslation(self.config.localizationOption).getTranslator()
+        entries = [BaseMetadataEntry(1, 'name', _('experiment name'), 
+                                     str, True, ''), 
+                   BaseMetadataEntry(2, 'date', _('date'), str, True, ''), 
+                   BaseMetadataEntry(3, 'author', _('author'), str, True, '')]
         if formatName == 'XTSV':
             entries += [
                 BaseMetadataEntry(5, 'sampleIdSection', 
-                                  'section name for sample IDs', 
+                                  _('section name for sample IDs'), 
                                   str, False, ''), 
                 BaseMetadataEntry(6, 'targetSections', 
-                                  'section names for measurement targets', 
+                                  _('section names for measurement targets'), 
                                   list, True, ['OD600']), 
                 BaseMetadataEntry(7, 'partIdSections', 
-                                  'section names for genetic part IDs', 
+                                  _('section names for genetic part IDs'), 
                                   list, False, []), 
                 BaseMetadataEntry(9, 'contextIdSection', 
-                                  'section name for genetic context ID', 
+                                  _('section name for genetic context ID'), 
                                   str, True, 'Plasmid'), 
                 BaseMetadataEntry(11, 'conditionSections', 
-                                  'section names for experimental conditions', 
+                                  _('section names for experimental '
+                                    'conditions'), 
                                   list, False, ['Medium', 'Strain']), 
                 BaseMetadataEntry(12, 'globalSections', 
-                                  'section names for global experimental '
-                                  'conditions', 
+                                  _('section names for global experimental '
+                                    'conditions'), 
                                   list, False, ['Time'])
             ]
         if formatName == 'CSV':
             entries += [
-                BaseMetadataEntry(4, 'recordIdColumn', 
-                                  'column name for record IDs', 
+                BaseMetadataEntry(14, 'recordIdColumn', 
+                                  _('column name for record IDs'), 
                                   str, False, ''), 
-                BaseMetadataEntry(5, 'sampleIdColumn', 
-                                  'column name for sample IDs', 
+                BaseMetadataEntry(15, 'sampleIdColumn', 
+                                  _('column name for sample IDs'), 
                                   str, False, 'Sample'), 
-                BaseMetadataEntry(6, 'targetColumns', 
-                                  'column names for measurement targets', 
+                BaseMetadataEntry(16, 'targetColumns', 
+                                  _('column names for measurement targets'), 
                                   list, True, ['OD600']), 
-                BaseMetadataEntry(7, 'partIdColumns', 
-                                  'column names for genetic part IDs', 
+                BaseMetadataEntry(17, 'partIdColumns', 
+                                  _('column names for genetic part IDs'), 
                                   list, False, []), 
-                BaseMetadataEntry(9, 'contextIdColumn', 
-                                  'column name for genetic context ID', 
+                BaseMetadataEntry(19, 'contextIdColumn', 
+                                  _('column name for genetic context ID'), 
                                   str, True, 'Plasmid'), 
-                BaseMetadataEntry(11, 'conditionColumns', 
-                                  'column names for experimental conditions', 
+                BaseMetadataEntry(21, 'conditionColumns', 
+                                  _('column names for experimental '
+                                    'conditions'), 
                                   list, False, ['Medium', 'Strain']), 
-                BaseMetadataEntry(12, 'globalColumns', 
-                                  'column names for global experimental '
-                                  'conditions', 
+                BaseMetadataEntry(22, 'globalColumns', 
+                                  _('column names for global experimental '
+                                    'conditions'), 
                                   list, False, ['Time'])
             ]
         if formatName in ('XTSV', 'CSV'):
             entries += [
                 BaseMetadataEntry(8, 'partIdByName', 
-                                  'search genetic parts by their names '
-                                  'instead of IDs', 
+                                  _('search genetic parts by their names '
+                                    'instead of IDs'), 
                                   bool, False, True), 
                 BaseMetadataEntry(10, 'contextIdByName', 
-                                  'search genetic contexts by their names '
-                                  'instead of IDs', 
+                                  _('search genetic contexts by their names '
+                                    'instead of IDs'), 
                                   bool, False, True), 
                 BaseMetadataEntry(13, 'referenceID', 
-                                  'unique identifier referred by '
-                                  'the experimental dataset', 
+                                  _('unique identifier referred by '
+                                    'the experimental dataset'), 
                                   str, False, '')
             ]
         entries = sorted(entries, key = lambda X: X.ID)

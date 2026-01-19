@@ -7,6 +7,7 @@ Created on Sat Jul 19 22:28:07 2025
 
 import tempfile
 from .Database import BaseDatabaseConfig
+from .Localization import BaseLocalizationConfig
 from .Reference import BaseReferenceConfig
 
 
@@ -14,8 +15,9 @@ class BaseServiceConfig:
     """
     The base class of service configuration.
     """
-    def __init__(self, staticResourcePath = '../db/static', 
+    def __init__(self, staticResourcePath: str = '../db/static', 
                  temporaryResourcePath = '', subprocessCommandPrefix = '', 
+                 locale: str = '', localePath: str = '../locale', 
                  databaseReferenceBaseUrlMap: dict[str, str] = None, 
                  debugOutput = False):
         """
@@ -34,6 +36,13 @@ class BaseServiceConfig:
             The prefix of the path to all executables invoked as subprocesses.
             The default is an empty string, i.e. using the default path for 
             specified by system.
+        locale : str, optional
+            The locale to use for translation.
+            The default is an empty string, i.e. use the default locale 
+            specified by system.
+        localePath : str, optional
+            Path to the locale directory containing translations.
+            The default is '../locale'.
         databaseReferenceBaseUrlMap : dict[str, str] or NoneType, optional
             A dictionary of [str, str] representing the name and the base URL 
             to external databases holding the references for entities managed 
@@ -52,6 +61,9 @@ class BaseServiceConfig:
         if len(temporaryResourcePath) == 0:
             temporaryResourcePath = tempfile.gettempdir()
         self.temporaryResource = BaseDatabaseConfig(temporaryResourcePath)
+        
+        self.localizationOption = BaseLocalizationConfig(locale = locale, 
+                                                         localeDir=localePath)
         
         self.referenceOption = BaseReferenceConfig(databaseReferenceBaseUrlMap)
         
