@@ -13,7 +13,8 @@ from infrastructure.reference.ReferenceParser import StringReferenceParser
 from model.part.PartException import PartNotFoundException
 from model.part.PartFactory import BasePartFactory
 from model.part.PartRepository import BasePartRepository
-from .File import BaseMetadataEntry, FileRegistration
+from .File import FileRegistration
+from .Registration import BaseMetadataEntry
 from .Result import BaseRegistrationResult
 
 

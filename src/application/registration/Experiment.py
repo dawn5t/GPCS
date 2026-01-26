@@ -16,7 +16,8 @@ from model.experiment.ExperimentException import ExperimentNotFoundException
 from model.experiment.ExperimentRepository import BaseExperimentRepository
 from model.experiment.ExperimentFactory import BaseExperimentFactory
 from model.part.PartRepository import BasePartRepository
-from .File import BaseMetadataEntry, FileRegistration
+from .File import FileRegistration
+from .Registration import BaseMetadataEntry
 from .Result import BaseRegistrationResult
 
 

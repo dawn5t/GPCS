@@ -13,7 +13,8 @@ from infrastructure.reference.ReferenceParser import StringReferenceParser
 from model.context.ContextException import ContextNotFoundException
 from model.context.ContextFactory import BaseContextFactory
 from model.context.ContextRepository import BaseContextRepository
-from .File import BaseMetadataEntry, FileRegistration
+from .File import FileRegistration
+from .Registration import BaseMetadataEntry
 from .Result import BaseRegistrationResult
 
 
