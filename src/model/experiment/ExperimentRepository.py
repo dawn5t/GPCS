@@ -16,7 +16,6 @@ from .ExperimentException import ExperimentNotFoundException
 from .ExperimentRepresentation import ExperimentsPreview
 from .GeneFactory import BaseGeneFactory
 from .MeasurementFactory import BaseMeasurementFactory
-from .MethodFactory import BaseMethodFactory
 
 
 class BaseExperimentRepository:
@@ -27,7 +26,6 @@ class BaseExperimentRepository:
     geneFilename = 'gene.tsv'
     environmentFilename = 'environment.tsv'
     globalEnvironmentFilename = 'global.tsv'
-    methodFilename = 'method.md'
     resultFilename = 'result.tsv'
     referenceFilename = 'reference.json'
     filterNames = ['ID', 'name', 'date', 'author', 'recordCount', 
@@ -184,10 +182,12 @@ class BaseExperimentRepository:
         
         # Read the metadata
         metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
-        metaInformation = metaFile.get(['name', 'date', 'author'])
+        metaInformation = metaFile.get(['name', 'date', 'author', 'methodID'])
         experiment = BaseExperiment(ID, name = metaInformation['name'], 
                                     date = metaInformation['date'], 
-                                    author = metaInformation['author'])
+                                    author = metaInformation['author'],
+                                    methodID = metaInformation.get('methodID', 
+                                                                   None))
         
         # Read the associated genes
         geneFilename = os.path.join(dataDir, self.geneFilename)
@@ -198,10 +198,6 @@ class BaseExperimentRepository:
         environmentMap = dict(enumerate(BaseEnvironmentFactory.
                                         createFromWideTableFile(
                                                 environmentFilename)))
-        
-        # Read the method
-        methodFilename = os.path.join(dataDir, self.methodFilename)
-        experiment.method = BaseMethodFactory.createFromFile(methodFilename)
         
         # Read the meaurement results
         resultFilename = os.path.join(dataDir, self.resultFilename)
@@ -247,7 +243,8 @@ class BaseExperimentRepository:
         # Write the metadata
         metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
         metaFile.put({'name': experiment.name, 'date': experiment.date, 
-                      'author': experiment.author})
+                      'author': experiment.author, 
+                      'methodID': experiment.methodID})
         
         # Write the meaurement results
         resultFilename = os.path.join(dataDir, self.resultFilename)
@@ -270,10 +267,6 @@ class BaseExperimentRepository:
         BaseEnvironmentFactory.dumpToLongTableFile(experiment.
                                                    globalEnvironment, 
                                                    globalFilename)
-        
-        # Write the method
-        methodFilename = os.path.join(dataDir, self.methodFilename)
-        BaseMethodFactory.dumpToDataFile(experiment.method, methodFilename)
         
         # Write the references
         referenceFilename = os.path.join(dataDir, self.referenceFilename)

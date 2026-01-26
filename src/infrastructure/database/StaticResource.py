@@ -119,6 +119,13 @@ class ExperimentDB(BaseStaticResource):
     def __init__(self, config = BaseDatabaseConfig()):
         super().__init__(config, 'experiment')
 
+class MethodDB(BaseStaticResource):
+    """
+    The class of database for experimental methods
+    """
+    def __init__(self, config = BaseDatabaseConfig()):
+        super().__init__(config, 'method')
+
 class PartDB(BaseStaticResource):
     """
     The class of database for genetic parts
