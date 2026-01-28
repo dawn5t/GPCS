@@ -99,7 +99,9 @@ class ExperimentFileRegistration(FileRegistration):
         entries = [BaseMetadataEntry(1, 'name', _('experiment name'), 
                                      str, True, ''), 
                    BaseMetadataEntry(2, 'date', _('date'), str, True, ''), 
-                   BaseMetadataEntry(3, 'author', _('author'), str, True, '')]
+                   BaseMetadataEntry(3, 'author', _('author'), str, True, ''), 
+                   BaseMetadataEntry(4, 'methodID', 
+                                     _('method ID'), int, False, None)]
         if formatName == 'XTSV':
             entries += [
                 BaseMetadataEntry(5, 'sampleIdSection', 
@@ -242,6 +244,7 @@ class ExperimentFileRegistration(FileRegistration):
         experiment.name = metadata['name']
         experiment.date = metadata['date']
         experiment.author = metadata['author']
+        experiment.methodID = metadata['methodID']
         
         # Deposit the experiment dataset into repository
         ID = self.repository.deposit(experiment)
@@ -307,6 +310,7 @@ class ExperimentFileRegistration(FileRegistration):
         experiment.name = metadata['name']
         experiment.date = metadata['date']
         experiment.author = metadata['author']
+        experiment.methodID = metadata['methodID']
         
         # Deposit the experiment dataset into repository
         ID = self.repository.deposit(experiment)

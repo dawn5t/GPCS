@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-01-26 18:07+0800\n"
+"POT-Creation-Date: 2026-01-28 18:53+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -57,67 +57,71 @@ msgstr ""
 msgid "author"
 msgstr ""
 
-#: ./application/registration/Experiment.py:106
+#: ./application/registration/Experiment.py:104
+msgid "method ID"
+msgstr ""
+
+#: ./application/registration/Experiment.py:108
 msgid "section name for sample IDs"
 msgstr ""
 
-#: ./application/registration/Experiment.py:109
+#: ./application/registration/Experiment.py:111
 msgid "section names for measurement targets"
 msgstr ""
 
-#: ./application/registration/Experiment.py:112
+#: ./application/registration/Experiment.py:114
 msgid "section names for genetic part IDs"
 msgstr ""
 
-#: ./application/registration/Experiment.py:115
+#: ./application/registration/Experiment.py:117
 msgid "section name for genetic context ID"
 msgstr ""
 
-#: ./application/registration/Experiment.py:118
+#: ./application/registration/Experiment.py:120
 msgid "section names for experimental conditions"
 msgstr ""
 
-#: ./application/registration/Experiment.py:122
+#: ./application/registration/Experiment.py:124
 msgid "section names for global experimental conditions"
 msgstr ""
 
-#: ./application/registration/Experiment.py:129
+#: ./application/registration/Experiment.py:131
 msgid "column name for record IDs"
 msgstr ""
 
-#: ./application/registration/Experiment.py:132
+#: ./application/registration/Experiment.py:134
 msgid "column name for sample IDs"
 msgstr ""
 
-#: ./application/registration/Experiment.py:135
+#: ./application/registration/Experiment.py:137
 msgid "column names for measurement targets"
 msgstr ""
 
-#: ./application/registration/Experiment.py:138
+#: ./application/registration/Experiment.py:140
 msgid "column names for genetic part IDs"
 msgstr ""
 
-#: ./application/registration/Experiment.py:141
+#: ./application/registration/Experiment.py:143
 msgid "column name for genetic context ID"
 msgstr ""
 
-#: ./application/registration/Experiment.py:144
+#: ./application/registration/Experiment.py:146
 msgid "column names for experimental conditions"
 msgstr ""
 
-#: ./application/registration/Experiment.py:148
+#: ./application/registration/Experiment.py:150
 msgid "column names for global experimental conditions"
 msgstr ""
 
-#: ./application/registration/Experiment.py:155
+#: ./application/registration/Experiment.py:157
 msgid "search genetic parts by their names instead of IDs"
 msgstr ""
 
-#: ./application/registration/Experiment.py:159
+#: ./application/registration/Experiment.py:161
 msgid "search genetic contexts by their names instead of IDs"
 msgstr ""
 
-#: ./application/registration/Experiment.py:163
+#: ./application/registration/Experiment.py:165
 msgid "unique identifier referred by the experimental dataset"
 msgstr ""
 

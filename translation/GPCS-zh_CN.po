@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"POT-Creation-Date: 2026-01-26 18:07+0800\n"
+"POT-Creation-Date: 2026-01-28 18:53+0800\n"
 "PO-Revision-Date: 2026-01-19 13:18+0800\n"
 "Last-Translator: Tz Wang <wangtianze23@mails.ucas.ac.cn>\n"
 "MIME-Version: 1.0\n"
@@ -54,67 +54,71 @@ msgstr "日期"
 msgid "author"
 msgstr "作者"
 
-#: application/registration/Experiment.py:106
+#: application/registration/Experiment.py:104
+msgid "method ID"
+msgstr "实验方法编号"
+
+#: application/registration/Experiment.py:108
 msgid "section name for sample IDs"
 msgstr "包含样本编号的子表的名称"
 
-#: application/registration/Experiment.py:109
+#: application/registration/Experiment.py:111
 msgid "section names for measurement targets"
 msgstr "包含测量值的子表的名称"
 
-#: application/registration/Experiment.py:112
+#: application/registration/Experiment.py:114
 msgid "section names for genetic part IDs"
 msgstr "包含基因元件编号的子表的名称"
 
-#: application/registration/Experiment.py:115
+#: application/registration/Experiment.py:117
 msgid "section name for genetic context ID"
 msgstr "包含遗传背景编号的子表的名称"
 
-#: application/registration/Experiment.py:118
+#: application/registration/Experiment.py:120
 msgid "section names for experimental conditions"
 msgstr "包含实验条件的子表的名称"
 
-#: application/registration/Experiment.py:122
+#: application/registration/Experiment.py:124
 msgid "section names for global experimental conditions"
 msgstr "包含全局条件的子表的名称"
 
-#: application/registration/Experiment.py:129
+#: application/registration/Experiment.py:131
 msgid "column name for record IDs"
 msgstr "包含记录编号的列的名称"
 
-#: application/registration/Experiment.py:132
+#: application/registration/Experiment.py:134
 msgid "column name for sample IDs"
 msgstr "包含样本编号的列的名称"
 
-#: application/registration/Experiment.py:135
+#: application/registration/Experiment.py:137
 msgid "column names for measurement targets"
 msgstr "包含测量值的列的名称"
 
-#: application/registration/Experiment.py:138
+#: application/registration/Experiment.py:140
 msgid "column names for genetic part IDs"
 msgstr "包含元件编号的列的名称"
 
-#: application/registration/Experiment.py:141
+#: application/registration/Experiment.py:143
 msgid "column name for genetic context ID"
 msgstr "包含遗传背景编号的列的名称"
 
-#: application/registration/Experiment.py:144
+#: application/registration/Experiment.py:146
 msgid "column names for experimental conditions"
 msgstr "包含实验条件的列的名称"
 
-#: application/registration/Experiment.py:148
+#: application/registration/Experiment.py:150
 msgid "column names for global experimental conditions"
 msgstr "包含全局条件的列的名称"
 
-#: application/registration/Experiment.py:155
+#: application/registration/Experiment.py:157
 msgid "search genetic parts by their names instead of IDs"
 msgstr "按名称（而非编号）匹配基因元件"
 
-#: application/registration/Experiment.py:159
+#: application/registration/Experiment.py:161
 msgid "search genetic contexts by their names instead of IDs"
 msgstr "按名称（而非编号）匹配遗传背景"
 
-#: application/registration/Experiment.py:163
+#: application/registration/Experiment.py:165
 msgid "unique identifier referred by the experimental dataset"
 msgstr "该实验的唯一标识符"
 
