@@ -10,7 +10,7 @@ from infrastructure.database.StaticResource import \
     ContextDB, ExperimentDB, PartDB
 from infrastructure.localization.Translation import BaseTranslation
 from infrastructure.reference.ReferenceCollection import ReferenceList
-from infrastructure.reference.ReferenceParser import StringReferenceParser
+from infrastructure.reference.ReferenceFactory import BaseReferenceFactory
 from model.context.ContextRepository import BaseContextRepository
 from model.experiment.ExperimentException import ExperimentNotFoundException
 from model.experiment.ExperimentRepository import BaseExperimentRepository
@@ -220,8 +220,10 @@ class ExperimentFileRegistration(FileRegistration):
         # Resolve the reference
         referenceID = metadata.get('referenceID', '')
         if len(referenceID) > 0:
-            references = ReferenceList([StringReferenceParser().
-                                        parse(referenceID)])
+            references = ReferenceList([BaseReferenceFactory.
+                                        createFromString(referenceID, 
+                                                         self.config.
+                                                         referenceOption)])
         else:
             references = None
         
@@ -285,8 +287,10 @@ class ExperimentFileRegistration(FileRegistration):
         # Resolve the reference
         referenceID = metadata.get('referenceID', '')
         if len(referenceID) > 0:
-            references = ReferenceList([StringReferenceParser().
-                                        parse(referenceID)])
+            references = ReferenceList([BaseReferenceFactory.
+                                        createFromString(referenceID, 
+                                                         self.config.
+                                                         referenceOption)])
         else:
             references = None
         

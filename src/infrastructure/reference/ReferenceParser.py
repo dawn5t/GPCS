@@ -5,7 +5,7 @@ Created on Wed Nov 19 18:37:02 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
-from .Reference import BaseReference
+from .Reference import BaseReference, DOIReferenece, DatabaseReference
 from .ReferenceException import ReferenceTypeUnknownException
 
 
@@ -70,3 +70,62 @@ class StringReferenceParser(BaseReferenceParser):
             raise ReferenceTypeUnknownException(ID)
         
         return BaseReference(ID, self.namespace, self.referenceType)
+
+class DoiReferenceParser(StringReferenceParser):
+    """
+    The class that resolve references as Digital Object Identifier (DOI).
+    """
+    def __init__(self):
+        """
+        Initialize a DoiReferenceParser.
+        
+        Returns
+        -------
+        None.
+        """
+        super().__init__(referenceType = 'DOI')
+    
+    @staticmethod
+    def parse(ID: str) -> DOIReferenece:
+        """
+        Overrides StringReferenceParser.parse().
+        """
+        if not ID.startswith('10.') or '/' not in ID:
+            raise ReferenceTypeUnknownException(ID)
+        
+        separatorIndex = ID.index('/')
+        if separatorIndex + 1 == len(ID):
+            raise ReferenceTypeUnknownException(ID)
+        
+        return DOIReferenece(ID[separatorIndex + 1:], ID[:separatorIndex])
+
+class DatabaseReferenceParser(StringReferenceParser):
+    """
+    The class that resolve references as entries in external databases.
+    """
+    def __init__(self, supportedDatabases: list[str] = None):
+        """
+        Initialize a DatabaseReferenceParser.
+        
+        Returns
+        -------
+        None.
+        """
+        super().__init__(referenceType = 'database')
+        self.supportedDatabases = supportedDatabases or list()
+    
+    def parse(self, ID: str) -> DOIReferenece:
+        """
+        Overrides StringReferenceParser.parse().
+        """
+        if ':' not in ID:
+            raise ReferenceTypeUnknownException(ID)
+        
+        fields = ID.split(':')
+        database = fields[0].strip()
+        if len(fields) < 3 or database not in self.supportedDatabases:
+            raise ReferenceTypeUnknownException(ID)
+        
+        return DatabaseReference(''.join(fields[2:]), 
+                                 namespace = fields[1].strip(), 
+                                 database = fields[0].strip())

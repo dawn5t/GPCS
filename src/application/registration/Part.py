@@ -9,7 +9,7 @@ from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import PartDB
 from infrastructure.localization.Translation import BaseTranslation
 from infrastructure.reference.ReferenceCollection import ReferenceList
-from infrastructure.reference.ReferenceParser import StringReferenceParser
+from infrastructure.reference.ReferenceFactory import BaseReferenceFactory
 from model.part.PartException import PartNotFoundException
 from model.part.PartFactory import BasePartFactory
 from model.part.PartRepository import BasePartRepository
@@ -258,8 +258,10 @@ class PartFileRegistration(FileRegistration):
         # Resolve the reference
         referenceID = metadata.get('referenceID', '')
         if len(referenceID) > 0:
-            references = ReferenceList([StringReferenceParser().
-                                        parse(referenceID)])
+            references = ReferenceList([BaseReferenceFactory.
+                                        createFromString(referenceID, 
+                                                         self.config.
+                                                         referenceOption)])
         else:
             references = None
         

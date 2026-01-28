@@ -5,8 +5,11 @@ Created on Sat Oct 18 18:19:22 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from infrastructure.config.Reference import BaseReferenceConfig
 from .Reference import \
     BaseReference, LinkReference, DOIReferenece, DatabaseReference
+from .ReferenceException import ReferenceTypeUnknownException
+from .ReferenceParser import DoiReferenceParser, DatabaseReferenceParser
 
 
 class BaseReferenceFactory:
@@ -48,3 +51,36 @@ class BaseReferenceFactory:
             if classData['referenceType'] == 'database':
                 return DatabaseReference.fromDict(classData)
         return BaseReference.fromDict(classData)
+    
+    @staticmethod
+    def createFromString(ID: str, config: BaseReferenceConfig = None) \
+                        -> BaseReference:
+        """
+        Create a BaseReference object from a string.
+
+        Parameters
+        ----------
+        ID : str
+            A string representing the identity of a reference.
+        config : BaseReferenceConfig or NoneType, optional
+            A BaseReferenceConfig object holding the configuration for 
+            parsing and resolving references, or None if no configuration 
+            shall be used.
+            The default is None.
+
+        Returns
+        -------
+        BaseReference
+            A new BaseReference object.
+        """
+        try:
+            return DoiReferenceParser.parse(ID)
+        except ReferenceTypeUnknownException:
+            pass
+        
+        if config is not None:
+            parser = DatabaseReferenceParser(config.baseUrlMap.keys())
+            try:
+                return parser.parse(ID)
+            except ReferenceTypeUnknownException:
+                raise

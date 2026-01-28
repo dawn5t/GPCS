@@ -9,7 +9,7 @@ from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ContextDB
 from infrastructure.localization.Translation import BaseTranslation
 from infrastructure.reference.ReferenceCollection import ReferenceList
-from infrastructure.reference.ReferenceParser import StringReferenceParser
+from infrastructure.reference.ReferenceFactory import BaseReferenceFactory
 from model.context.ContextException import ContextNotFoundException
 from model.context.ContextFactory import BaseContextFactory
 from model.context.ContextRepository import BaseContextRepository
@@ -165,8 +165,10 @@ class ContextFileRegistration(FileRegistration):
         # Parse the reference
         referenceID = metadata.get('referenceID', '')
         if len(referenceID) > 0:
-            references = ReferenceList([StringReferenceParser().
-                                        parse(referenceID)])
+            references = ReferenceList([BaseReferenceFactory.
+                                        createFromString(referenceID, 
+                                                         self.config.
+                                                         referenceOption)])
         else:
             references = None
         
