@@ -186,8 +186,8 @@ class BaseExperimentRepository:
         experiment = BaseExperiment(ID, name = metaInformation['name'], 
                                     date = metaInformation['date'], 
                                     author = metaInformation['author'],
-                                    methodID = metaInformation.get('methodID', 
-                                                                   None))
+                                    methodID = 
+                                    metaInformation.get('methodID','') or None)
         
         # Read the associated genes
         geneFilename = os.path.join(dataDir, self.geneFilename)
@@ -244,7 +244,7 @@ class BaseExperimentRepository:
         metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
         metaFile.put({'name': experiment.name, 'date': experiment.date, 
                       'author': experiment.author, 
-                      'methodID': experiment.methodID})
+                      'methodID': experiment.methodID or ''})
         
         # Write the meaurement results
         resultFilename = os.path.join(dataDir, self.resultFilename)
