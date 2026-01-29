@@ -18,35 +18,8 @@ from model.experiment.ExperimentFactory import BaseExperimentFactory
 from model.part.PartRepository import BasePartRepository
 from .File import FileRegistration
 from .Registration import BaseMetadataEntry
-from .Result import BaseRegistrationResult
+from .Result import SingleRegistrationResult
 
-
-class ExperimentFileRegistrationResult(BaseRegistrationResult):
-    """
-    The container class for experiment file registration result.
-    """
-    def __init__(self, ID: int, successful = False, message = ''):
-        """
-        Initialize an ExperimentFileRegistrationResult object.
-
-        Parameters
-        ----------
-        ID : int
-            An integer representing the identity of the registered dataset, 
-            required when retrieving them from the database.
-        successful : bool, optional
-            Whether the registration succeeded.
-            The default is False.
-        message : str, optional
-            A string containing additional information about the registration.
-            The default is an empty string.
-
-        Returns
-        -------
-        None.
-        """
-        super().__init__(successful = successful, message = message)
-        self.ID = ID
 
 class ExperimentFileRegistration(FileRegistration):
     """
@@ -169,13 +142,13 @@ class ExperimentFileRegistration(FileRegistration):
         entries = sorted(entries, key = lambda X: X.ID)
         return entries
     
-    def registerFiles(self, formatName: str, filenames: list[str], 
-                      metadata: dict[int, object]) \
-                     -> ExperimentFileRegistrationResult:
+    def registerFileCombination(self, formatName: str, filenames: list[str], 
+                                metadata: dict[int, object]) \
+                               -> SingleRegistrationResult:
         """
-        Overrides FileRegistration.registerFiles()
+        Overrides FileRegistration.registerFileCombination()
         """
-        result = ExperimentFileRegistrationResult(0)
+        result = SingleRegistrationResult(0)
         
         if not self.validMetadata(metadata, formatName):
             return result
@@ -189,7 +162,7 @@ class ExperimentFileRegistration(FileRegistration):
         return result
     
     def registerXTSV(self, xtsvFilename: str, metadata: dict[str, object]) \
-                    -> ExperimentFileRegistrationResult:
+                    -> SingleRegistrationResult:
         """
         Register an experimental dataset from an XTSV file.
 
@@ -203,10 +176,10 @@ class ExperimentFileRegistration(FileRegistration):
 
         Returns
         -------
-        ExperimentFileRegistrationResult
+        SingleRegistrationResult
             The result of registration.
         """
-        result = ExperimentFileRegistrationResult(0)
+        result = SingleRegistrationResult(0)
         if metadata.get('name', '') == '':
             result.message = 'missing dataset name'
             return result
@@ -256,7 +229,7 @@ class ExperimentFileRegistration(FileRegistration):
         return result
     
     def registerCSV(self, csvFilename: str, metadata: dict[str, object]) \
-                   -> ExperimentFileRegistrationResult:
+                   -> SingleRegistrationResult:
         """
         Register an experimental dataset from a CSV file.
 
@@ -270,10 +243,10 @@ class ExperimentFileRegistration(FileRegistration):
 
         Returns
         -------
-        ExperimentFileRegistrationResult
+        SingleRegistrationResult
             The result of registration.
         """
-        result = ExperimentFileRegistrationResult(0)
+        result = SingleRegistrationResult(0)
         if metadata.get('name', '') == '':
             result.message = 'missing dataset name'
             return result

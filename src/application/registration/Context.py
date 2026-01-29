@@ -15,35 +15,8 @@ from model.context.ContextFactory import BaseContextFactory
 from model.context.ContextRepository import BaseContextRepository
 from .File import FileRegistration
 from .Registration import BaseMetadataEntry
-from .Result import BaseRegistrationResult
+from .Result import SingleRegistrationResult
 
-
-class ContextsRegistrationResult(BaseRegistrationResult):
-    """
-    The container class for contexts registration result.
-    """
-    def __init__(self, IDs: list[int], successful = False, message = ''):
-        """
-        Initialize a ContextsRegistrationResult object.
-
-        Parameters
-        ----------
-        ID : int
-            An integer representing the identity of the registered context, 
-            required when retrieving them from the database.
-        successful : bool, optional
-            Whether the registration succeeded.
-            The default is False.
-        message : str, optional
-            A string containing additional information about the registration.
-            The default is an empty string.
-
-        Returns
-        -------
-        None.
-        """
-        super().__init__(successful = successful, message = message)
-        self.IDs = IDs
 
 class ContextFileRegistration(FileRegistration):
     """
@@ -118,12 +91,13 @@ class ContextFileRegistration(FileRegistration):
             ]
         return entries
     
-    def registerFiles(self, formatName: str, filenames: list[str], 
-                      metadata: dict[int, object]) -> ContextsRegistrationResult:
+    def registerFileCombination(self, formatName: str, filenames: list[str], 
+                                metadata: dict[int, object]) \
+                               -> SingleRegistrationResult:
         """
         Overrides FileRegistration.registerFiles()
         """
-        result = ContextsRegistrationResult(0)
+        result = SingleRegistrationResult(0)
         
         if not self.validMetadata(metadata, formatName):
             return result
@@ -137,7 +111,7 @@ class ContextFileRegistration(FileRegistration):
     
     def registerSequenceFile(self, filename: str, fileFormat: str, 
                              metadata: dict[str, object]) \
-                            -> ContextsRegistrationResult:
+                            -> SingleRegistrationResult:
         """
         Register a genetic context from a sequence file.
 
@@ -154,10 +128,10 @@ class ContextFileRegistration(FileRegistration):
 
         Returns
         -------
-        ExperimentFileRegistrationResult
+        SingleRegistrationResult
             The result of registration.
         """
-        result = ContextsRegistrationResult(0)
+        result = SingleRegistrationResult(0)
         if metadata.get('host', '') == '':
             result.message = 'missing host name'
             return result
@@ -182,7 +156,7 @@ class ContextFileRegistration(FileRegistration):
         
         # Deposit the genetic context into repository
         ID = self.repository.deposit(context)
-        result.IDs = [ID]
+        result.IDs = ID
         
         result.setSuccessful()
         return result

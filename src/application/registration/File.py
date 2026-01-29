@@ -6,7 +6,7 @@ Created on Sat Aug  9 16:26:31 2025
 """
 
 from .Registration import BaseRegistration
-from .Result import BaseRegistrationResult
+from .Result import SingleRegistrationResult, MultipleRegistrationResult
 
 
 class FileRegistration(BaseRegistration):
@@ -42,10 +42,65 @@ class FileRegistration(BaseRegistration):
         """
         raise NotImplementedError(self.defaultSuffix)
     
-    def registerFiles(self, formatName: str, filenames: list[str], 
-                      metadata: dict[int, object]) -> BaseRegistrationResult:
+    def registerFile(self, formatName: str, filename: str, 
+                     metadata: dict[int, object]) -> SingleRegistrationResult:
         """
-        Register multiple files.
+        Register a single file.
+
+        Parameters
+        ----------
+        formatName : str
+            A string indicating the format of the combination.
+        filename : st
+            A path pointing to the file to register.
+        metadata : dict[str, object]
+            A dictionary of key-value pairs representing IDs and values of 
+            the required meta-information about the file. The length of 
+            **metadata** equals to the number of metadata entries for 
+            the file combination.
+
+        Returns
+        -------
+        SingleRegistrationResult
+            The result of registration.
+        """
+        if len(self.defaultSuffixes(formatName)) != 1:
+            return SingleRegistrationResult(0, 
+                                            'single file not supported for '
+                                            'the file format "{}"'.
+                                            format(formatName))
+        return self.registerFileCombination(formatName, [filename], metadata)
+
+    def registerFileCombination(self, formatName: str, filenames: list[str], 
+                                metadata: dict[int, object]) \
+                               -> SingleRegistrationResult:
+        """
+        Register a combination of files (potentially of different file format).
+
+        Parameters
+        ----------
+        formatName : str
+            A string indicating the format of the combination.
+        filenames : str[str]
+            A list of paths pointing to the files to register.
+        metadata : dict[str, object]
+            A dictionary of key-value pairs representing IDs and values of 
+            the required meta-information about the file. The length of 
+            **metadata** equals to the number of metadata entries for 
+            the file combination.
+
+        Returns
+        -------
+        SingleRegistrationResult
+            The result of registration.
+        """
+        raise NotImplementedError(self.registerFileCombination)
+
+    def registerFiles(self, formatName: str, filenames: list[str], 
+                      metadataList: list[dict[int, object]]) \
+                     -> MultipleRegistrationResult:
+        """
+        Register multiple files of a same format.
 
         Parameters
         ----------
@@ -53,13 +108,35 @@ class FileRegistration(BaseRegistration):
             A string indicating the file format.
         filenames : str[str]
             A list of paths pointing to the files to register.
-        metadata : dict[str, object]
-            A dictionary of key-value pairs representing IDs and values of 
-            the required meta-information about the file.
+        metadataList : list[dict[str, object]]
+            A list of dictionaries of key-value pairs representing IDs and 
+            values of the required meta-information about each file. 
+            The length of the list equals to the length of **filenames**, 
+            and the length of each dictionary equals to the number of metadata 
+            entries for each file.
 
         Returns
         -------
-        BaseRegistrationResult
+        MultipleRegistrationResult
             The result of registration.
         """
-        raise NotImplementedError(self.registerFiles)
+        if len(self.defaultSuffixes(formatName)) != 1:
+            return MultipleRegistrationResult([], 
+                                              message = 
+                                              'multiple files not supported '
+                                              'for the file format "{}"'.
+                                              format(formatName))
+        
+        result = MultipleRegistrationResult([])
+        
+        IDs = []
+        for filename, metadata in zip(filenames, metadataList):
+            partialResult = self.registerFile(formatName, filename, metadata)
+            if partialResult.successful:
+                IDs.append(partialResult.ID)
+            else:
+                return result
+        
+        result.IDs = IDs
+        result.setSuccessful()
+        return result

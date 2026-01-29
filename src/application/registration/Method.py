@@ -12,35 +12,8 @@ from model.method.MethodException import MethodNotFoundException
 from model.method.MethodFactory import BaseMethodFactory
 from model.method.MethodRepository import BaseMethodRepository
 from .Registration import BaseMetadataEntry, BaseRegistration
-from .Result import BaseRegistrationResult
+from .Result import SingleRegistrationResult
 
-
-class MethodRegistrationResult(BaseRegistrationResult):
-    """
-    The container class for method file registration result.
-    """
-    def __init__(self, ID: int, successful = False, message = ''):
-        """
-        Initialize a MethodRegistrationResult object.
-
-        Parameters
-        ----------
-        ID : int
-            An integer representing the identity of the registered method, 
-            required when retrieving them from the database.
-        successful : bool, optional
-            Whether the registration succeeded.
-            The default is False.
-        message : str, optional
-            A string containing additional information about the registration.
-            The default is an empty string.
-
-        Returns
-        -------
-        None.
-        """
-        super().__init__(successful = successful, message = message)
-        self.ID = ID
 
 class MethodRegistration(BaseRegistration):
     """
@@ -78,7 +51,7 @@ class MethodRegistration(BaseRegistration):
     
     def registerOperations(self, metadata: dict[str, object], 
                            stepNames: list[str], stepDescriptions: list[str]) \
-                          -> MethodRegistrationResult:
+                          -> SingleRegistrationResult:
         """
         Register an experimental method by its operating steps.
 
@@ -95,10 +68,10 @@ class MethodRegistration(BaseRegistration):
 
         Returns
         -------
-        MethodRegistrationResult
+        SingleRegistrationResult
             The result of registration.
         """
-        result = MethodRegistrationResult(0)
+        result = SingleRegistrationResult(0)
         if not self.validMetadata(metadata, ''):
             return result
         

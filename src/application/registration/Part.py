@@ -15,35 +15,8 @@ from model.part.PartFactory import BasePartFactory
 from model.part.PartRepository import BasePartRepository
 from .File import FileRegistration
 from .Registration import BaseMetadataEntry
-from .Result import BaseRegistrationResult
+from .Result import SingleRegistrationResult, MultipleRegistrationResult
 
-
-class PartsRegistrationResult(BaseRegistrationResult):
-    """
-    The container class for parts registration result.
-    """
-    def __init__(self, IDs: list[int], successful = False, message = ''):
-        """
-        Initialize a PartsRegistrationResult object.
-
-        Parameters
-        ----------
-        ID : int
-            An integer representing the identity of the registered part, 
-            required when retrieving them from the database.
-        successful : bool, optional
-            Whether the registration succeeded.
-            The default is False.
-        message : str, optional
-            A string containing additional information about the registration.
-            The default is an empty string.
-
-        Returns
-        -------
-        None.
-        """
-        super().__init__(successful = successful, message = message)
-        self.IDs = IDs
 
 class PartRegistration:
     """
@@ -72,7 +45,7 @@ class PartRegistration:
                           insertStartPositions: list[int] = None, 
                           insertStopPositions: list[int] = None, 
                           referenceIDs: list[str] = None) \
-                         -> PartsRegistrationResult:
+                         -> MultipleRegistrationResult:
         """
         Register a list of genetic parts by their sequences.
 
@@ -112,7 +85,7 @@ class PartRegistration:
         PartsRegistrationResult
             The result of registration.
         """
-        result = PartsRegistrationResult(0)
+        result = MultipleRegistrationResult([])
         if functionality not in BasePartFactory.availableFunctionality():
             result.message = 'invalid part functionliaty'
             return result
@@ -207,12 +180,13 @@ class PartFileRegistration(FileRegistration):
             ]
         return entries
     
-    def registerFiles(self, formatName: str, filenames: list[str], 
-                      metadata: dict[int, object]) -> PartsRegistrationResult:
+    def registerFileCombination(self, formatName: str, filenames: list[str], 
+                                metadata: dict[int, object]) \
+                               -> SingleRegistrationResult:
         """
-        Overrides FileRegistration.registerFiles()
+        Overrides FileRegistration.registerFileCombination()
         """
-        result = PartsRegistrationResult(0)
+        result = SingleRegistrationResult(0)
         
         if not self.validMetadata(metadata, formatName):
             return result
@@ -226,7 +200,7 @@ class PartFileRegistration(FileRegistration):
     
     def registerSequenceFile(self, filename: str, fileFormat: str, 
                              metadata: dict[str, object]) \
-                            -> PartsRegistrationResult:
+                            -> SingleRegistrationResult:
         """
         Register a genetic part from a sequence file.
 
@@ -243,10 +217,10 @@ class PartFileRegistration(FileRegistration):
 
         Returns
         -------
-        ExperimentFileRegistrationResult
+        SingleRegistrationResult
             The result of registration.
         """
-        result = PartsRegistrationResult(0)
+        result = SingleRegistrationResult(0)
         if metadata.get('name', '') == '':
             result.message = 'missing part name'
             return result
@@ -274,7 +248,7 @@ class PartFileRegistration(FileRegistration):
         
         # Deposit the genetic part into repository
         ID = self.repository.deposit(part)
-        result.IDs = [ID]
+        result.ID = ID
         
         result.setSuccessful()
         return result

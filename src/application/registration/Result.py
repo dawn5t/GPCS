@@ -79,3 +79,57 @@ class BaseRegistrationResult:
         None.
         """
         self.message = message
+
+class SingleRegistrationResult(BaseRegistrationResult):
+    """
+    The container class holding the registration result for a single item.
+    """
+    def __init__(self, ID: int, successful = False, message = ''):
+        """
+        Initialize a SingleRegistrationResult object.
+
+        Parameters
+        ----------
+        ID : int
+            An integer representing the identity of the registered item, 
+            required when retrieving it from the database.
+        successful : bool, optional
+            Whether the registration succeeded.
+            The default is False.
+        message : str, optional
+            A string containing additional information about the registration.
+            The default is an empty string.
+        
+        Returns
+        -------
+        None.
+        """
+        super().__init__(successful, message)
+        self.ID = ID
+
+class MultipleRegistrationResult(BaseRegistrationResult):
+    """
+    The container class holding the registration result for multiple items.
+    """
+    def __init__(self, IDs: list[int], successful = False, message = ''):
+        """
+        Initialize a SingleRegistrationResult object.
+
+        Parameters
+        ----------
+        IDs : list[int]
+            A list of integers representing the identity of each registered 
+            item, required when retrieving them from the database.
+        successful : bool, optional
+            Whether the registration succeeded.
+            The default is False.
+        message : str, optional
+            A string containing additional information about the registration.
+            The default is an empty string.
+        
+        Returns
+        -------
+        None.
+        """
+        super().__init__(successful, message)
+        self.IDs = IDs
