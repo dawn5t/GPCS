@@ -242,6 +242,8 @@ class BaseContextFactory:
         subunits = [X.unit for X in contexts]
         unit = BaseUnitFactory.createFromMultipleUnit(subunits, name)
         
+        if len(name) == 0:
+            name = unit.name
         if contextType == 'replication':
             return ReplicationalContext(0, host, unit, name, references)
         elif contextType == 'transcription':

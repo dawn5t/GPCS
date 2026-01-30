@@ -69,7 +69,7 @@ class ContextFileRegistration(FileRegistration):
         if formatName == 'Genbank' or formatName == 'Snapgene':
             entries += [
                 BaseMetadataEntry(2, 'name',  _('context name'), 
-                                  str, False, ''), 
+                                  str, True, ''), 
                 BaseMetadataEntry(3, 'type', _('context type'), 
                                   str, False, 'replication'), 
                 BaseMetadataEntry(4, 'startFeature', 
@@ -132,6 +132,9 @@ class ContextFileRegistration(FileRegistration):
             The result of registration.
         """
         result = SingleRegistrationResult(0)
+        if metadata.get('name', '') == '':
+            result.message = 'missing context name'
+            return result
         if metadata.get('host', '') == '':
             result.message = 'missing host name'
             return result
