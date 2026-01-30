@@ -51,9 +51,9 @@ class ContextFileRegistration(FileRegistration):
         Overrides FileRegistration.defaultSuffixes()
         """
         if formatName == 'Genbank':
-            return ['.gb']
+            return ['.gb', self.repeatedFileSuffix]
         elif formatName == 'Snapgene':
-            return ['.dna']
+            return ['.dna', self.repeatedFileSuffix]
         else:
             return []
     
@@ -104,22 +104,22 @@ class ContextFileRegistration(FileRegistration):
         
         matchedMetadata = self.parseMetadata(metadata, formatName)
         if formatName in ('Genbank', 'Snapgene') and len(filenames) > 0:
-            result = self.registerSequenceFile(filenames[0], formatName, 
-                                               matchedMetadata)
+            result = self.registerSequenceFiles(filenames, formatName, 
+                                                matchedMetadata)
         
         return result
     
-    def registerSequenceFile(self, filename: str, fileFormat: str, 
-                             metadata: dict[str, object]) \
-                            -> SingleRegistrationResult:
+    def registerSequenceFiles(self, filenames: list[str], fileFormat: str, 
+                              metadata: dict[str, object]) \
+                             -> SingleRegistrationResult:
         """
-        Register a genetic context from a sequence file.
+        Register a genetic context from one or multiple sequence files.
 
         Parameters
         ----------
-        filename : str
-            The path to a sequence file containing the sequence and 
-            annotations of a genetic context.
+        filenames : list[str]
+            A list of paths to the sequence files, each containing 
+            the sequence and annotations of a genetic context.
         fileFormat : str
             The format of the sequence file.
         metadata : dict[str, object]
@@ -148,8 +148,8 @@ class ContextFileRegistration(FileRegistration):
         
         # Create a new context
         context = \
-            BaseContextFactory.createFromSequenceFile(
-                filename, fileFormat.lower(), metadata['type'], 
+            BaseContextFactory.createFromSequenceFiles(
+                filenames, fileFormat.lower(), metadata['type'], 
                 metadata['host'], metadata['name'],
                 metadata['startFeature'], metadata['stopFeature'], 
                 metadata['qualifierKey'], references)

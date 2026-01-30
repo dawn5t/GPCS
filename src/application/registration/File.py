@@ -13,6 +13,8 @@ class FileRegistration(BaseRegistration):
     """
     The mixin service class for registering new files
     """
+    repeatedFileSuffix = '...'
+    
     def availableFormat(self) -> list:
         """
         Get acceptable format of input file(s)
@@ -64,7 +66,8 @@ class FileRegistration(BaseRegistration):
         SingleRegistrationResult
             The result of registration.
         """
-        if len(self.defaultSuffixes(formatName)) != 1:
+        if len(X for X in self.defaultSuffixes(formatName) 
+               if X != self.repeatedFileSuffix) != 1:
             return SingleRegistrationResult(0, 
                                             'single file not supported for '
                                             'the file format "{}"'.
@@ -120,7 +123,8 @@ class FileRegistration(BaseRegistration):
         MultipleRegistrationResult
             The result of registration.
         """
-        if len(self.defaultSuffixes(formatName)) != 1:
+        if len(X for X in self.defaultSuffixes(formatName) 
+               if X != self.repeatedFileSuffix) != 1:
             return MultipleRegistrationResult([], 
                                               message = 
                                               'multiple files not supported '

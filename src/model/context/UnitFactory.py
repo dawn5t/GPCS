@@ -106,6 +106,43 @@ class BaseUnitFactory:
             dataFile.write(json.dumps(unit.toDict()))
     
     @staticmethod
+    def createFromMultipleUnit(units: list[BaseUnit], name: str = '', 
+                               unitType: str = None) -> BaseUnit:
+        """
+        Create a BaseUnit object from multiple controller units.
+
+        Parameters
+        ----------
+        units : list[BaseUnit]
+            A list of BaseUnit objects to merge into a single unit
+        name : str, optional
+            A string representing the name of the new unit.
+            The default is an empty string, i.e. the name shall be 
+            automatically determined from its components.
+            The default is None.
+        unitType : str or NoneType, optional
+            A string representing the type of the new unit, or None if 
+            the type shall be automatically determined from its components.
+            The default is None.
+
+        Returns
+        -------
+        BaseUnit
+            A new BaseUnit object containing **units** as its children.
+        """
+        name = '-'.join(X.name for X in units 
+                        if X is not None and len(X.name) > 0)
+        unitTypes = set(X.unitType for X in units)
+        if unitType is None:
+            unitType = next(iter(X for X in 
+                                 ('replication','transcription','translation')
+                                 if X in unitTypes), '')
+        references = ReferenceList([Y for X in units for Y in X.references])
+        newUnit = BaseUnit(name, 'replication', references)
+        newUnit.children = units
+        return newUnit
+    
+    @staticmethod
     def createFromSequenceFeature(feature: SequenceFeature, parentType: str, 
                                   qualifierKey: str = 'label') -> BaseUnit:
         """

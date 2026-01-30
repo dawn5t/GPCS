@@ -176,3 +176,77 @@ class BaseContextFactory:
             return TranslationalContext(0, host, unit, name, references)
         else:
             return BaseContext(0, contextType, host, name, references, unit)
+    
+    @staticmethod
+    def createFromSequenceFiles(filenames: list[str], fileType: str, 
+                                contextType: str, host: str, 
+                                name: str = '', startFeature: str = '', 
+                                stopFeature: str = '', 
+                                qualifierKey: str = 'label', 
+                                references: ReferenceList = None) \
+                                -> BaseContext:
+        """
+        Create a BaseContext object from one or multiple sequence files.
+
+        Parameters
+        ----------
+        filenames : str
+            A list of strings representing the path to one or multiple 
+            sequence files, each containing a gene sequence and its 
+            annotations (qualifiers).
+        fileType : str
+            A string of either "genbank" or "snapgene", indicating the type 
+            of all sequence files.
+        contextType : str
+            A string indicating the type of the context to register.
+        host : str
+            The name of the species that provide the context.
+        name : str, optional
+            The name of the context to register.
+            The default is an empty string, i.e. try to determine the context 
+            name from the sequence files.
+        startFeature : str, optional
+            The name of the feature at the beginning of the context, as 
+            specified by the value of qualifiers associated with the feature.
+            The default is an empty string, i.e. the context begins at 
+            the beginning of the first sequence in the sequence file.
+        stopFeature : str, optional
+            The name of the feature at the end of the context, as 
+            specified by the value of qualifiers associated with the feature.
+            The default is an empty string, i.e. the context ends at the end 
+            of the first sequence in the sequence file.
+        qualifierKey : str, optional
+            The key of the qualifier associated with the features in 
+            the sequence file.
+            The default is "label".
+        references : ReferenceList or NoneType, optional
+            A list of references to the context, or None if no known reference.
+            The default is None.
+
+        Returns
+        -------
+        BaseContext
+            A new BaseContext object.
+        """
+        if len(filenames) == 1:
+            return BaseContextFactory.createFromSequenceFile(
+                filenames[0], fileType, contextType, host, name, 
+                startFeature, stopFeature, qualifierKey, references)
+        
+        contexts = [BaseContextFactory.
+                    createFromSequenceFile(X, fileType, contextType, host, 
+                                           startFeature = startFeature, 
+                                           stopFeature = stopFeature, 
+                                           qualifierKey = qualifierKey) 
+                    for X in filenames]
+        subunits = [X.unit for X in contexts]
+        unit = BaseUnitFactory.createFromMultipleUnit(subunits, name)
+        
+        if contextType == 'replication':
+            return ReplicationalContext(0, host, unit, name, references)
+        elif contextType == 'transcription':
+            return TranscriptionalContext(0, host, unit, name, references)
+        elif contextType == 'translation':
+            return TranslationalContext(0, host, unit, name, references)
+        else:
+            return BaseContext(0, contextType, host, name, references, unit)
