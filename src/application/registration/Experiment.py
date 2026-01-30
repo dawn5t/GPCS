@@ -9,8 +9,6 @@ from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import \
     ContextDB, ExperimentDB, PartDB
 from infrastructure.localization.Translation import BaseTranslation
-from infrastructure.reference.ReferenceCollection import ReferenceList
-from infrastructure.reference.ReferenceFactory import BaseReferenceFactory
 from model.context.ContextRepository import BaseContextRepository
 from model.experiment.ExperimentException import ExperimentNotFoundException
 from model.experiment.ExperimentRepository import BaseExperimentRepository
@@ -154,22 +152,25 @@ class ExperimentFileRegistration(FileRegistration):
             return result
         
         matchedMetadata = self.parseMetadata(metadata, formatName)
-        if formatName == 'XTSV' and len(filenames) > 0:
-            result = self.registerXTSV(filenames[0], matchedMetadata)
-        elif formatName == 'CSV' and len(filenames) > 0:
-            result = self.registerCSV(filenames[0], matchedMetadata)
+        if formatName in ('CSV', 'XTSV') and len(filenames) > 0:
+            result = self.registerTabularFile(filenames[0], formatName, 
+                                              matchedMetadata)
         
         return result
     
-    def registerXTSV(self, xtsvFilename: str, metadata: dict[str, object]) \
-                    -> SingleRegistrationResult:
+    def registerTabularFile(self, filename: str, fileFormat: str, 
+                            metadata: dict[str, object]) \
+                           -> SingleRegistrationResult:
         """
-        Register an experimental dataset from an XTSV file.
+        Register an experimental dataset from a tabular file.
 
         Parameters
         ----------
-        xtsvFilename : str
-            The path to an XTSV file holding the experimental dataset.
+        filename : str
+            The path to a tabular file holding the experimental dataset.
+        fileFormat : str
+            A string of either 'CSV' or 'XTSV' indicating the specific type of 
+            the file holding the experimental dataset.
         metadata : dict[str, object]
             A dict of key-value pairs representing IDs and values of 
             the required meta-information about the file.
@@ -179,26 +180,27 @@ class ExperimentFileRegistration(FileRegistration):
         SingleRegistrationResult
             The result of registration.
         """
+        _ = BaseTranslation(self.config.localizationOption).getTranslator()
+        
         result = SingleRegistrationResult(0)
         if metadata.get('name', '') == '':
-            result.message = 'missing dataset name'
+            result.message = _('missing dataset name')
             return result
-        if metadata.get('targetSections', '') == '':
-            result.message = 'missing experimental targets in the XTSV file'
+        if fileFormat == 'CSV' and metadata.get('targetColumns', '') == '' or \
+           fileFormat == 'XTSV' and metadata.get('targetSections', '') == '':
+            result.message = _('missing experimental targets in the file')
             return result
-        if metadata.get('contextIdSection', '') == '':
-            result.message = 'missing context identities in the XTSV file'
+        if fileFormat == 'CSV' and metadata.get('contextIdColumn','') == '' or\
+           fileFormat == 'XTSV' and metadata.get('contextIdSection', '') == '':
+            result.message = _('missing context identities in the file')
             return result
         
         # Resolve the reference
-        referenceID = metadata.get('referenceID', '')
-        if len(referenceID) > 0:
-            references = ReferenceList([BaseReferenceFactory.
-                                        createFromString(referenceID, 
-                                                         self.config.
-                                                         referenceOption)])
-        else:
-            references = None
+        try:
+            references = self.parseReferences(metadata.get('referenceID', ''))
+        except Exception as e:
+            result.message = _('invalid reference: {}').format(e)
+            return result
         
         # Create a new experiment dataset
         factory = BaseExperimentFactory()
@@ -206,82 +208,32 @@ class ExperimentFileRegistration(FileRegistration):
             factory.setPartMapper(self.partRepository)
         if metadata['contextIdByName']:
             factory.setContextMapper(self.contextRepository)
-        experiment = factory.createFromXtsvFile(xtsvFilename, 
-                                                metadata['targetSections'], 
-                                                metadata['conditionSections'], 
-                                                metadata['globalSections'], 
-                                                metadata['partIdSections'], 
-                                                metadata['contextIdSection'], 
-                                                metadata['sampleIdSection'], 
-                                                references)
-        
-        # Complete the rest meta-information for the dataset
-        experiment.name = metadata['name']
-        experiment.date = metadata['date']
-        experiment.author = metadata['author']
-        experiment.methodID = metadata['methodID']
-        
-        # Deposit the experiment dataset into repository
-        ID = self.repository.deposit(experiment)
-        result.ID = ID
-        
-        result.setSuccessful()
-        return result
-    
-    def registerCSV(self, csvFilename: str, metadata: dict[str, object]) \
-                   -> SingleRegistrationResult:
-        """
-        Register an experimental dataset from a CSV file.
-
-        Parameters
-        ----------
-        csvFilename : str
-            The path to a CSV file holding the experimental dataset.
-        metadata : dict[str, object]
-            A dict of key-value pairs representing IDs and values of 
-            the required meta-information about the file.
-
-        Returns
-        -------
-        SingleRegistrationResult
-            The result of registration.
-        """
-        result = SingleRegistrationResult(0)
-        if metadata.get('name', '') == '':
-            result.message = 'missing dataset name'
-            return result
-        if metadata.get('targetColumns', '') == '':
-            result.message = 'missing experimental targets in the CSV file'
-            return result
-        if metadata.get('contextIdColumn', '') == '':
-            result.message = 'missing context identities in the CSV file'
-            return result
-        
-        # Resolve the reference
-        referenceID = metadata.get('referenceID', '')
-        if len(referenceID) > 0:
-            references = ReferenceList([BaseReferenceFactory.
-                                        createFromString(referenceID, 
-                                                         self.config.
-                                                         referenceOption)])
-        else:
-            references = None
-        
-        # Create a new experiment dataset
-        factory = BaseExperimentFactory()
-        if metadata['partIdByName']:
-            factory.setPartMapper(self.partRepository)
-        if metadata['contextIdByName']:
-            factory.setContextMapper(self.contextRepository)
-        experiment = factory.createFromCsvFile(csvFilename, 
-                                               metadata['targetColumns'], 
-                                               metadata['conditionColumns'], 
-                                               metadata['globalColumns'], 
-                                               metadata['partIdColumns'], 
-                                               metadata['contextIdColumn'], 
-                                               metadata['recordIdColumn'], 
-                                               metadata['sampleIdColumn'], 
+        try:
+            if fileFormat == 'CSV':
+                experiment = \
+                    factory.createFromCsvFile(filename, 
+                                              metadata['targetColumns'], 
+                                              metadata['conditionColumns'], 
+                                              metadata['globalColumns'], 
+                                              metadata['partIdColumns'], 
+                                              metadata['contextIdColumn'], 
+                                              metadata['recordIdColumn'], 
+                                              metadata['sampleIdColumn'], 
+                                              references)
+            else:
+                experiment = \
+                    factory.createFromXtsvFile(filename, 
+                                               metadata['targetSections'], 
+                                               metadata['conditionSections'], 
+                                               metadata['globalSections'], 
+                                               metadata['partIdSections'], 
+                                               metadata['contextIdSection'], 
+                                               metadata['sampleIdSection'], 
                                                references)
+                
+        except Exception as e:
+            result.message = _('experiment creation failed: {}').format(e)
+            return result
         
         # Complete the rest meta-information for the dataset
         experiment.name = metadata['name']

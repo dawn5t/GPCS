@@ -5,6 +5,10 @@ Created on Mon Jan 26 17:17:20 2026
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from infrastructure.config.Service import BaseServiceConfig
+from infrastructure.reference.ReferenceCollection import ReferenceList
+from infrastructure.reference.ReferenceFactory import BaseReferenceFactory
+
 
 class BaseMetadataEntry:
     """
@@ -46,6 +50,22 @@ class BaseRegistration:
     """
     The base class for registration services.
     """
+    def __init__(self, config: BaseServiceConfig = None):
+        """
+        Initialize a BaseRegistration object.
+
+        Parameters
+        ----------
+        config : BaseServiceConfig, optional
+            An instance of the service configuration.
+            The default is None, i.e. use the default configuration.
+
+        Returns
+        -------
+        None.
+        """
+        self.config = config or BaseServiceConfig()
+    
     def metadata(self, formatName: str) -> list[BaseMetadataEntry]:
         """
         Get information about the metadata required for registering a file.
@@ -111,3 +131,24 @@ class BaseRegistration:
         metadataEntries = self.metadata(formatName)
         return all((ID == X.ID for X in metadataEntries) 
                    for ID in metadata.keys())
+    
+    def parseReferences(self, referenceString: str) -> ReferenceList:
+        """
+        Parse a string as a collection of references.
+
+        Parameters
+        ----------
+        referenceString : str
+            A string representing the identity of a series of references.
+
+        Returns
+        -------
+        ReferenceList or NoneType
+            A ReferenceList object containing the parsed references, or None 
+            if the given reference string is invalid.
+        """
+        if len(referenceString) == 0:
+            return None
+        return ReferenceList([BaseReferenceFactory.
+                              createFromString(referenceString, 
+                                               self.config.referenceOption)])

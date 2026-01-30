@@ -8,8 +8,6 @@ Created on Thu Aug 28 17:20:43 2025
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import PartDB
 from infrastructure.localization.Translation import BaseTranslation
-from infrastructure.reference.ReferenceCollection import ReferenceList
-from infrastructure.reference.ReferenceFactory import BaseReferenceFactory
 from model.part.PartException import PartNotFoundException
 from model.part.PartFactory import BasePartFactory
 from model.part.PartRepository import BasePartRepository
@@ -220,31 +218,34 @@ class PartFileRegistration(FileRegistration):
         SingleRegistrationResult
             The result of registration.
         """
+        _ = BaseTranslation(self.config.localizationOption).getTranslator()
+        
         result = SingleRegistrationResult(0)
         if metadata.get('name', '') == '':
-            result.message = 'missing part name'
+            result.message = _('missing part name')
             return result
         if metadata.get('functionality', '') not in \
            BasePartFactory.availableFunctionality():
-            result.message = 'invalid part functionality'
+            result.message = _('invalid part functionality')
             return result
         
         # Resolve the reference
-        referenceID = metadata.get('referenceID', '')
-        if len(referenceID) > 0:
-            references = ReferenceList([BaseReferenceFactory.
-                                        createFromString(referenceID, 
-                                                         self.config.
-                                                         referenceOption)])
-        else:
-            references = None
+        try:
+            references = self.parseReferences(metadata.get('referenceID', ''))
+        except Exception as e:
+            result.message = _('invalid reference: {}').format(e)
+            return result
         
         # Create a new part
-        part = BasePartFactory.createFromSequenceFile(
-                filename, fileFormat.lower(), metadata['functionality'], 
-                metadata['name'], metadata['qualifierKey'], 
-                metadata['startPosition'], metadata['insertStartPosition'], 
-                metadata['insertStopPosition'], references)
+        try:
+            part = BasePartFactory.createFromSequenceFile(
+                    filename, fileFormat.lower(), metadata['functionality'], 
+                    metadata['name'], metadata['qualifierKey'], 
+                    metadata['startPosition'], metadata['insertStartPosition'],
+                    metadata['insertStopPosition'], references)
+        except Exception as e:
+            result.message = _('part creation failed: {}').format(e)
+            return result
         
         # Deposit the genetic part into repository
         ID = self.repository.deposit(part)

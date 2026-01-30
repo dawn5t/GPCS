@@ -8,8 +8,6 @@ Created on Mon Sep 15 21:16:48 2025
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ContextDB
 from infrastructure.localization.Translation import BaseTranslation
-from infrastructure.reference.ReferenceCollection import ReferenceList
-from infrastructure.reference.ReferenceFactory import BaseReferenceFactory
 from model.context.ContextException import ContextNotFoundException
 from model.context.ContextFactory import BaseContextFactory
 from model.context.ContextRepository import BaseContextRepository
@@ -131,31 +129,34 @@ class ContextFileRegistration(FileRegistration):
         SingleRegistrationResult
             The result of registration.
         """
+        _ = BaseTranslation(self.config.localizationOption).getTranslator()
+        
         result = SingleRegistrationResult(0)
         if metadata.get('name', '') == '':
-            result.message = 'missing context name'
+            result.message = _('missing context name')
             return result
         if metadata.get('host', '') == '':
-            result.message = 'missing host name'
+            result.message = _('missing host name')
             return result
         
         # Parse the reference
-        referenceID = metadata.get('referenceID', '')
-        if len(referenceID) > 0:
-            references = ReferenceList([BaseReferenceFactory.
-                                        createFromString(referenceID, 
-                                                         self.config.
-                                                         referenceOption)])
-        else:
-            references = None
+        try:
+            references = self.parseReferences(metadata.get('referenceID', ''))
+        except Exception as e:
+            result.message = _('invalid reference: {}').format(e)
+            return result
         
         # Create a new context
-        context = \
-            BaseContextFactory.createFromSequenceFiles(
-                filenames, fileFormat.lower(), metadata['type'], 
-                metadata['host'], metadata['name'],
-                metadata['startFeature'], metadata['stopFeature'], 
-                metadata['qualifierKey'], references)
+        try:
+            context = \
+                BaseContextFactory.createFromSequenceFiles(
+                    filenames, fileFormat.lower(), metadata['type'], 
+                    metadata['host'], metadata['name'],
+                    metadata['startFeature'], metadata['stopFeature'], 
+                    metadata['qualifierKey'], references)
+        except Exception as e:
+            result.message = _('context creation failed: {}').format(e)
+            return result
         
         # Deposit the genetic context into repository
         ID = self.repository.deposit(context)

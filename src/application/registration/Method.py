@@ -71,18 +71,25 @@ class MethodRegistration(BaseRegistration):
         SingleRegistrationResult
             The result of registration.
         """
+        _ = BaseTranslation(self.config.localizationOption).getTranslator()
+        
         result = SingleRegistrationResult(0)
         if not self.validMetadata(metadata, ''):
             return result
         
         metadata = self.parseMetadata(metadata, '')
         if metadata.get('name', '') == '':
-            result.message = 'missing method name'
+            result.message = _('missing method name')
             return result
         
         # Create a new method
-        method = BaseMethodFactory.createFromOperatingSteps(stepNames, 
-                                                            stepDescriptions)
+        try:
+            method = \
+                BaseMethodFactory.createFromOperatingSteps(stepNames, 
+                                                           stepDescriptions)
+        except Exception as e:
+            result.message = _('method creation failed: {}').format(e)
+            return result
         
         # Complete the rest meta-information for the method
         method.name = metadata['name']
