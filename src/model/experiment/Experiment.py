@@ -52,7 +52,7 @@ class BaseExperiment:
         self.author = author
         self.globalEnvironment = globalEnvironment or BaseEnvironment()
         self.methodID = methodID
-        self.records: dict[str, BaseMeasurement] = dict()
+        self.records: list[BaseMeasurement] = list()
         self.references = references or ReferenceList()
     
     def addRecord(self, record: BaseMeasurement):
@@ -68,9 +68,9 @@ class BaseExperiment:
         -------
         None.
         """
-        if record.ID in self.records:
+        if any(X.ID == record.ID for X in self.records):
             raise RecordIdDuplicatedException(self.ID, record.ID)
-        self.records[record.ID] = record
+        self.records.append(record)
     
     def associatedContext(self) -> list[int]:
         """
@@ -81,7 +81,7 @@ class BaseExperiment:
         list[int]
             The identity of all contexts associated with the experiment.
         """
-        contextIDs = [X.gene.contextID for X in self.records.values() 
+        contextIDs = [X.gene.contextID for X in self.records 
                       if X.gene is not None]
         return sorted(set(contextIDs), key = lambda X: contextIDs.index(X))
     
@@ -94,6 +94,6 @@ class BaseExperiment:
         list[int]
             The identity of all genetic parts associated with the experiment.
         """
-        partIDs = [Y for X in self.records.values() if X.gene is not None 
+        partIDs = [Y for X in self.records if X.gene is not None 
                    for Y in X.gene.partIDs]
         return sorted(set(partIDs), key = lambda X: partIDs.index(X))

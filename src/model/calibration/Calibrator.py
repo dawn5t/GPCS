@@ -38,7 +38,7 @@ class BaseCalibrator:
         list[BaseMeasurement]
             The filtered measurements associated with the given part.
         """
-        return [Y for X in experiments for Y in X.records.values() 
+        return [Y for X in experiments for Y in X.records 
                 if Y.gene is not None and part.ID in Y.gene.partIDs]
     
     def calibrate(self, part: BasePart, experiments: list[BaseExperiment]):

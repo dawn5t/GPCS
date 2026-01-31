@@ -278,14 +278,13 @@ class ExperimentQuery:
         experiment = self.repository.retrieveByID(ID)
         globalEnvironment = [Measure(X.name, X.value, X.unit) 
                              for X in experiment.globalEnvironment]
-        records = [RecordView(ID, X.result.name, X.result.value, 
+        records = [RecordView(X.ID, X.result.name, X.result.value, 
                               X.result.unit, X.sampleID, 
                               None if X.gene is None else X.gene.contextID, 
                               [] if X.gene is None else sorted(X.gene.partIDs),
                               [Measure(Y.name, Y.value, Y.unit) 
                                for Y in X.environment]) 
-                   for ID, X in experiment.records.items()]
-        records = sorted(records, key = lambda X: str(X.sampleID))
+                   for X in experiment.records]
         referenceResolver = DatabaseReferenceResolver(self.config.
                                                       referenceOption)
         references = [Reference(X.referenceType, X.ID, X.getNamespace(), 

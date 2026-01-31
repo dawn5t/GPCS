@@ -281,7 +281,7 @@ class BaseExperimentFactory:
         
         experiment = BaseExperiment(0, globalEnvironment = globalEnvironment, 
                                     references = references)
-        experiment.records = {X.ID: X for X in records}
+        experiment.records = records
         return experiment
     
     def createFromXtsvFile(self, xtsvFilename: str, 
@@ -359,5 +359,5 @@ class BaseExperimentFactory:
         
         experiment = BaseExperiment(0, globalEnvironment = globalEnvironment, 
                                     references = references)
-        experiment.records = {X.ID: X for X in records}
+        experiment.records = records
         return experiment

@@ -138,10 +138,10 @@ class BaseExperimentRepository:
                                       (item.ID, item.name, item.date, 
                                        item.author, len(item.records), 
                                        (X.gene.contextID 
-                                        for X in item.records.values() 
+                                        for X in item.records 
                                         if X.gene is not None), 
                                        (Y 
-                                        for X in item.records.values() 
+                                        for X in item.records 
                                         if X.gene is not None
                                         for Y in X.gene.partIDs)))
             if matched:
@@ -201,10 +201,9 @@ class BaseExperimentRepository:
         
         # Read the meaurement results
         resultFilename = os.path.join(dataDir, self.resultFilename)
-        experiment.records = {X.ID: X 
-                              for X in 
-                              BaseMeasurementFactory.createFromFile(
-                                  resultFilename, geneMap, environmentMap)}
+        experiment.records = \
+            BaseMeasurementFactory.createFromFile(resultFilename, geneMap, 
+                                                  environmentMap)
         
         # Read the global environmental conditions
         globalFilename = os.path.join(dataDir, self.globalEnvironmentFilename)
@@ -248,9 +247,9 @@ class BaseExperimentRepository:
         
         # Write the meaurement results
         resultFilename = os.path.join(dataDir, self.resultFilename)
-        measurements = sorted(experiment.records.values(), key = lambda X:X.ID)
         genes, environments = \
-            BaseMeasurementFactory.dumpToDataFile(measurements, resultFilename)
+            BaseMeasurementFactory.dumpToDataFile(experiment.records, 
+                                                  resultFilename)
         
         # Write the associated genes
         geneFilename = os.path.join(dataDir, self.geneFilename)
