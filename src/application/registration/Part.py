@@ -108,29 +108,31 @@ class PartRegistration:
         
         result.setSuccessful()
         return result
-
-class PartFileRegistration(FileRegistration):
-    """
-    The service class for registering genetic parts from files.
-    """
-    def __init__(self, config: BaseServiceConfig = None):
+    
+    def remove(self, ID: int) -> bool:
         """
-        Initialize a PartFileRegistration object.
+        Remove a genetic part of specified ID.
 
         Parameters
         ----------
-        config : BaseServiceConfig, optional
-            An instance of the service configuration.
-            The default is None, i.e. use the default configuration.
+        ID : int
+            The identity of a genetic part to remove.
 
         Returns
         -------
-        None.
+        bool
+            Whether the removal succeded.
         """
-        self.config = config or BaseServiceConfig()
-        self.repository = \
-            BasePartRepository(PartDB(self.config.staticResource))
-    
+        try:
+            self.repository.discard(ID)
+        except PartNotFoundException:
+            return False
+        return True
+
+class PartFileRegistration(PartRegistration, FileRegistration):
+    """
+    The service class for registering genetic parts from files.
+    """
     def availableFormat(self) -> list:
         """
         Overrides FileRegistration.availableFormat()
@@ -253,23 +255,3 @@ class PartFileRegistration(FileRegistration):
         
         result.setSuccessful()
         return result
-    
-    def remove(self, ID: int) -> bool:
-        """
-        Remove a genetic part of specified ID.
-
-        Parameters
-        ----------
-        ID : int
-            The identity of a genetic part to remove.
-
-        Returns
-        -------
-        bool
-            Whether the removal succeded.
-        """
-        try:
-            self.repository.discard(ID)
-        except PartNotFoundException:
-            return False
-        return True
