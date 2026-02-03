@@ -82,7 +82,7 @@ class BasePartFactory:
                                qualifierKey: str = 'label', start: int = 0, 
                                insertStart: int = 0, insertStop: int = None, 
                                references: ReferenceList = None) \
-                              -> list[BasePart]:
+                              -> BasePart:
         """
         Create a BasePart object from a sequence file.
 

@@ -26,7 +26,7 @@ class PartSequenceFactory:
 
         Returns
         -------
-        BaseFunctionality
+        PartSequence
             A new PartSequence object.
         """
         with open(jsonFilename, 'r') as jsonFile:

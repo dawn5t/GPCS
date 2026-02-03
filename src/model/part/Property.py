@@ -71,7 +71,7 @@ class RelativeProperty(BaseProperty):
 
         Returns
         -------
-        BaseProperty
+        RelativeProperty
             A new RelativeProperty object.
         """
         return RelativeProperty(self.name,self.value.clone(),self.referenceID)

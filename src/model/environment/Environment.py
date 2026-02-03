@@ -126,7 +126,7 @@ class BaseEnvironment:
 
         Returns
         -------
-        BaseProperty
+        BaseEnvironment
             A new BaseEnvironment object.
         """
         return BaseEnvironment({X.clone() for X in self.conditions}, self.name)

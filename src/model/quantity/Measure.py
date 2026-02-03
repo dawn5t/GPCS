@@ -64,7 +64,7 @@ class BaseMeasure:
 
         Returns
         -------
-        BaseProperty
+        BaseMeasure
             A new BaseMeasure object.
         """
         return BaseMeasure(self.name, self.value, self.unit)
