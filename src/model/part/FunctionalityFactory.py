@@ -98,6 +98,10 @@ class BaseFunctionalityFactory:
             referenceColumnIndex = columnNames.index('reference')
         else:
             referenceColumnIndex = None
+        if 'method' in columnNames:
+            methodColumnIndex = columnNames.index('method')
+        else:
+            methodColumnIndex = None
         
         propertyData = dataFile.getByRow(1)
         propertyNames = sorted(set(X[propertyColumnIndex] 
@@ -117,6 +121,9 @@ class BaseFunctionalityFactory:
                                                     data[referenceColumnIndex])
                     else:
                         property = BaseProperty(name, measure)
+                    if methodColumnIndex is not None and \
+                       type(data[methodColumnIndex]) == int:
+                        property.methodID = data[methodColumnIndex]
                     if environment not in propertyMap:
                         propertyMap[environment] = PropertyList({property})
                     else:
@@ -145,8 +152,9 @@ class BaseFunctionalityFactory:
         """
         dataFile = open(dataFilename, 'w')
         
-        dataFile.write('property\tname\tvalue\tunit\treference\tconditions\n')
-        dataFile.write('\n'.join('{}\t{}\t{}\t{}\t{}\t{}'.
+        dataFile.write('property\tname\tvalue\tunit\treference\t'
+                       'method\tconditions\n')
+        dataFile.write('\n'.join('{}\t{}\t{}\t{}\t{}\t{}\t{}'.
                                  format(name, 
                                         property.value.name, 
                                         property.value.value, 
@@ -155,6 +163,7 @@ class BaseFunctionalityFactory:
                                         if isinstance(property, 
                                                       RelativeProperty) 
                                         else '', 
+                                        property.methodID, 
                                         json.dumps(environment.toDict())) 
                                 for name, propertiesMap in 
                                     functionality.properties.items()

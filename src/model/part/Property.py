@@ -12,7 +12,7 @@ class BaseProperty:
     """
     The base class of part properties.
     """
-    def __init__(self, name: str, value: BaseMeasure):
+    def __init__(self, name: str, value: BaseMeasure, methodID: int = None):
         """
         Initialize a BaseFunctionality object.
 
@@ -22,6 +22,9 @@ class BaseProperty:
             The name of the property.
         value : BaseMeasure
             The value of the property.
+        methodID : int or None, optional
+            An integer indicating the identity of the experimental method 
+            used to obtain the property, or None if no associated method.
 
         Returns
         -------
@@ -29,6 +32,7 @@ class BaseProperty:
         """
         self.name = name
         self.value = value
+        self.methodID = methodID
     
     def clone(self) -> 'BaseProperty':
         """
@@ -39,13 +43,14 @@ class BaseProperty:
         BaseProperty
             A new BaseProperty object.
         """
-        return BaseProperty(self.name, self.value.clone())
+        return BaseProperty(self.name, self.value.clone(), self.methodID)
 
 class RelativeProperty(BaseProperty):
     """
     The class for relative part properties.
     """
-    def __init__(self, name: str, value: BaseMeasure, referenceID: int):
+    def __init__(self, name: str, value: BaseMeasure, referenceID: int, 
+                 methodID: int = None):
         """
         Initialize a RelativeProperty object.
 
@@ -57,12 +62,15 @@ class RelativeProperty(BaseProperty):
             The value of the property.
         reference: int
             The identity of a reference part used to derive the property value.
+        methodID : int or None, optional
+            An integer indicating the identity of the experimental method 
+            used to obtain the property, or None if no associated method.
 
         Returns
         -------
         None.
         """
-        super().__init__(name, value)
+        super().__init__(name, value, methodID)
         self.referenceID = referenceID
     
     def clone(self) -> 'RelativeProperty':
@@ -71,7 +79,8 @@ class RelativeProperty(BaseProperty):
 
         Returns
         -------
-        RelativeProperty
+        BaseProperty
             A new RelativeProperty object.
         """
-        return RelativeProperty(self.name,self.value.clone(),self.referenceID)
+        return RelativeProperty(self.name, self.value.clone(), 
+                                self.referenceID, self.methodID)

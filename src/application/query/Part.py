@@ -72,7 +72,8 @@ class PartPropertyView:
     The container class holding the view of part properties.
     """
     def __init__(self, name: str, property: Measure, 
-                 environment: list[Measure] = None, referenceID: int = None):
+                 environment: list[Measure] = None, referenceID: int = None, 
+                 methodID: int = None):
         """
         Initialize a PartPropertyView object.
 
@@ -92,6 +93,10 @@ class PartPropertyView:
             An integer reresenting the reference part when the property is a 
             relative one, or None if the property is an absolute one.
             The default is None.
+        methodID : int or NoneType, optional
+            An integer reresenting the experimental method by which 
+            the property is obtained, or None if no associated method.
+            The default is None.
 
         Returns
         -------
@@ -101,6 +106,7 @@ class PartPropertyView:
         self.property = property
         self.environment = environment or list()
         self.referenceID = referenceID
+        self.methodID = methodID
 
 class PartSequenceView:
     """
@@ -288,7 +294,8 @@ class PartQuery:
                                         for X in environment.conditions], 
                                        referenceID = property.referenceID 
                                        if isinstance(property,RelativeProperty)
-                                       else None) 
+                                       else None, 
+                                       methodID = property.methodID) 
                       for name, collections in 
                           part.functionality.properties.items() 
                       for environment, properties in collections.items() 
