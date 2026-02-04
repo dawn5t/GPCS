@@ -296,8 +296,10 @@ class BaseExperimentRepository:
             raise ExperimentNotFoundException(ID)
         
         dataDir = self.database.dataDirectory(ID)
-        for filename in (self.metaFilename, self.geneFilename, 
-                         self.environmentFilename, self.resultFilename):
+        for filename in \
+            (self.metaFilename, self.geneFilename, self.environmentFilename, 
+             self.globalEnvironmentFilename, self.resultFilename, 
+             self.referenceFilename):
             filename = os.path.join(dataDir, filename)
             if os.path.isfile(filename):
                 os.remove(filename)

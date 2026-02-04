@@ -230,8 +230,7 @@ class BaseMethodRepository:
             raise MethodNotFoundException(ID)
         
         dataDir = self.database.dataDirectory(ID)
-        for filename in (self.metaFilename, self.geneFilename, 
-                         self.environmentFilename, self.resultFilename):
+        for filename in (self.metaFilename, self.operationFilename):
             filename = os.path.join(dataDir, filename)
             if os.path.isfile(filename):
                 os.remove(filename)
