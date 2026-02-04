@@ -105,6 +105,13 @@ class BaseStaticResource:
         else:
             return 1
 
+class CalibrationDB(BaseStaticResource):
+    """
+    The class of database for calibrations of genetic parts
+    """
+    def __init__(self, config = BaseDatabaseConfig()):
+        super().__init__(config, 'calibration')
+
 class ContextDB(BaseStaticResource):
     """
     The class of database for genetic contexts
