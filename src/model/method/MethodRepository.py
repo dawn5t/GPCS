@@ -41,12 +41,12 @@ class BaseMethodRepository:
     
     def count(self) -> int:
         """
-        Count all genetic contexts in the database
+        Count all experimental methods in the database
         
         Returns
         -------
         int
-            Total number of contexts in the database.
+            Total number of methods in the database.
         """
         return self.database.count()
     
