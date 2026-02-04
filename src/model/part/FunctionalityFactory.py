@@ -98,10 +98,10 @@ class BaseFunctionalityFactory:
             referenceColumnIndex = columnNames.index('reference')
         else:
             referenceColumnIndex = None
-        if 'method' in columnNames:
-            methodColumnIndex = columnNames.index('method')
+        if 'calibration' in columnNames:
+            calibrationColumnIndex = columnNames.index('calibration')
         else:
-            methodColumnIndex = None
+            calibrationColumnIndex = None
         
         propertyData = dataFile.getByRow(1)
         propertyNames = sorted(set(X[propertyColumnIndex] 
@@ -121,9 +121,9 @@ class BaseFunctionalityFactory:
                                                     data[referenceColumnIndex])
                     else:
                         property = BaseProperty(name, measure)
-                    if methodColumnIndex is not None and \
-                       type(data[methodColumnIndex]) == int:
-                        property.methodID = data[methodColumnIndex]
+                    if calibrationColumnIndex is not None and \
+                       type(data[calibrationColumnIndex]) == int:
+                        property.calibrationID = data[calibrationColumnIndex]
                     if environment not in propertyMap:
                         propertyMap[environment] = PropertyList({property})
                     else:
@@ -163,7 +163,7 @@ class BaseFunctionalityFactory:
                                         if isinstance(property, 
                                                       RelativeProperty) 
                                         else '', 
-                                        property.methodID, 
+                                        property.calibrationID, 
                                         json.dumps(environment.toDict())) 
                                 for name, propertiesMap in 
                                     functionality.properties.items()

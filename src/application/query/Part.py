@@ -73,7 +73,7 @@ class PartPropertyView:
     """
     def __init__(self, name: str, property: Measure, 
                  environment: list[Measure] = None, referenceID: int = None, 
-                 methodID: int = None):
+                 calibrationID: int = None):
         """
         Initialize a PartPropertyView object.
 
@@ -93,9 +93,9 @@ class PartPropertyView:
             An integer reresenting the reference part when the property is a 
             relative one, or None if the property is an absolute one.
             The default is None.
-        methodID : int or NoneType, optional
-            An integer reresenting the experimental method by which 
-            the property is obtained, or None if no associated method.
+        calibrationID : int or NoneType, optional
+            An integer indicating the identity of the calibration performed  
+            to obtain the property, or None if no associated calibration.
             The default is None.
 
         Returns
@@ -106,7 +106,7 @@ class PartPropertyView:
         self.property = property
         self.environment = environment or list()
         self.referenceID = referenceID
-        self.methodID = methodID
+        self.calibrationID = calibrationID
 
 class PartSequenceView:
     """
@@ -295,7 +295,7 @@ class PartQuery:
                                        referenceID = property.referenceID 
                                        if isinstance(property,RelativeProperty)
                                        else None, 
-                                       methodID = property.methodID) 
+                                       calibrationID = property.calibrationID) 
                       for name, collections in 
                           part.functionality.properties.items() 
                       for environment, properties in collections.items() 
