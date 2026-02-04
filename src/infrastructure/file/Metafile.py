@@ -71,7 +71,7 @@ class BaseMetafile:
                     if X.startswith('\'') and X.endswith('\'') 
                     else float(X) if '.' in X or 'e+' in X or 'e-' in X 
                     else int(X)
-                    for X in values]
+                    for X in values if len(X) > 0]
         return []
     
     @staticmethod
