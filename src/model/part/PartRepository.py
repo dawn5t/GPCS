@@ -114,10 +114,13 @@ class BasePartRepository(BaseEntitySearch):
         matchedItems = []
         while len(matchedItems) < size and currentIndex < len(IDs):
             item = self.retrieveByID(IDs[currentIndex])
-            matched = filter.evaluate(self.filterNames, 
-                                      (item.ID, item.name, 
-                                       item.functionality.name, 
-                                       item.sequence.insert()))
+            if filter is None:
+                matched = True
+            else:
+                matched = filter.evaluate(self.filterNames, 
+                                          (item.ID, item.name, 
+                                           item.functionality.name, 
+                                           item.sequence.insert()))
             if matched:
                 if matchedCount >= startIndex:
                     matchedItems.append(item)
