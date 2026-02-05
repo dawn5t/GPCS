@@ -82,8 +82,9 @@ class CalibrationView(BaseQueryResult):
     """
     def __init__(self, successful: bool = False, message: str = '', 
                  ID: int = 0, name: str = '', date: str = '', 
-                 author: str = '', partIDs: list[int] = None, 
-                 contextIDs: list[int] = None, experimentIDs: list[int]=None):
+                 author: str = '', calibrationType: str = '', 
+                 partIDs: list[int] = None, contextIDs: list[int] = None, 
+                 experimentIDs: list[int]=None):
         """
         Initialize an CalibrationView object.
 
@@ -106,6 +107,9 @@ class CalibrationView(BaseQueryResult):
             The default is an empty string.
         author : str, optional
             A string representing the author of the experiment. 
+            The default is an empty string.
+        calibrationType: str, optional
+            A string representing the type of the calibration.
             The default is an empty string.
         partIDs : list[RecordView] or NoneType, optional
             A list of integers representing the identity of the genetic parts 
@@ -131,6 +135,7 @@ class CalibrationView(BaseQueryResult):
         self.name = name
         self.date = date
         self.author = author
+        self.calibrationType = calibrationType
         self.partIDs = partIDs
         self.contextIDs = contextIDs
         self.experimentIDs = experimentIDs
@@ -218,8 +223,13 @@ class CalibrationQuery:
     
     def viewDetail(self, ID: int) -> CalibrationView:
         """
-        View an experimental dataset in the database.
+        View a calibration record in the database.
 
+        Parameters
+        ----------
+        ID : int
+            An integer representing the identity of the calibration to view.
+        
         Returns
         -------
         CalibrationView
@@ -229,7 +239,7 @@ class CalibrationQuery:
         return CalibrationView(True, ID = ID, name = calibration.name, 
                                date = calibration.date, 
                                author = calibration.author, 
+                               calibrationType = calibration.calibrationType, 
                                partIDs = calibration.partIDs, 
                                contextIDs = calibration.contextIDs, 
                                experimentIDs = calibration.experimentIDs)
-

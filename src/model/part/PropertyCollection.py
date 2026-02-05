@@ -78,23 +78,6 @@ class PropertyList:
         """
         return PropertyList({X.clone() for X in self.properties})
     
-    def getByMeasure(self, measureName: str) -> list[BaseProperty]:
-        """
-        Get a list of properties by their measure name.
-
-        Parameters
-        ----------
-        measureName : str
-            The name of the quantity associated with the desired properties.
-
-        Returns
-        -------
-        list[BaseProperty]
-            A list of BaseProperty objects, each associated with a measure 
-            of the specified name.
-        """
-        return [X for X in self.properties if X.value.name == measureName]
-    
     def add(self, property: BaseProperty):
         """
         Add a property to the collection.
@@ -109,6 +92,38 @@ class PropertyList:
         None.
         """
         self.properties.add(property)
+    
+    def exist(self, name: str) -> bool:
+        """
+        Determine if a property of given name already exists in the collection
+
+        Parameters
+        ----------
+        name : str
+            The name of the property to check.
+
+        Returns
+        -------
+        bool
+            Whether the specified property exists.
+        """
+        return any(X.name == name for X in self.properties)
+    
+    def getByName(self, name: str) -> list[BaseProperty]:
+        """
+        Get a property in the collection by its name
+
+        Parameters
+        ----------
+        name : str
+            The name of the property to search.
+
+        Returns
+        -------
+        list[BaseProperty]
+            A list of BaseProperty objects of the specified name.
+        """
+        return [X for X in self.properties if X.name == name]
     
     def update(self, oldProperty: BaseProperty, newProperty: BaseProperty):
         """

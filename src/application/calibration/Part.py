@@ -6,7 +6,9 @@ Created on Fri Jul 18 21:38:17 2025
 """
 
 from infrastructure.config.Service import BaseServiceConfig
-from infrastructure.database.StaticResource import ExperimentDB, PartDB
+from infrastructure.database.StaticResource import \
+    CalibrationDB, ExperimentDB, PartDB
+from model.calibration.CalibrationRepository import BaseCalibrationRepository
 from model.calibration.Calibrator import BaseCalibrator
 from model.experiment.ExperimentRepository import BaseExperimentRepository
 from model.part.PartRepository import BasePartRepository
@@ -16,20 +18,28 @@ class CalibrationResult:
     """
     The container class for part calibration results.
     """
-    def __init__(self, successful: bool = False):
+    def __init__(self, ID: int, successful: bool = False, message: str = ''):
         """
         Initialize a CalibrationResult object.
 
         Parameters
         ----------
+        ID : int
+            An integer representing the identity of the calibration record, 
+            required when retrieving it from the database.
         successful : bool, optional
             Whether the calibration is successful. The default is False.
+        message : str, optional
+            A string containing additional information about the calibration.
+            The default is an empty string.
 
         Returns
         -------
         None.
         """
+        self.ID = ID
         self.successful = successful
+        self.message = message
 
 class EnvironmentalCalibration:
     """
@@ -38,7 +48,7 @@ class EnvironmentalCalibration:
     """
     def __init__(self, config: BaseServiceConfig = None):
         """
-        Initialize a EnvironmentalCalibration object.
+        Initialize an EnvironmentalCalibration object.
 
         Parameters
         ----------
@@ -51,11 +61,14 @@ class EnvironmentalCalibration:
         None.
         """
         self.config = config or BaseServiceConfig()
+        self.repository = \
+            BaseCalibrationRepository(CalibrationDB(config.staticResource))
         self.experimentDB = ExperimentDB(config.staticResource)
         self.partDB = PartDB(config.staticResource)
     
     def calibrate(self, partID: int, experimentIDs: list[int], 
-                  referencePartID: int = None) -> CalibrationResult:
+                  referencePartID: int = None, name: str = '', 
+                  author: str = '') -> CalibrationResult:
         """
         Calibrate a part with a list of experiments.
 
@@ -91,14 +104,25 @@ class EnvironmentalCalibration:
         experiments = [experimentRepository.retrieveByID(X) 
                        for X in experimentIDs]
         
+        # Create a calibration record
+        calibration = self.repository.create()
+        if len(name) == 0:
+            name = 'Calibration of part {}'.format(partID)
+        calibration.name = name
+        calibration.author = author
+        
         # Calibrate the part
         calibrator = BaseCalibrator()
         if referencePart:
-            calibrator.calibrateRelative(part, referencePart, experiments)
+            calibrator.calibrateRelative(calibration, part, referencePart, 
+                                         experiments)
         else:
-            calibrator.calibrate(part, experiments)
+            calibrator.calibrate(calibration, part, experiments)
         
         # Save the calibrated part
         partRepository.deposit(part)
         
-        return CalibrationResult(True)
+        # Save the calibration record
+        ID = self.repository.deposit(calibration)
+        
+        return CalibrationResult(ID, True)

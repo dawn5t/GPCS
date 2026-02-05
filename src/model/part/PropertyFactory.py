@@ -5,27 +5,39 @@ Created on Thu Jul 24 14:42:17 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
-import statistics
-from .Property import BaseMeasure, BaseProperty, RelativeProperty
+from infrastructure.statistics.Function import BaseStatisticalFunction, Mean
+from model.quantity.Measure import BaseMeasure
+from .Property import BaseProperty, RelativeProperty
 from .PropertyException import \
-    PropertyNotDeterminedException, PropertyNameAmbiguousException, \
     PropertyValueInvalidException, ReferencePropertyUnmatchedException
+from .PropertyMapper import BasePropertyMapper
 
 
 class BasePropertyFactory:
     """
     The base class of factories for BaseProperty.
     """
-    def __init__(self, statistics: str = 'mean', newDataWeight: float = 1.0):
+    def __init__(self, mapper: BasePropertyMapper = None, 
+                 calibrationID: int = None, 
+                 statistic: BaseStatisticalFunction = None, 
+                 newDataWeight: float = 1.0):
         """
         Initialize a BasePropertyFactory object.
 
         Parameters
         ----------
-        statistics : str, optional
-            A statistical function, either 'mean' or 'median', to convert 
-            multiple instances of a physical quantity into a single instance.
-            The default is 'mean'.
+        mapper : BasePropertyMapper or NoneType, optional
+            A BasePropertyMapper object used to map measures to properties, 
+            or NoneType if the default mapper shall be used.
+            The default is None.
+        calibrationID : int or NoneType, optional
+            An integer indicating the identity of the calibration to associate   
+            with the property, or None if no associated calibration.
+            The default is None.
+        statistic : BaseStatisticalFunction or NoneType, optional
+            A BaseStatisticalFunction object used to calculate a statistic on 
+            all measures, or None if the arithmetic mean shall be used.
+            The default is None.
         newDataWeight : float, optional
             The weight of new data (**measures**) when updating the existing 
             value of the property; the weight must be greater than 0 and lower 
@@ -36,80 +48,10 @@ class BasePropertyFactory:
         -------
         None.
         """
-        self.statistics = statistics
+        self.mapper = mapper or BasePropertyMapper()
+        self.calibrationID = calibrationID
+        self.statistic = statistic or Mean()
         self.newDataWeight = newDataWeight
-    
-    @staticmethod
-    def nameFromMeasures(measures: list[BaseMeasure]) -> str:
-        """
-        Determine the name of a property from relevant measures.
-
-        Parameters
-        ----------
-        measures : list[BaseMeasure]
-            A list of measured physical quantities.
-
-        Returns
-        -------
-        str
-            A property name pertaining to the measures.
-        """
-        # Strip and lowercase the measure names
-        names = BasePropertyFactory.namesFromMeasures(measures).keys()
-        
-        # Check if the measure names are unique
-        if len(names) == 0:
-            raise PropertyNotDeterminedException(0)
-        if len(names) > 1:
-            raise PropertyNameAmbiguousException(names)
-        
-        return next(iter(names))
-    
-    @staticmethod
-    def namesFromMeasures(measures: list[BaseMeasure]) -> \
-                         dict[str, list[BaseMeasure]]:
-        """
-        Determine the name of properties from relevant measures.
-
-        Parameters
-        ----------
-        measures : list[BaseMeasure]
-            A list of measured physical quantities.
-
-        Returns
-        -------
-       dict[str, list[BaseMeasure]]
-            A dictionary of strings pointing to lists of BaseMeasure objects,
-            representing the mapping between measures and the pertaining 
-            property names.
-        """
-        
-        # Strip and lowercase the measure names
-        mapping = [(X.name.strip().lower(), X) for X in measures]
-        
-        # Exclude empty names
-        names = set(X[0] for X in mapping if len(X[0]) > 0)
-        
-        return {X: [Y[1] for Y in mapping if Y[0] == X] for X in names}
-    
-    @staticmethod
-    def selectStatisticByName(name: str) -> object:
-        """
-        Select a statistical function by name.
-
-        Parameters
-        ----------
-        name : str
-            The name of a statistical function.
-
-        Returns
-        -------
-        object
-            A callable object for transforming numeric values.
-        """
-        if name == 'median':
-            return statistics.median
-        return statistics.mean
     
     def createFromMeasures(self, measures: list[BaseMeasure]) -> BaseProperty:
         """
@@ -119,23 +61,19 @@ class BasePropertyFactory:
         ----------
         measures : list[BaseMeasure]
             A list of measured physical quantities.
-        statistics : str, optional
-            A statistical function, either 'mean' or 'median', to convert 
-            multiple instances of a physical quantity into a single instance.
-            The default is 'mean'.
 
         Returns
         -------
         BaseProperty
             A new property.
         """
-        propertyName = self.nameFromMeasures(measures)
+        propertyName = self.mapper.nameFromMeasures(measures)
         measureName = next((X.name for X in measures if len(X.name) > 0), 
                            propertyName)
-        statisticalFunction = self.selectStatisticByName(self.statistics)
-        value = statisticalFunction(X.value for X in measures)
+        value = self.statistic([X.value for X in measures])
         
-        return BaseProperty(propertyName, BaseMeasure(measureName, value))
+        return BaseProperty(propertyName, BaseMeasure(measureName, value), 
+                            calibrationID = self.calibrationID)
     
     def updateFromMeasures(self, property: BaseProperty, 
                            measures: list[BaseMeasure]) -> BaseProperty:
@@ -148,10 +86,6 @@ class BasePropertyFactory:
             A part property to update.
         measures : list[BaseMeasure]
             A list of measured physical quantities.
-        statistics : str, optional
-            A statistical function, either 'mean' or 'median', to convert 
-            multiple instances of a physical quantity into a single instance.
-            The default is 'mean'.
 
         Returns
         -------
@@ -161,13 +95,11 @@ class BasePropertyFactory:
         if len(measures) == 0:
             return property
         
-        statisticalFunction = self.selectStatisticByName(self.statistics)
-        newValue = statisticalFunction(X.value for X in measures)
-        
         newProperty: BaseProperty = property.clone()
+        newProperty.calibrationID = self.calibrationID
         newProperty.value.value = \
             property.value.value * (1 - self.newDataWeight) + \
-            newValue * self.newDataWeight
+            self.statistic([X.value for X in measures]) * self.newDataWeight
         
         return newProperty
 
@@ -176,7 +108,9 @@ class RelativePropertyFactory(BasePropertyFactory):
     The factory class for RelativeProperty.
     """
     def __init__(self, referenceProperties: list[BaseProperty], 
-                 referencePartID: int, statistics: str = 'mean', 
+                 referencePartID: int, mapper: BasePropertyMapper = None, 
+                 calibrationID: int = None, 
+                 statistic: BaseStatisticalFunction = None, 
                  newDataWeight: float = 1.0):
         """
         Initialize a RelativePropertyFactory object.
@@ -188,10 +122,18 @@ class RelativePropertyFactory(BasePropertyFactory):
             to create.
         referencePartID : int
             An integer indicating the identity of the reference part.
-        statistics : str, optional
-            A statistical function, either 'mean' or 'median', to convert 
-            multiple instances of a physical quantity into a single instance.
-            The default is 'mean'.
+        mapper : BasePropertyMapper or NoneType, optional
+            A BasePropertyMapper object used to map measures to properties, 
+            or NoneType if the default mapper shall be used.
+            The default is None.
+        calibrationID : int or NoneType, optional
+            An integer indicating the identity of the calibration to associate   
+            with the property, or None if no associated calibration.
+            The default is None.
+        statistic : object or NoneType, optional
+            A BaseStatisticalFunction object used to calculate a statistic on 
+            all measures, or None if the arithmetic mean shall be used.
+            The default is None.
         newDataWeight : float, optional
             The weight of new data (**measures**) when updating the existing 
             value of the property; the weight must be greater than 0 and lower 
@@ -202,7 +144,7 @@ class RelativePropertyFactory(BasePropertyFactory):
         -------
         None.
         """
-        super().__init__(statistics, newDataWeight)
+        super().__init__(mapper, calibrationID, statistic, newDataWeight)
         self.referenceProperties = referenceProperties
         self.referencePartID = referencePartID
     
@@ -211,7 +153,7 @@ class RelativePropertyFactory(BasePropertyFactory):
         """
         Overrides BasePropertyFactory.createFromMeasures().
         """
-        propertyName = self.nameFromMeasures(measures)
+        propertyName = self.mapper.nameFromMeasures(measures)
         measureName = next((X.name for X in measures if len(X.name) > 0), 
                            propertyName)
         referenceProperty = next(iter(X for X in self.referenceProperties 
@@ -224,11 +166,11 @@ class RelativePropertyFactory(BasePropertyFactory):
             raise PropertyValueInvalidException(self.referenceProperty.name, 
                                                 referenceValue)
         
-        statisticalFunction = self.selectStatisticByName(self.statistics)
-        value = statisticalFunction(X.value for X in measures) / referenceValue
+        value = self.statistic([X.value for X in measures]) / referenceValue
         
         return RelativeProperty(propertyName, BaseMeasure(measureName, value), 
-                                self.referencePartID)
+                                self.referencePartID, 
+                                calibrationID = self.calibrationID)
     
     def updateFromMeasures(self, property: BaseProperty, 
                            measures: list[BaseMeasure]) -> RelativeProperty:
@@ -250,13 +192,12 @@ class RelativePropertyFactory(BasePropertyFactory):
             raise PropertyValueInvalidException(self.referenceProperty.name, 
                                                 referenceValue)
         
-        statisticalFunction = self.selectStatisticByName(self.statistics)
-        newValue = statisticalFunction(X.value for X in measures)
-        
         newProperty: RelativeProperty = property.clone()
+        newProperty.calibrationID = self.calibrationID
         newProperty.value.value = \
-            (property.value.value * (1 - self.newDataWeight) + 
-             newValue * self.newDataWeight) / referenceValue
+            property.value.value * (1 - self.newDataWeight) + \
+            self.statistic([X.value for X in measures]) / referenceValue * \
+            self.newDataWeight
         newProperty.referenceID = self.referencePartID
         
         return newProperty
