@@ -113,7 +113,7 @@ class MultipleRegistrationResult(BaseRegistrationResult):
     """
     def __init__(self, IDs: list[int], successful = False, message = ''):
         """
-        Initialize a SingleRegistrationResult object.
+        Initialize a MultipleRegistrationResult object.
 
         Parameters
         ----------
