@@ -143,6 +143,20 @@ class BaseCalibrationRepository:
                                    [X.author for X in matchedItems], 
                                    [X.partIDs for X in matchedItems])
     
+    def create(self) -> BaseCalibration:
+        """
+        Create a calibration with new identity.
+
+        Returns
+        -------
+        BaseCalibration
+            A new BaseCalibration object.
+        """
+        calibration = BaseCalibration(0, [])
+        calibration.ID = self.deposit(calibration)
+        calibration.date = self.database.getCurrentTime()
+        return calibration
+        
     def retrieveByID(self, ID: int) -> BaseCalibration:
         """
         Retrieve a calibration with given identity from database
@@ -169,7 +183,8 @@ class BaseCalibrationRepository:
         
         # Read the metadata
         metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
-        metaInformation = metaFile.get(['name', 'date', 'author', 'partIDs', 
+        metaInformation = metaFile.get(['name', 'date', 'author', 
+                                        'calibrationType', 'partIDs', 
                                         'contextIDs', 'experimentIDs'])
         calibration = BaseCalibration(ID, metaInformation['partIDs'], 
                                       contextIDs = 
@@ -178,35 +193,41 @@ class BaseCalibrationRepository:
                                       metaInformation['experimentIDs'], 
                                       name = metaInformation['name'], 
                                       date = metaInformation['date'], 
-                                      author = metaInformation['author'])
+                                      author = metaInformation['author'], 
+                                      calibrationType = 
+                                      metaInformation['calibrationType'])
         
         return calibration
     
     def deposit(self, calibration: BaseCalibration) -> int:
         """
-        Deposit a genetic part into the database
+        Deposit a calibration record into the database
 
         Parameters
         ----------
         calibration : BaseCalibration
-            a calibration to deposit.
+            A calibration to deposit.
 
         Returns
         -------
         int
             An ID that can be used to retrieve the calibration.
         """
-        ID = self.database.getAvailableIntID()
-        if ID == 0:
-            return 0
+        ID = calibration.ID
+        if not self.exists(ID):
+            ID = self.database.getAvailableIntID()
+            os.mkdir(self.database.dataDirectory(ID))
+            if not self.exists(ID):
+                return 0
         
         dataDir = self.database.dataDirectory(ID)
-        os.mkdir(dataDir)
         
         # Write the metadata
         metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
-        metaFile.put({'name': calibration.name, 'date': calibration.date, 
+        metaFile.put({'name': calibration.name, 
+                      'date': calibration.date, 
                       'author': calibration.author, 
+                      'calibrationType': calibration.calibrationType, 
                       'partIDs': calibration.partIDs, 
                       'contextIDs': calibration.contextIDs, 
                       'experimentIDs': calibration.experimentIDs})

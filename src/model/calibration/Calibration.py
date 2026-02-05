@@ -12,8 +12,8 @@ class BaseCalibration:
     """
     def __init__(self, ID: int, partIDs: list[int], 
                  contextIDs: list[int] = None, 
-                 experimentIDs: list[int] = None, 
-                 name: str = '', date: str = '', author: str = ''):
+                 experimentIDs: list[int] = None, name: str = '', 
+                 date: str = '', author: str = '', calibrationType: str = ''):
         """
         Initialize a BaseCalibration object.
 
@@ -37,6 +37,8 @@ class BaseCalibration:
         author : str, optional
             The author's name of the calibration. 
             The default is an empty string.
+        calibrationType : str, optional
+            The type of the calibration. The default is an empty string.
 
         Returns
         -------
@@ -49,3 +51,4 @@ class BaseCalibration:
         self.name = name
         self.date = date
         self.author = author
+        self.calibrationType = calibrationType
