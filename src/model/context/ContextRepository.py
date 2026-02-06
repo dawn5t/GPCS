@@ -139,7 +139,7 @@ class BaseContextRepository(BaseEntitySearch):
         Raises
         ------
         ContextNotFoundException
-            Raised when the dataset of specified ID does not exist.
+            Raised when the context of specified ID does not exist.
 
         Returns
         -------
@@ -219,7 +219,7 @@ class BaseContextRepository(BaseEntitySearch):
         Parameters
         ----------
         ID : int
-            The identity of a protein.
+            The identity of a context.
         
         Raises
         ------

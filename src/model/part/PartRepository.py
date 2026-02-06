@@ -144,7 +144,7 @@ class BasePartRepository(BaseEntitySearch):
         Raises
         ------
         PartNotFoundException
-            Raised when the dataset of specified ID does not exist.
+            Raised when the part of specified ID does not exist.
 
         Returns
         -------
