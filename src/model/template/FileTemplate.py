@@ -5,6 +5,7 @@ Created on Fri Feb  6 20:18:39 2026
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from infrastructure.localization.Lookup import LookupTranslation
 from .Metadata import MetadataList
 from .Template import BaseTemplate
 
@@ -14,7 +15,8 @@ class TemplateFile:
     The container class for the information of template files.
     """
     def __init__(self, name: str, suffix: str = '', size: int = 0, 
-                 description: str = '', staticPath: str = ''):
+                 description: str = '', staticPath: str = '', 
+                 translation: LookupTranslation = None):
         """
         Initialize a TemplateFile object.
 
@@ -35,6 +37,10 @@ class TemplateFile:
         staticPath : str, optional
             A string representing the path to the template file.
             The default is an empty string.
+        translation : LookupTranslation or None, optional
+            A LookupTranslation object used to localize the description of 
+            the template file, or NoneType if no translation.
+            The default is None.
 
         Returns
         -------
@@ -45,23 +51,20 @@ class TemplateFile:
         self.size = size
         self.description = description
         self.staticPath = staticPath
+        self.translation = translation
     
-    def description(self, locale: str = 'en') -> str:
+    def localizedDescription(self) -> str:
         """
-        Get the translated description about the file.
-
-        Parameters
-        ----------
-        locale : str, optional
-            A string indicating the locale for translation.
-            The default is 'en'.
+        Get translated description about the file.
 
         Returns
         -------
         str
             A string representing the translated description.
         """
-        
+        if self.translation:
+            return self.translation.translate(self.description)
+        return self.description
 
 class FileTemplate(BaseTemplate):
     """

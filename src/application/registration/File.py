@@ -105,7 +105,8 @@ class FileRegistration(BaseRegistration):
         self.config = config or BaseServiceConfig()
         self.templateType = templateType
         self.templateRepository = \
-            FileTemplateRepository(TemplateDB(config.staticResource))
+            FileTemplateRepository(TemplateDB(config.staticResource), 
+                                   config.localizationOption)
         templates = self.templateRepository.getByType(self.templateType)
         self.templateMap: dict[str, list[FileTemplate]] = \
             {X: [Y for Y in templates if Y.subtype == X] 
@@ -130,10 +131,10 @@ class FileRegistration(BaseRegistration):
         if len(templates) == 0:
             return []
         return [FileRegistrationTemplate(X.name, 
-                                         [TemplateFile(Y.name, Y.suffix, 
-                                                       Y.size, Y.description, 
-                                                       Y.staticPath) 
-                                          for Y in X.files], 
+                                         [TemplateFile(
+                                             Y.name, Y.suffix, Y.size, 
+                                             Y.localizedDescription(), 
+                                             Y.staticPath) for Y in X.files], 
                                          X.multipleFiles) 
                 for X in templates]
     

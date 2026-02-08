@@ -6,6 +6,7 @@ Created on Fri Feb  6 20:22:19 2026
 """
 
 import os
+from infrastructure.config.Localization import BaseLocalizationConfig
 from infrastructure.database.StaticResource import TemplateDB
 from infrastructure.file.Metafile import BaseMetafile
 from .FileTemplate import FileTemplate
@@ -24,12 +25,12 @@ class BaseTemplateRepository:
     
     def __init__(self, database: TemplateDB):
         """
-        Initialize a FileTemplateRepository object.
+        Initialize a BaseTemplateRepository object.
 
         Parameters
         ----------
         database : TemplateDB
-            A database of file templates.
+            A database of templates.
 
         Returns
         -------
@@ -223,6 +224,30 @@ class FileTemplateRepository(BaseTemplateRepository):
     The base class of repositories for FileTemplate.
     """
     fileInfoFilename = 'files.json'
+    localeFilename = 'locale.json'
+    
+    def __init__(self, database: TemplateDB, 
+                 localizationConfig: 
+                 BaseLocalizationConfig = BaseLocalizationConfig()):
+        """
+        Initialize a FileTemplateRepository object.
+
+        Parameters
+        ----------
+        database : TemplateDB
+            A database of file templates.
+        locale : BaseLocalizationConfig, optional
+            A BaseLocalizationConfig object holding the configuration for 
+            translating displayed text.
+            The default is a BaseLocalizationConfig object initialized with 
+            default arguments.
+
+        Returns
+        -------
+        None.
+        """
+        super().__init__(database)
+        self.localizationConfig = localizationConfig
     
     def getByType(self, templateType: str) -> list[FileTemplate]:
         """
@@ -275,9 +300,12 @@ class FileTemplateRepository(BaseTemplateRepository):
         
         # Read the associated files
         fileInfoFilename = os.path.join(dataDir, self.fileInfoFilename)
+        localeFilename = os.path.join(dataDir, self.localeFilename)
         fileDirectory = os.path.join(os.path.dirname(fileInfoFilename),'files')
         template = FileTemplateFactory.createFromFile(fileInfoFilename, 
-                                                      fileDirectory)
+                                                      fileDirectory, 
+                                                      localeFilename, 
+                                                      self.localizationConfig)
         
         template.ID = ID
         template.name = metaInformation['name']
@@ -328,11 +356,12 @@ class FileTemplateRepository(BaseTemplateRepository):
         
         # Write the information about associated files
         fileInfoFilename = os.path.join(dataDir, self.fileInfoFilename)
+        localeFilename = os.path.join(dataDir, self.localeFilename)
         fileDirectory = os.path.join(os.path.dirname(fileInfoFilename),'files')
         if not os.path.exists(fileDirectory):
             os.mkdir(fileDirectory)
         FileTemplateFactory.dumpToDataFile(template, fileInfoFilename, 
-                                           fileDirectory)
+                                           fileDirectory, localeFilename)
         
         return ID
     
