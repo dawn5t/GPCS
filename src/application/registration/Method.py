@@ -7,12 +7,13 @@ Created on Mon Jan 26 16:31:46 2026
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import MethodDB
-from infrastructure.localization.Translation import BaseTranslation
+from infrastructure.localization.Message import MessageTranslation
 from model.method.MethodException import MethodNotFoundException
 from model.method.MethodFactory import BaseMethodFactory
 from model.method.MethodRepository import BaseMethodRepository
-from .Registration import BaseMetadataEntry, BaseRegistration
+from .Registration import BaseRegistration
 from .File import FileRegistration
+from .Registration import MetadataEntry
 from .Result import SingleRegistrationResult
 
 
@@ -34,19 +35,19 @@ class MethodRegistration(BaseRegistration):
         -------
         None.
         """
-        self.config = config or BaseServiceConfig()
+        super().__init__(config, 'method')
         self.repository = \
             BaseMethodRepository(MethodDB(self.config.staticResource))
     
-    def metadata(self, formatName: str = '') -> list[BaseMetadataEntry]:
+    def metadataSpecification(self, formatName: str) -> list[MetadataEntry]:
         """
-        Overrides BaseRegistration.metadata()
+        Overrides BaseRegistration.metadataSpecification()
         """
-        _ = BaseTranslation(self.config.localizationOption).getTranslator()
-        entries = [BaseMetadataEntry(1, 'name', _('method name'), 
+        _ = MessageTranslation(self.config.localizationOption).getTranslator()
+        entries = [MetadataEntry(1, 'name', _('method name'), 
                                      str, True, ''), 
-                   BaseMetadataEntry(2, 'date', _('date'), str, True, ''), 
-                   BaseMetadataEntry(3, 'author', _('author'), str, True, '')]
+                   MetadataEntry(2, 'date', _('date'), str, True, ''), 
+                   MetadataEntry(3, 'author', _('author'), str, True, '')]
         entries = sorted(entries, key = lambda X: X.ID)
         return entries
     
@@ -72,7 +73,7 @@ class MethodRegistration(BaseRegistration):
         SingleRegistrationResult
             The result of registration.
         """
-        _ = BaseTranslation(self.config.localizationOption).getTranslator()
+        _ = MessageTranslation(self.config.localizationOption).getTranslator()
         
         result = SingleRegistrationResult(0)
         if not self.validMetadata(metadata, ''):
@@ -128,35 +129,6 @@ class MethodFileRegistration(MethodRegistration, FileRegistration):
     """
     The service class for registering experimental methods from files.
     """
-    def availableFormat(self) -> list:
-        """
-        Overrides FileRegistration.availableFormat()
-        """
-        return ['Markdown']
-    
-    def defaultSuffixes(self, formatName: str) -> list:
-        """
-        Overrides FileRegistration.defaultSuffixes()
-        """
-        if formatName == 'Markdown':
-            return ['.md']
-        else:
-            return []
-    
-    def metadata(self, formatName: str) -> list[BaseMetadataEntry]:
-        """
-        Overrides FileRegistration.metadata()
-        """
-        _ = BaseTranslation(self.config.localizationOption).getTranslator()
-        entries = [BaseMetadataEntry(1, 'name', _('method name'), 
-                                     str, True, '')]
-        if formatName == 'Markdown':
-            entries += [
-                BaseMetadataEntry(2, 'date', _('date'), str, True, ''), 
-                BaseMetadataEntry(3, 'author', _('author'), str, True, '')
-            ]
-        return entries
-    
     def registerFileCombination(self, formatName: str, filenames: list[str], 
                                 metadata: dict[int, object]) \
                                -> SingleRegistrationResult:
@@ -193,7 +165,7 @@ class MethodFileRegistration(MethodRegistration, FileRegistration):
         SingleRegistrationResult
             The result of registration.
         """
-        _ = BaseTranslation(self.config.localizationOption).getTranslator()
+        _ = MessageTranslation(self.config.localizationOption).getTranslator()
         
         result = SingleRegistrationResult(0)
         if metadata.get('name', '') == '':

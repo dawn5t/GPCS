@@ -177,3 +177,10 @@ class ReferenceDB(BaseStaticResource):
     """
     def __init__(self, config = BaseDatabaseConfig()):
         super().__init__(config, 'reference')
+
+class TemplateDB(BaseStaticResource):
+    """
+    The class of database for file templates
+    """
+    def __init__(self, config = BaseDatabaseConfig()):
+        super().__init__(config, 'template')

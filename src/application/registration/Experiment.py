@@ -8,14 +8,14 @@ Created on Sat Aug  9 16:05:51 2025
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import \
     ContextDB, ExperimentDB, PartDB
-from infrastructure.localization.Translation import BaseTranslation
+from infrastructure.localization.Message import MessageTranslation
 from model.context.ContextRepository import BaseContextRepository
 from model.experiment.ExperimentException import ExperimentNotFoundException
 from model.experiment.ExperimentRepository import BaseExperimentRepository
 from model.experiment.ExperimentFactory import BaseExperimentFactory
 from model.part.PartRepository import BasePartRepository
 from .File import FileRegistration
-from .Registration import BaseMetadataEntry
+from .Registration import MetadataEntry
 from .Result import SingleRegistrationResult
 
 
@@ -37,7 +37,7 @@ class ExperimentFileRegistration(FileRegistration):
         -------
         None.
         """
-        self.config = config or BaseServiceConfig()
+        super().__init__(config, 'experiment')
         self.repository = \
             BaseExperimentRepository(ExperimentDB(self.config.staticResource))
         self.contextRepository = \
@@ -45,97 +45,78 @@ class ExperimentFileRegistration(FileRegistration):
         self.partRepository = \
             BasePartRepository(PartDB(self.config.staticResource))
     
-    def availableFormat(self) -> list:
+    def metadataSpecification(self, formatName: str) -> list[MetadataEntry]:
         """
-        Overrides FileRegistration.availableFormat()
+        Overrides BaseRegistration.metadataSpecification()
         """
-        return ['XTSV', 'CSV']
-    
-    def defaultSuffixes(self, formatName: str) -> list:
-        """
-        Overrides FileRegistration.defaultSuffixes()
-        """
-        if formatName == 'XTSV':
-            return ['.xtsv']
-        elif formatName == 'CSV':
-            return ['.csv']
-        else:
-            return []
-    
-    def metadata(self, formatName: str) -> list[BaseMetadataEntry]:
-        """
-        Overrides FileRegistration.metadata()
-        """
-        _ = BaseTranslation(self.config.localizationOption).getTranslator()
-        entries = [BaseMetadataEntry(1, 'name', _('experiment name'), 
-                                     str, True, ''), 
-                   BaseMetadataEntry(2, 'date', _('date'), str, True, ''), 
-                   BaseMetadataEntry(3, 'author', _('author'), str, True, ''), 
-                   BaseMetadataEntry(4, 'methodID', 
-                                     _('method ID'), int, False, None)]
+        _ = MessageTranslation(self.config.localizationOption).getTranslator()
+        entries = [MetadataEntry(1, 'name', _('experiment name'), 
+                                 str, True, ''), 
+                   MetadataEntry(2, 'date', _('date'), str, True, ''), 
+                   MetadataEntry(3, 'author', _('author'), str, True, ''), 
+                   MetadataEntry(4, 'methodID', 
+                                 _('method ID'), int, False, None)]
         if formatName == 'XTSV':
             entries += [
-                BaseMetadataEntry(5, 'sampleIdSection', 
-                                  _('section name for sample IDs'), 
-                                  str, False, ''), 
-                BaseMetadataEntry(6, 'targetSections', 
-                                  _('section names for measurement targets'), 
-                                  list, True, ['OD600']), 
-                BaseMetadataEntry(7, 'partIdSections', 
-                                  _('section names for genetic part IDs'), 
-                                  list, False, []), 
-                BaseMetadataEntry(9, 'contextIdSection', 
-                                  _('section name for genetic context ID'), 
-                                  str, True, 'Plasmid'), 
-                BaseMetadataEntry(11, 'conditionSections', 
-                                  _('section names for experimental '
-                                    'conditions'), 
-                                  list, False, ['Medium', 'Strain']), 
-                BaseMetadataEntry(12, 'globalSections', 
-                                  _('section names for global experimental '
-                                    'conditions'), 
-                                  list, False, ['Time'])
+                MetadataEntry(5, 'sampleIdSection', 
+                              _('section name for sample IDs'), 
+                              str, False, ''), 
+                MetadataEntry(6, 'targetSections', 
+                              _('section names for measurement targets'), 
+                              list, True, ['OD600']), 
+                MetadataEntry(7, 'partIdSections', 
+                              _('section names for genetic part IDs'), 
+                              list, False, []), 
+                MetadataEntry(9, 'contextIdSection', 
+                              _('section name for genetic context ID'), 
+                              str, True, 'Plasmid'), 
+                MetadataEntry(11, 'conditionSections', 
+                              _('section names for experimental conditions'), 
+                              list, False, ['Medium', 'Strain']), 
+                MetadataEntry(12, 'globalSections', 
+                              _('section names for global experimental '
+                                'conditions'), 
+                              list, False, ['Time'])
             ]
         if formatName == 'CSV':
             entries += [
-                BaseMetadataEntry(14, 'recordIdColumn', 
-                                  _('column name for record IDs'), 
-                                  str, False, ''), 
-                BaseMetadataEntry(15, 'sampleIdColumn', 
-                                  _('column name for sample IDs'), 
-                                  str, False, 'Sample'), 
-                BaseMetadataEntry(16, 'targetColumns', 
-                                  _('column names for measurement targets'), 
-                                  list, True, ['OD600']), 
-                BaseMetadataEntry(17, 'partIdColumns', 
-                                  _('column names for genetic part IDs'), 
-                                  list, False, []), 
-                BaseMetadataEntry(19, 'contextIdColumn', 
-                                  _('column name for genetic context ID'), 
-                                  str, True, 'Plasmid'), 
-                BaseMetadataEntry(21, 'conditionColumns', 
-                                  _('column names for experimental '
-                                    'conditions'), 
-                                  list, False, ['Medium', 'Strain']), 
-                BaseMetadataEntry(22, 'globalColumns', 
-                                  _('column names for global experimental '
-                                    'conditions'), 
-                                  list, False, ['Time'])
+                MetadataEntry(14, 'recordIdColumn', 
+                              _('column name for record IDs'), 
+                              str, False, ''), 
+                MetadataEntry(15, 'sampleIdColumn', 
+                              _('column name for sample IDs'), 
+                              str, False, 'Sample'), 
+                MetadataEntry(16, 'targetColumns', 
+                              _('column names for measurement targets'), 
+                              list, True, ['OD600']), 
+                MetadataEntry(17, 'partIdColumns', 
+                              _('column names for genetic part IDs'), 
+                              list, False, []), 
+                MetadataEntry(19, 'contextIdColumn', 
+                              _('column name for genetic context ID'), 
+                              str, True, 'Plasmid'), 
+                MetadataEntry(21, 'conditionColumns', 
+                              _('column names for experimental conditions'), 
+                              list, False, ['Medium', 'Strain']), 
+                MetadataEntry(22, 'globalColumns', 
+                              _('column names for global experimental '
+                                'conditions'), 
+                              list, False, ['Time'])
             ]
         if formatName in ('XTSV', 'CSV'):
             entries += [
-                BaseMetadataEntry(8, 'partIdByName', 
-                                  _('search genetic parts by their names '
-                                    'instead of IDs'), 
+                MetadataEntry(8, 'partIdByName', 
+                              _('search genetic parts by their names '
+                                'instead of IDs'), 
                                   bool, False, True), 
-                BaseMetadataEntry(10, 'contextIdByName', 
-                                  _('search genetic contexts by their names '
-                                    'instead of IDs'), 
+                MetadataEntry(10, 'contextIdByName', 
+                              _('search genetic contexts by their names '
+                                'instead of IDs'), 
                                   bool, False, True), 
-                BaseMetadataEntry(13, 'referenceID', 
-                                  _('unique identifier referred by '
-                                    'the experimental dataset'), 
-                                  str, False, '')
+                MetadataEntry(13, 'referenceID', 
+                              _('unique identifier referred by '
+                                'the experimental dataset'), 
+                              str, False, '')
             ]
         entries = sorted(entries, key = lambda X: X.ID)
         return entries
@@ -180,7 +161,7 @@ class ExperimentFileRegistration(FileRegistration):
         SingleRegistrationResult
             The result of registration.
         """
-        _ = BaseTranslation(self.config.localizationOption).getTranslator()
+        _ = MessageTranslation(self.config.localizationOption).getTranslator()
         
         result = SingleRegistrationResult(0)
         if metadata.get('name', '') == '':

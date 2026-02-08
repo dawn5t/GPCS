@@ -5,7 +5,6 @@ Created on Mon Jan 19 12:18:33 2026
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
-import gettext
 from infrastructure.config.Localization import BaseLocalizationConfig
 
 
@@ -30,11 +29,7 @@ class BaseTranslation:
         -------
         None.
         """
-        try:
-            self.translation = gettext.translation('GPCS', config.localeDir, 
-                                                   [config.locale])
-        except FileNotFoundError:
-            self.translation = None
+        self.config = config
     
     def getTranslator(self) -> object:
         """
@@ -46,8 +41,6 @@ class BaseTranslation:
             A callable object for translating a source message to a target 
             string of the specified locale.
         """
-        if self.translation:
-            return self.translation.gettext
         return lambda X: X
     
     def translate(self, source: str) -> str:
@@ -64,6 +57,4 @@ class BaseTranslation:
         str
             The translated string.
         """
-        if self.translation:
-            return self.translation.gettext(source)
         return source

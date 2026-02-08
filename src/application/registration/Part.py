@@ -7,12 +7,12 @@ Created on Thu Aug 28 17:20:43 2025
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import PartDB
-from infrastructure.localization.Translation import BaseTranslation
+from infrastructure.localization.Message import MessageTranslation
 from model.part.PartException import PartNotFoundException
 from model.part.PartFactory import BasePartFactory
 from model.part.PartRepository import BasePartRepository
 from .File import FileRegistration
-from .Registration import BaseMetadataEntry
+from .Registration import MetadataEntry
 from .Result import SingleRegistrationResult, MultipleRegistrationResult
 
 
@@ -34,10 +34,39 @@ class PartRegistration:
         -------
         None.
         """
-        self.config = config or BaseServiceConfig()
+        super().__init__(config, 'part')
         self.repository = \
             BasePartRepository(PartDB(self.config.staticResource))
     
+    def metadataSpecification(self, formatName: str) -> list[MetadataEntry]:
+        """
+        Overrides BaseRegistration.metadataSpecification()
+        """
+        _ = MessageTranslation(self.config.localizationOption).getTranslator()
+        entries = [MetadataEntry(1, 'name', _('part name'), str, True, '')]
+        if formatName == 'Genbank' or formatName == 'Snapgene':
+            entries += [
+                MetadataEntry(2, 'qualifierKey', 
+                              _('key of the qualifier specific to the part'), 
+                                  str, False, 'label'), 
+                MetadataEntry(3, 'functionality', 
+                              _('functionality of the part'), 
+                              str, True, ''), 
+                MetadataEntry(4, 'startPosition', 
+                              _('start position of the part'), 
+                              int, False, 0), 
+                MetadataEntry(5, 'insertStartPosition', 
+                              _('start position of the insert fragment'), 
+                              int, False, 0), 
+                MetadataEntry(6, 'insertStopPosition', 
+                              _('stop position of the insert fragment'), 
+                              int, False, None), 
+                MetadataEntry(7, 'referenceID', 
+                              _('unique identifier referred by the part'), 
+                              str, False, '')
+            ]
+        return entries
+
     def registerSequences(self, functionality: str, names: list[str], 
                           sequences: list[str], startPositions: list[int]=None,
                           insertStartPositions: list[int] = None, 
@@ -133,53 +162,6 @@ class PartFileRegistration(PartRegistration, FileRegistration):
     """
     The service class for registering genetic parts from files.
     """
-    def availableFormat(self) -> list:
-        """
-        Overrides FileRegistration.availableFormat()
-        """
-        return ['Genbank', 'Snapgene']
-    
-    def defaultSuffixes(self, formatName: str) -> list:
-        """
-        Overrides FileRegistration.defaultSuffixes()
-        """
-        if formatName == 'Genbank':
-            return ['.gb']
-        elif formatName == 'Snapgene':
-            return ['.dna']
-        else:
-            return []
-    
-    def metadata(self, formatName: str) -> list[BaseMetadataEntry]:
-        """
-        Overrides FileRegistration.metadata()
-        """
-        _ = BaseTranslation(self.config.localizationOption).getTranslator()
-        entries = [BaseMetadataEntry(1, 'name', _('part name'), str, True, '')]
-        if formatName == 'Genbank' or formatName == 'Snapgene':
-            entries += [
-                BaseMetadataEntry(2, 'qualifierKey', 
-                                  _('key of the qualifier specific '
-                                    'to the part'), 
-                                  str, False, 'label'), 
-                BaseMetadataEntry(3, 'functionality', 
-                                  _('functionality of the part'), 
-                                  str, True, ''), 
-                BaseMetadataEntry(4, 'startPosition', 
-                                  _('start position of the part'), 
-                                  int, False, 0), 
-                BaseMetadataEntry(5, 'insertStartPosition', 
-                                  _('start position of the insert fragment'), 
-                                  int, False, 0), 
-                BaseMetadataEntry(6, 'insertStopPosition', 
-                                  _('stop position of the insert fragment'), 
-                                  int, False, None), 
-                BaseMetadataEntry(7, 'referenceID', 
-                                  _('unique identifier referred by the part'), 
-                                  str, False, '')
-            ]
-        return entries
-    
     def registerFileCombination(self, formatName: str, filenames: list[str], 
                                 metadata: dict[int, object]) \
                                -> SingleRegistrationResult:
@@ -220,7 +202,7 @@ class PartFileRegistration(PartRegistration, FileRegistration):
         SingleRegistrationResult
             The result of registration.
         """
-        _ = BaseTranslation(self.config.localizationOption).getTranslator()
+        _ = MessageTranslation(self.config.localizationOption).getTranslator()
         
         result = SingleRegistrationResult(0)
         if metadata.get('name', '') == '':

@@ -7,12 +7,12 @@ Created on Mon Sep 15 21:16:48 2025
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ContextDB
-from infrastructure.localization.Translation import BaseTranslation
+from infrastructure.localization.Message import MessageTranslation
 from model.context.ContextException import ContextNotFoundException
 from model.context.ContextFactory import BaseContextFactory
 from model.context.ContextRepository import BaseContextRepository
 from .File import FileRegistration
-from .Registration import BaseMetadataEntry
+from .Registration import MetadataEntry
 from .Result import SingleRegistrationResult
 
 
@@ -34,58 +34,38 @@ class ContextFileRegistration(FileRegistration):
         -------
         None.
         """
-        self.config = config or BaseServiceConfig()
+        super().__init__(config, 'context')
         self.repository = \
             BaseContextRepository(ContextDB(self.config.staticResource))
     
-    def availableFormat(self) -> list:
+    def metadataSpecification(self, formatName: str) -> list[MetadataEntry]:
         """
-        Overrides FileRegistration.availableFormat()
+        Overrides BaseRegistration.metadataSpecification()
         """
-        return ['Genbank', 'Snapgene']
-    
-    def defaultSuffixes(self, formatName: str) -> list:
-        """
-        Overrides FileRegistration.defaultSuffixes()
-        """
-        if formatName == 'Genbank':
-            return ['.gb', self.repeatedFileSuffix]
-        elif formatName == 'Snapgene':
-            return ['.dna', self.repeatedFileSuffix]
-        else:
-            return []
-    
-    def metadata(self, formatName: str) -> list[BaseMetadataEntry]:
-        """
-        Overrides FileRegistration.metadata()
-        """
-        _ = BaseTranslation(self.config.localizationOption).getTranslator()
-        entries = [BaseMetadataEntry(1, 'host', 
-                                     _('name of the species that provides '
-                                       'the context'), 
-                                     str, True, '')]
+        _ = MessageTranslation(self.config.localizationOption).getTranslator()
+        entries = [MetadataEntry(1, 'host', 
+                                 _('name of the species that provides '
+                                   'the context'), 
+                                 str, True, '')]
         if formatName == 'Genbank' or formatName == 'Snapgene':
             entries += [
-                BaseMetadataEntry(2, 'name',  _('context name'), 
-                                  str, True, ''), 
-                BaseMetadataEntry(3, 'type', _('context type'), 
-                                  str, False, 'replication'), 
-                BaseMetadataEntry(4, 'startFeature', 
-                                  _('name of the feature at the beginning of '
-                                    'the context'), 
-                                  str, False, ''), 
-                BaseMetadataEntry(5, 'stopFeature', 
-                                  _('name of the feature at the end of '
-                                    'the context'), 
-                                  str, False, ''), 
-                BaseMetadataEntry(6, 'qualifierKey', 
-                                  _('key of the qualifier specific to '
-                                    'features'), 
-                                  str, False, 'label'), 
-                BaseMetadataEntry(7, 'referenceID', 
-                                  _('unique identifier referred by '
-                                    'the context'), 
-                                  str, False, '')
+                MetadataEntry(2, 'name',  _('context name'), str, True, ''), 
+                MetadataEntry(3, 'type', _('context type'), 
+                              str, False, 'replication'), 
+                MetadataEntry(4, 'startFeature', 
+                              _('name of the feature at the beginning of '
+                                'the context'), 
+                              str, False, ''), 
+                MetadataEntry(5, 'stopFeature', 
+                              _('name of the feature at the end of '
+                                'the context'), 
+                              str, False, ''), 
+                MetadataEntry(6, 'qualifierKey', 
+                              _('key of the qualifier specific to features'), 
+                              str, False, 'label'), 
+                MetadataEntry(7, 'referenceID', 
+                              _('unique identifier referred by the context'), 
+                              str, False, '')
             ]
         return entries
     
@@ -93,7 +73,7 @@ class ContextFileRegistration(FileRegistration):
                                 metadata: dict[int, object]) \
                                -> SingleRegistrationResult:
         """
-        Overrides FileRegistration.registerFiles()
+        Overrides FileRegistration.registerFileCombination()
         """
         result = SingleRegistrationResult(0)
         
@@ -129,7 +109,7 @@ class ContextFileRegistration(FileRegistration):
         SingleRegistrationResult
             The result of registration.
         """
-        _ = BaseTranslation(self.config.localizationOption).getTranslator()
+        _ = MessageTranslation(self.config.localizationOption).getTranslator()
         
         result = SingleRegistrationResult(0)
         if metadata.get('name', '') == '':

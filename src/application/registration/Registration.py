@@ -6,18 +6,21 @@ Created on Mon Jan 26 17:17:20 2026
 """
 
 from infrastructure.config.Service import BaseServiceConfig
+from infrastructure.database.StaticResource import TemplateDB
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from infrastructure.reference.ReferenceFactory import BaseReferenceFactory
+from model.template.Template import BaseTemplate
+from model.template.TemplateRepository import BaseTemplateRepository
 
 
-class BaseMetadataEntry:
+class MetadataEntry:
     """
     The base container class for metadata entry of files
     """
     def __init__(self, ID: int, argumentName: str, genericName: str, 
                  valueType: type, mandatory = False, defaultValue = None):
         """
-        Initialize a BaseMetadataEntry object.
+        Initialize a MetadataEntry object.
 
         Parameters
         ----------
@@ -50,7 +53,8 @@ class BaseRegistration:
     """
     The base class for registration services.
     """
-    def __init__(self, config: BaseServiceConfig = None):
+    def __init__(self, config: BaseServiceConfig = None, 
+                 templateType: str = ''):
         """
         Initialize a BaseRegistration object.
 
@@ -59,14 +63,37 @@ class BaseRegistration:
         config : BaseServiceConfig, optional
             An instance of the service configuration.
             The default is None, i.e. use the default configuration.
+        templateType : str, optional
+            A string representing the type of the file template for 
+            registration.
+            The default is an empty string.
 
         Returns
         -------
         None.
         """
         self.config = config or BaseServiceConfig()
+        self.templateType = templateType
+        self.templateRepository = \
+            BaseTemplateRepository(TemplateDB(config.staticResource))
+        templates = self.templateRepository.getByType(self.templateType)
+        self.templateMap: dict[str, list[BaseTemplate]] = \
+            {X: [Y for Y in templates if Y.subtype == X] 
+             for X in set(X.subtype for X in templates)}
     
-    def metadata(self, formatName: str) -> list[BaseMetadataEntry]:
+    def availableFormat(self) -> list[str]:
+        """
+        Get acceptable format of input for registration.
+
+        Returns
+        -------
+        list[str]
+            A list of string indicating the acceptable option that can be 
+            passed to the 'formatName' argument when calling other methods.
+        """
+        return list(self.templateMap.keys())
+    
+    def metadata(self, formatName: str) -> list[MetadataEntry]:
         """
         Get information about the metadata required for registering a file.
 
@@ -78,10 +105,40 @@ class BaseRegistration:
         Returns
         -------
         list
-            A list of BaseMetadataEntry objects containing the information 
+            A list of MetadataEntry objects containing the information 
             about the metadata to supply when calling **register()**.
         """
-        raise NotImplementedError(self.metadata)
+        templates = self.templateMap.get(formatName, [])
+        if len(templates) == 0:
+            return []
+        
+        template = templates[0]
+        metadataList = self.metadataSpecification(formatName)
+        for metadata in metadataList:
+            matchedMetadata = next(iter(X for X in template.metadata 
+                                        if X.name == metadata.argumentName), 
+                                   None)
+            if matchedMetadata is not None:
+                metadata.defaultValue = matchedMetadata.defaultValue
+        return metadataList
+    
+    def metadataSpecification(self, formatName: str) -> list[MetadataEntry]:
+        """
+        Get the specification about the metadata required for registering 
+        a file.
+        
+        Parameters
+        ----------
+        formatName : str
+            A string indicating the format to register.
+        
+        Returns
+        -------
+        list[MetadataEntry]
+            A list of MetadataEntry objects containing the specification  
+            about the metadata to supply when registrating items.
+        """
+        raise NotImplementedError(BaseRegistration.metadataSpecification)
     
     def parseMetadata(self, metadata: dict[int, object], 
                       formatName: str) -> dict[str, object]:
