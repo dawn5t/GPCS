@@ -17,7 +17,7 @@ class FileTemplateFactory:
     The base class of factories for FileTemplate.
     """
     @staticmethod
-    def createFromFile(fileInfoFilename: str, fileDirectory: str, 
+    def createFromFile(fileInfoFilename: str, filesDirectory: str, 
                        localeFilename: str = '', 
                        localizationConfig: BaseLocalizationConfig = None) \
                       -> FileTemplate:
@@ -29,7 +29,7 @@ class FileTemplateFactory:
         fileInfoFilename : str
             A string representing the path to a JSON file containing 
             the information about associated files of the template.
-        fileDirectory : str
+        filesDirectory : str
             A string representing the path to a directory containing 
             the associated template files.
         localeFilename : str, optional
@@ -57,7 +57,7 @@ class FileTemplateFactory:
             fileInfoList = json.loads(fileInfoFile.read())
             files = [TemplateFile(X['name'], X['suffix'], X['size'], 
                                   X['description'], 
-                                  os.path.join(fileDirectory, 
+                                  os.path.join(filesDirectory, 
                                                X['name'] + X['suffix']), 
                                   translation) 
                      for X in fileInfoList]
@@ -65,7 +65,7 @@ class FileTemplateFactory:
     
     @staticmethod
     def dumpToDataFile(template: FileTemplate, fileInfoFilename: str, 
-                       fileDirectory: str, localeFilename: str = ''):
+                       filesDirectory: str, localeFilename: str = ''):
         """
         Write a template to data files.
 
@@ -75,7 +75,7 @@ class FileTemplateFactory:
             The FileTemplate to write to file.
         fileInfoFilename : str
             Path to write the information about the associated files.
-        fileDirectory : str
+        filesDirectory : str
             A string representing the path to a directory to store 
             the associated template files.
         localeFilename : str, optional
@@ -90,7 +90,7 @@ class FileTemplateFactory:
         for file in template.files:
             sourceFilename = os.path.abspath(file.staticPath)
             targetFilename = \
-                os.path.abspath(os.path.join(fileDirectory, 
+                os.path.abspath(os.path.join(filesDirectory, 
                                              file.name + file.suffix))
             if os.path.exists(sourceFilename) and \
                sourceFilename != targetFilename:

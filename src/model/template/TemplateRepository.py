@@ -22,6 +22,7 @@ class BaseTemplateRepository:
     """
     metaFilename = 'meta.txt'
     metadataFilename = 'metadata.json'
+    filesDirectory = 'files'
     
     def __init__(self, database: TemplateDB):
         """
@@ -214,9 +215,10 @@ class BaseTemplateRepository:
             raise TemplateNotFoundException(ID)
         
         dataDir = self.database.dataDirectory(ID)
-        filename = os.path.join(dataDir, self.metaFilename)
-        if os.path.isfile(filename):
-            os.remove(filename)
+        for filename in (self.metaFilename, self.metadataFilename):
+            filename = os.path.join(dataDir, filename)
+            if os.path.isfile(filename):
+                os.remove(filename)
         os.rmdir(dataDir)
 
 class FileTemplateRepository(BaseTemplateRepository):
@@ -301,9 +303,9 @@ class FileTemplateRepository(BaseTemplateRepository):
         # Read the associated files
         fileInfoFilename = os.path.join(dataDir, self.fileInfoFilename)
         localeFilename = os.path.join(dataDir, self.localeFilename)
-        fileDirectory = os.path.join(os.path.dirname(fileInfoFilename),'files')
+        filesDirectory = os.path.join(dataDir, self.filesDirectory)
         template = FileTemplateFactory.createFromFile(fileInfoFilename, 
-                                                      fileDirectory, 
+                                                      filesDirectory, 
                                                       localeFilename, 
                                                       self.localizationConfig)
         
@@ -357,11 +359,11 @@ class FileTemplateRepository(BaseTemplateRepository):
         # Write the information about associated files
         fileInfoFilename = os.path.join(dataDir, self.fileInfoFilename)
         localeFilename = os.path.join(dataDir, self.localeFilename)
-        fileDirectory = os.path.join(os.path.dirname(fileInfoFilename),'files')
-        if not os.path.exists(fileDirectory):
-            os.mkdir(fileDirectory)
+        filesDirectory = os.path.join(dataDir, self.filesDirectory)
+        if not os.path.exists(filesDirectory):
+            os.mkdir(filesDirectory)
         FileTemplateFactory.dumpToDataFile(template, fileInfoFilename, 
-                                           fileDirectory, localeFilename)
+                                           filesDirectory, localeFilename)
         
         return ID
     
@@ -369,8 +371,19 @@ class FileTemplateRepository(BaseTemplateRepository):
         """
         Overrides BaseTemplateRepository.discard().
         """
+        template = self.retrieveByID(ID)
+        for templateFile in template.files:
+            if os.path.isfile(templateFile.staticPath):
+                os.remove(templateFile.staticPath)
+        
         dataDir = self.database.dataDirectory(ID)
-        filename = os.path.join(dataDir, self.metaFilename)
-        if os.path.isfile(filename):
-            os.remove(filename)
+        filesDirectory = os.path.join(dataDir, self.filesDirectory)
+        if os.path.isdir(filesDirectory):
+            os.rmdir(filesDirectory)
+        
+        for filename in (self.fileInfoFilename, self.localeFilename):
+            filename = os.path.join(dataDir, filename)
+            if os.path.isfile(filename):
+                os.remove(filename)
+        
         super().discard(ID)
