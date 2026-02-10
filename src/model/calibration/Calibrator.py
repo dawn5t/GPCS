@@ -57,21 +57,22 @@ class BaseCalibrator:
         return [Y for X in experiments for Y in X.records 
                 if Y.gene is not None and part.ID in Y.gene.partIDs]
     
-    def calibrate(self, calibration: BaseCalibration, part: BasePart, 
-                  experiments: list[BaseExperiment]):
+    def calibrate(self, part: BasePart, experiments: list[BaseExperiment], 
+                  calibration: BaseCalibration = None):
         """
         Calibrate a part with a list of experiments.
 
         Parameters
         ----------
-        calibration : BaseCalibration
-            A BaseCalibration object representing the record of calibration 
-            to update.
         part : BasePart
             A genetic part to calibrate.
         experiments : list[BaseExperiment]
             A list of experiments based on which the functionality of the part 
             shall be calibrated.
+        calibration : BaseCalibration or NoneType, optional
+            A BaseCalibration object representing the record of calibration 
+            to update, or None if no record is involved.
+            The default is None.
 
         Returns
         -------
@@ -100,21 +101,21 @@ class BaseCalibrator:
                                             relevantMeasurements, factoryMap)
             part.functionality.properties[name] = newProperty
         
-        calibration.partIDs = [part.ID]
-        calibration.experimentIDs = [X.ID for X in experiments]
+        if calibration is not None:
+            calibration.partIDs = [part.ID]
+            calibration.contextIDs = sorted(set(X.gene.contextID 
+                                                for X in measurements))
+            calibration.experimentIDs = [X.ID for X in experiments]
     
-    def calibrateRelative(self, calibration: BaseCalibration, 
-                          part: BasePart, referencePart: BasePart, 
-                          experiments: list[BaseExperiment]):
+    def calibrateRelative(self, part: BasePart, referencePart: BasePart, 
+                          experiments: list[BaseExperiment], 
+                          calibration: BaseCalibration = None):
         """
         Calibrate a part with a list of experiments, using another part as a 
         reference.
 
         Parameters
         ----------
-        calibration : BaseCalibration
-            A BaseCalibration object representing the record of calibration 
-            to update.
         part : BasePart
             A genetic part to calibrate.
         referencePart : BasePart
@@ -122,6 +123,10 @@ class BaseCalibrator:
         experiments : list[BaseExperiment]
             A list of experiments based on which the functionality of the part 
             shall be calibrated.
+        calibration : BaseCalibration or NoneType, optional
+            A BaseCalibration object representing the record of calibration 
+            to update, or None if no record is involved.
+            The default is None.
 
         Returns
         -------
@@ -134,7 +139,7 @@ class BaseCalibrator:
         measurementMapping = self.measurementMapper.group(measurements)
         
         # Calibrate the properties of the reference part
-        self.calibrate(referencePart, experiments)
+        self.calibrate(referencePart, experiments, calibration)
         
         # Calibrate the property of the target part one-by-one
         collectionFactory = ConditionalPropertyFactory()
@@ -161,5 +166,8 @@ class BaseCalibrator:
                                             relevantMeasurements, factoryMap)
             part.functionality.properties[name] = newProperty
         
-        calibration.partIDs = [part.ID, referencePart.ID]
-        calibration.experimentIDs = [X.ID for X in experiments]
+        if calibration is not None:
+            calibration.partIDs = [part.ID]
+            calibration.contextIDs = sorted(set(X.gene.contextID 
+                                                for X in measurements))
+            calibration.experimentIDs = [X.ID for X in experiments]
