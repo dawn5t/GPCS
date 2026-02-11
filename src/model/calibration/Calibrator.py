@@ -167,7 +167,8 @@ class BaseCalibrator:
             part.functionality.properties[name] = newProperty
         
         if calibration is not None:
-            calibration.partIDs = [part.ID]
+            calibration.calibrationType = 'relative'
+            calibration.partIDs = [part.ID, referencePart.ID]
             calibration.contextIDs = sorted(set(X.gene.contextID 
                                                 for X in measurements))
             calibration.experimentIDs = [X.ID for X in experiments]
