@@ -44,10 +44,13 @@ class MethodRegistration(BaseRegistration):
         Overrides BaseRegistration.metadataSpecification()
         """
         _ = MessageTranslation(self.config.localizationOption).getTranslator()
-        entries = [MetadataEntry(1, 'name', _('method name'), 
-                                     str, True, ''), 
+        entries = [MetadataEntry(1, 'name', _('method name'), str, True, ''), 
                    MetadataEntry(2, 'date', _('date'), str, True, ''), 
-                   MetadataEntry(3, 'author', _('author'), str, True, '')]
+                   MetadataEntry(3, 'author', _('author'), str, True, ''), 
+                   MetadataEntry(4, 'referenceID', 
+                                 _('unique identifier referred by the method'),
+                                   str, False, '')
+        ]
         entries = sorted(entries, key = lambda X: X.ID)
         return entries
     
@@ -79,7 +82,7 @@ class MethodRegistration(BaseRegistration):
         if not self.validMetadata(metadata, ''):
             return result
         
-        metadata = self.parseMetadata(metadata, '')
+        metadata = self.parseMetadata(metadata, 'INPUT')
         if metadata.get('name', '') == '':
             result.message = _('missing method name')
             return result
@@ -93,10 +96,18 @@ class MethodRegistration(BaseRegistration):
             result.message = _('method creation failed: {}').format(e)
             return result
         
+        # Parse the reference
+        try:
+            references = self.parseReferences(metadata.get('referenceID', ''))
+        except Exception as e:
+            result.message = _('invalid reference: {}').format(e)
+            return result
+        
         # Complete the rest meta-information for the method
         method.name = metadata['name']
         method.date = metadata['date']
         method.author = metadata['author']
+        method.references = references
         
         # Deposit the method into repository
         ID = self.repository.deposit(method)
@@ -172,6 +183,13 @@ class MethodFileRegistration(MethodRegistration, FileRegistration):
             result.message = _('missing method name')
             return result
         
+        # Parse the reference
+        try:
+            references = self.parseReferences(metadata.get('referenceID', ''))
+        except Exception as e:
+            result.message = _('invalid reference: {}').format(e)
+            return result
+        
         # Create a new method
         try:
             method = BaseMethodFactory.createFromMarkdown(filename)
@@ -183,6 +201,7 @@ class MethodFileRegistration(MethodRegistration, FileRegistration):
         method.name = metadata['name']
         method.date = metadata['date']
         method.author = metadata['author']
+        method.references = references
         
         # Deposit the method into repository
         ID = self.repository.deposit(method)

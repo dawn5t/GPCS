@@ -8,10 +8,12 @@ Created on Mon Jan 26 11:10:37 2026
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import MethodDB
 from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
+from infrastructure.reference.ReferenceResolver import \
+    DatabaseReferenceResolver
 from model.method.MethodRepository import BaseMethodRepository
 from .Filter import QueryFilter
 from .Pagination import PaginationOption, PaginationResult
-from .Result import BaseQueryResult
+from .Result import BaseQueryResult, Reference
 
 
 class OperatingStepView:
@@ -38,7 +40,8 @@ class MethodView(BaseQueryResult):
     """
     def __init__(self, successful: bool = False, message: str = '', 
                  ID: int = 0, name: str = '', date: str = '', author: str = '',
-                 operations: list[OperatingStepView] = None):
+                 operations: list[OperatingStepView] = None,
+                 references: list[Reference] = None):
         """
         Initialize a Method object.
 
@@ -66,12 +69,17 @@ class MethodView(BaseQueryResult):
             A list of OperatingStepView objects representing the operating 
             steps required by the method, or None if no known operations.
             The default is None.
+        references : list[Reference] or NoneType, optional
+            A list of Reference objects containing the references to 
+            the method, or None if no associated references.
+            The default is None.
         """
         self.ID = ID
         self.name = name
         self.date = date
         self.author = author
         self.operations = operations
+        self.references = references or list()
 
 class MethodsView(BaseQueryResult):
     """
@@ -212,8 +220,13 @@ class MethodQuery:
             A MethodView representing a view of the specified context.
         """
         method = self.repository.retrieveByID(ID)
+        operations = [OperatingStepView(X.name, X.description) 
+                      for X in method.operation.steps]
+        referenceResolver = DatabaseReferenceResolver(self.config.
+                                                      referenceOption)
+        references = [Reference(X.referenceType, X.ID, X.getNamespace(), 
+                                referenceResolver.resolveURL(X)) 
+                      for X in method.references]
         return MethodView(True, ID = ID, name = method.name, 
                           date = method.date, author = method.author, 
-                          operations = 
-                          [OperatingStepView(X.name, X.description) 
-                           for X in method.operation.steps])
+                          operations = operations, references = references)

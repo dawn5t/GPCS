@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-01-30 20:06+0800\n"
+"POT-Creation-Date: 2026-03-02 17:46+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -15,199 +15,206 @@ msgstr ""
 "Generated-By: pygettext.py 1.5\n"
 
 
-#: ./application/registration/Context.py:64
+#: ./application/registration/Context.py:47
 msgid "name of the species that provides the context"
 msgstr ""
 
-#: ./application/registration/Context.py:69
+#: ./application/registration/Context.py:52
 msgid "context name"
 msgstr ""
 
-#: ./application/registration/Context.py:71
+#: ./application/registration/Context.py:53
 msgid "context type"
 msgstr ""
 
-#: ./application/registration/Context.py:74
+#: ./application/registration/Context.py:56
 msgid "name of the feature at the beginning of the context"
 msgstr ""
 
-#: ./application/registration/Context.py:78
+#: ./application/registration/Context.py:60
 msgid "name of the feature at the end of the context"
 msgstr ""
 
-#: ./application/registration/Context.py:82
+#: ./application/registration/Context.py:64
 msgid "key of the qualifier specific to features"
 msgstr ""
 
-#: ./application/registration/Context.py:86
+#: ./application/registration/Context.py:67
 msgid "unique identifier referred by the context"
 msgstr ""
 
-#: ./application/registration/Context.py:136
+#: ./application/registration/Context.py:116
 msgid "missing context name"
 msgstr ""
 
-#: ./application/registration/Context.py:139
+#: ./application/registration/Context.py:119
 msgid "missing host name"
 msgstr ""
 
-#: ./application/registration/Context.py:146
-#: ./application/registration/Experiment.py:203
-#: ./application/registration/Part.py:237
+#: ./application/registration/Context.py:126
+#: ./application/registration/Experiment.py:183
+#: ./application/registration/Method.py:183
+#: ./application/registration/Part.py:220
 msgid "invalid reference: {}"
 msgstr ""
 
-#: ./application/registration/Context.py:158
+#: ./application/registration/Context.py:138
 msgid "context creation failed: {}"
 msgstr ""
 
-#: ./application/registration/Experiment.py:70
+#: ./application/registration/Experiment.py:53
 msgid "experiment name"
 msgstr ""
 
-#: ./application/registration/Experiment.py:72
-#: ./application/registration/Method.py:47
+#: ./application/registration/Experiment.py:55
+#: ./application/registration/Method.py:49
 msgid "date"
 msgstr ""
 
-#: ./application/registration/Experiment.py:73
-#: ./application/registration/Method.py:48
+#: ./application/registration/Experiment.py:56
+#: ./application/registration/Method.py:50
 msgid "author"
 msgstr ""
 
-#: ./application/registration/Experiment.py:75
+#: ./application/registration/Experiment.py:58
 msgid "method ID"
 msgstr ""
 
-#: ./application/registration/Experiment.py:79
+#: ./application/registration/Experiment.py:62
 msgid "section name for sample IDs"
 msgstr ""
 
-#: ./application/registration/Experiment.py:82
+#: ./application/registration/Experiment.py:65
 msgid "section names for measurement targets"
 msgstr ""
 
-#: ./application/registration/Experiment.py:85
+#: ./application/registration/Experiment.py:68
 msgid "section names for genetic part IDs"
 msgstr ""
 
-#: ./application/registration/Experiment.py:88
+#: ./application/registration/Experiment.py:71
 msgid "section name for genetic context ID"
 msgstr ""
 
-#: ./application/registration/Experiment.py:91
+#: ./application/registration/Experiment.py:74
 msgid "section names for experimental conditions"
 msgstr ""
 
-#: ./application/registration/Experiment.py:95
+#: ./application/registration/Experiment.py:77
 msgid "section names for global experimental conditions"
 msgstr ""
 
-#: ./application/registration/Experiment.py:102
+#: ./application/registration/Experiment.py:84
 msgid "column name for record IDs"
 msgstr ""
 
-#: ./application/registration/Experiment.py:105
+#: ./application/registration/Experiment.py:87
 msgid "column name for sample IDs"
 msgstr ""
 
-#: ./application/registration/Experiment.py:108
+#: ./application/registration/Experiment.py:90
 msgid "column names for measurement targets"
 msgstr ""
 
-#: ./application/registration/Experiment.py:111
+#: ./application/registration/Experiment.py:93
 msgid "column names for genetic part IDs"
 msgstr ""
 
-#: ./application/registration/Experiment.py:114
+#: ./application/registration/Experiment.py:96
 msgid "column name for genetic context ID"
 msgstr ""
 
-#: ./application/registration/Experiment.py:117
+#: ./application/registration/Experiment.py:99
 msgid "column names for experimental conditions"
 msgstr ""
 
-#: ./application/registration/Experiment.py:121
+#: ./application/registration/Experiment.py:102
 msgid "column names for global experimental conditions"
 msgstr ""
 
-#: ./application/registration/Experiment.py:128
+#: ./application/registration/Experiment.py:109
 msgid "search genetic parts by their names instead of IDs"
 msgstr ""
 
-#: ./application/registration/Experiment.py:132
+#: ./application/registration/Experiment.py:113
 msgid "search genetic contexts by their names instead of IDs"
 msgstr ""
 
-#: ./application/registration/Experiment.py:136
+#: ./application/registration/Experiment.py:117
 msgid "unique identifier referred by the experimental dataset"
 msgstr ""
 
-#: ./application/registration/Experiment.py:188
+#: ./application/registration/Experiment.py:168
 msgid "missing dataset name"
 msgstr ""
 
-#: ./application/registration/Experiment.py:192
+#: ./application/registration/Experiment.py:172
 msgid "missing experimental targets in the file"
 msgstr ""
 
-#: ./application/registration/Experiment.py:196
+#: ./application/registration/Experiment.py:176
 msgid "missing context identities in the file"
 msgstr ""
 
-#: ./application/registration/Experiment.py:236
+#: ./application/registration/Experiment.py:216
 msgid "experiment creation failed: {}"
 msgstr ""
 
-#: ./application/registration/Method.py:45
+#: ./application/registration/Method.py:47
 msgid "method name"
 msgstr ""
 
-#: ./application/registration/Method.py:82
+#: ./application/registration/Method.py:52
+msgid "unique identifier referred by the method"
+msgstr ""
+
+#: ./application/registration/Method.py:88
+#: ./application/registration/Method.py:176
 msgid "missing method name"
 msgstr ""
 
-#: ./application/registration/Method.py:91
+#: ./application/registration/Method.py:97
+#: ./application/registration/Method.py:190
 msgid "method creation failed: {}"
 msgstr ""
 
-#: ./application/registration/Part.py:157
+#: ./application/registration/Part.py:46
 msgid "part name"
 msgstr ""
 
-#: ./application/registration/Part.py:161
+#: ./application/registration/Part.py:50
 msgid "key of the qualifier specific to the part"
 msgstr ""
 
-#: ./application/registration/Part.py:165
+#: ./application/registration/Part.py:53
 msgid "functionality of the part"
 msgstr ""
 
-#: ./application/registration/Part.py:168
+#: ./application/registration/Part.py:56
 msgid "start position of the part"
 msgstr ""
 
-#: ./application/registration/Part.py:171
+#: ./application/registration/Part.py:59
 msgid "start position of the insert fragment"
 msgstr ""
 
-#: ./application/registration/Part.py:174
+#: ./application/registration/Part.py:62
 msgid "stop position of the insert fragment"
 msgstr ""
 
-#: ./application/registration/Part.py:177
+#: ./application/registration/Part.py:65
 msgid "unique identifier referred by the part"
 msgstr ""
 
-#: ./application/registration/Part.py:226
+#: ./application/registration/Part.py:209
 msgid "missing part name"
 msgstr ""
 
-#: ./application/registration/Part.py:230
+#: ./application/registration/Part.py:213
 msgid "invalid part functionality"
 msgstr ""
 
-#: ./application/registration/Part.py:248
+#: ./application/registration/Part.py:231
 msgid "part creation failed: {}"
 msgstr ""
 

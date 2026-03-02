@@ -9,6 +9,7 @@ import os
 from infrastructure.database.StaticResource import MethodDB
 from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.filter.ValueFilter import CompoundValueFilter
+from infrastructure.reference.ReferenceCollection import ReferenceList
 from .Method import BaseMethod
 from .MethodException import MethodNotFoundException
 from .MethodRepresentation import MethodsPreview
@@ -21,6 +22,7 @@ class BaseMethodRepository:
     """
     metaFilename = 'meta.txt'
     operationFilename = 'operation.md'
+    referenceFilename = 'reference.json'
     filterNames = ['ID', 'name', 'date', 'author']
     filterTypeMap = {'ID': int, 'name': str, 'date': str, 'author': str}
     
@@ -173,9 +175,15 @@ class BaseMethodRepository:
         operationFilename = os.path.join(dataDir, self.operationFilename)
         operation = BaseOperationFactory.createFromFile(operationFilename)
         
+        # Read the references
+        referenceFilename = os.path.join(dataDir, self.referenceFilename)
+        with open(referenceFilename, 'r') as referenceFile:
+            references = ReferenceList.fromJSON(referenceFile.read())
+        
         return BaseMethod(ID, metaInformation['name'], operation, 
                           date = metaInformation['date'], 
-                          author = metaInformation['author'])
+                          author = metaInformation['author'], 
+                          references = references)
     
     def deposit(self, method: BaseMethod) -> int:
         """
@@ -198,7 +206,8 @@ class BaseMethodRepository:
             method.ID = ID
         
         dataDir = self.database.dataDirectory(ID)
-        os.mkdir(dataDir)
+        if not os.path.exists(dataDir):
+            os.mkdir(dataDir)
         
         # Write the metadata
         metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
@@ -208,6 +217,11 @@ class BaseMethodRepository:
         # Write the operation
         operationFilename = os.path.join(dataDir, self.operationFilename)
         BaseOperationFactory.dumpToDataFile(method.operation,operationFilename)
+        
+        # Write the references
+        referenceFilename = os.path.join(dataDir, self.referenceFilename)
+        with open(referenceFilename, 'w') as referenceFile:
+            referenceFile.write(method.references.toJSON())
         
         return ID
     
@@ -233,7 +247,8 @@ class BaseMethodRepository:
             raise MethodNotFoundException(ID)
         
         dataDir = self.database.dataDirectory(ID)
-        for filename in (self.metaFilename, self.operationFilename):
+        for filename in (self.metaFilename, self.operationFilename, 
+                         self.referenceFilename):
             filename = os.path.join(dataDir, filename)
             if os.path.isfile(filename):
                 os.remove(filename)

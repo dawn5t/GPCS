@@ -6,6 +6,7 @@ Created on Sun Jan 11 10:41:10 2026
 """
 
 from .Operation import BaseOperation
+from infrastructure.reference.ReferenceCollection import ReferenceList
 
 
 class BaseMethod:
@@ -13,7 +14,8 @@ class BaseMethod:
     The container class for experimental methods.
     """
     def __init__(self, ID: int, name: str, operation: BaseOperation, 
-                 date: str = '', author: str = ''):
+                 date: str = '', author: str = '', 
+                 references: ReferenceList = None):
         """
         Initialize a BaseMethod object.
 
@@ -23,7 +25,7 @@ class BaseMethod:
             The identity of the method.
         name : str
             The name of the method.
-        operations : BaseOperation
+        operation : BaseOperation
             A BaseOperation object representing the operating steps required 
             by the method.
         date : str, optional
@@ -32,6 +34,9 @@ class BaseMethod:
         author : str, optional
             The author's name of the method. 
             The default is an empty string.
+        references : ReferenceList or NoneType, optional
+            A list of references to the method, or None if no known reference.
+            The default is None.
 
         Returns
         -------
@@ -42,3 +47,25 @@ class BaseMethod:
         self.date = date
         self.author = author
         self.operation = operation
+        self.references = references or ReferenceList()
+    
+    def __eq__(self, other: object) -> bool:
+        """
+        Assess the equality of the object.
+
+        Parameters
+        ----------
+        other : BaseMethod
+            A BaseMethod object to compare with.
+
+        Returns
+        -------
+        bool
+            Whether the object equals to the given object.
+        """
+        return isinstance(other, self.__class__) and \
+               self.name == other.name and \
+               self.date == other.date and \
+               self.author == other.author and \
+               self.operation == other.operation and \
+               self.references == other.references
