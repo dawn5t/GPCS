@@ -200,12 +200,11 @@ class BaseRegistration:
 
         Returns
         -------
-        ReferenceList or NoneType
-            A ReferenceList object containing the parsed references, or None 
-            if the given reference string is invalid.
+        ReferenceList
+            A ReferenceList object containing the parsed references.
         """
         if len(referenceString) == 0:
-            return None
+            return ReferenceList()
         return ReferenceList([BaseReferenceFactory.
                               createFromString(referenceString, 
                                                self.config.referenceOption)])
