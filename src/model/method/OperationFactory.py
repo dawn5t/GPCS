@@ -71,7 +71,7 @@ class BaseOperationFactory:
         """
         dataFile = open(dataFilename, 'w')
         dataFile.write('## Steps\n')
-        dataFile.write('\n'.join('{}. {}:\n{}\n'.
+        dataFile.write('\n'.join('{}. {}\n{}\n'.
                                  format(i + 1, X.name, X.description) 
                                  for i, X in enumerate(operation.steps)))
         dataFile.close()
