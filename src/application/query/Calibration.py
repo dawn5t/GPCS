@@ -7,10 +7,10 @@ Created on Wed Feb  4 11:05:56 2026
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import CalibrationDB
-from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
 from model.calibration.CalibrationRepository import BaseCalibrationRepository
 from .Filter import QueryFilter
 from .Pagination import PaginationOption, PaginationResult
+from .Query import BaseQuery
 from .Result import BaseQueryResult
 
 
@@ -140,7 +140,7 @@ class CalibrationView(BaseQueryResult):
         self.contextIDs = contextIDs
         self.experimentIDs = experimentIDs
 
-class CalibrationQuery:
+class CalibrationQuery(BaseQuery):
     """
     The service class for querying experimental datasets.
     """
@@ -158,23 +158,13 @@ class CalibrationQuery:
         -------
         None.
         """
-        self.config = config or BaseServiceConfig()
+        super().__init__(config)
         database = CalibrationDB(self.config.staticResource)
         self.repository = BaseCalibrationRepository(database)
     
     def exists(self, ID: int) -> bool:
         """
-        Determine if an experiment of specified ID exists in the repository
-
-        Parameters
-        ----------
-        ID : int
-            Identity of an experiment.
-
-        Returns
-        -------
-        bool
-            True if the specified experiment exists, False otherwise.
+        Overrides BaseQuery.exists().
         """
         return self.repository.exists(ID)
     
@@ -203,11 +193,7 @@ class CalibrationQuery:
             pagination = PaginationOption()
         
         if filters is not None:
-            availableFilters = self.repository.availabelFilters()
-            filters = CompoundValueFilterFactory.createFromFilters(
-                [(X.name, X.operator, 
-                  self.repository.valueType(X.name)(X.value)) 
-                 for X in filters if X.name in availableFilters])
+            filters = self._parseFilters(filters)
         
         preview = self.repository.preview(filters, pagination.start(),
                                           pagination.size)

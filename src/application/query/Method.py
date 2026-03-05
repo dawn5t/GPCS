@@ -7,12 +7,10 @@ Created on Mon Jan 26 11:10:37 2026
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import MethodDB
-from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
-from infrastructure.reference.ReferenceResolver import \
-    DatabaseReferenceResolver
 from model.method.MethodRepository import BaseMethodRepository
 from .Filter import QueryFilter
 from .Pagination import PaginationOption, PaginationResult
+from .Query import BaseQuery
 from .Result import BaseQueryResult, Reference
 
 
@@ -131,7 +129,7 @@ class MethodsView(BaseQueryResult):
         self.dates = dates
         self.authors = authors
 
-class MethodQuery:
+class MethodQuery(BaseQuery):
     """
     The service class for querying experimental datasets.
     """
@@ -149,56 +147,26 @@ class MethodQuery:
         -------
         None.
         """
-        self.config = config or BaseServiceConfig()
+        super().__init__(config)
         database = MethodDB(self.config.staticResource)
         self.repository = BaseMethodRepository(database)
     
     def exists(self, ID: int) -> bool:
         """
-        Determine if an experiment of specified ID exists in the repository
-
-        Parameters
-        ----------
-        ID : int
-            Identity of an experiment.
-
-        Returns
-        -------
-        bool
-            True if the specified experiment exists, False otherwise.
+        Overrides BaseQuery.exists().
         """
         return self.repository.exists(ID)
     
     def view(self, filters: list[QueryFilter] = None, 
              pagination: PaginationOption = None) -> MethodsView:
         """
-        View the experiments in the database.
-
-        Parameters
-        ----------
-        filters : list[QueryFilter] or NoneType, optional
-            A list of QueryFilter objects specifying the filtering criteria to 
-            apply, or None if no filtering.
-            The default is None.
-        pagination: PaginationOption or NoneType, optional
-            A PaginationOption object specifying the partial result to show, 
-            or None if the default pagination shall be use.
-            The default is None.
-        
-        Returns
-        -------
-        MethodView
-            A MethodView representing a view of the specified experiments.
+        Overrides BaseQuery.view().
         """
         if pagination is None:
             pagination = PaginationOption()
         
         if filters is not None:
-            availableFilters = self.repository.availabelFilters()
-            filters = CompoundValueFilterFactory.createFromFilters(
-                [(X.name, X.operator, 
-                  self.repository.valueType(X.name)(X.value)) 
-                 for X in filters if X.name in availableFilters])
+            filters = self._parseFilters(filters)
         
         preview = self.repository.preview(filters, pagination.start(),
                                           pagination.size)
@@ -222,11 +190,13 @@ class MethodQuery:
         method = self.repository.retrieveByID(ID)
         operations = [OperatingStepView(X.name, X.description) 
                       for X in method.operation.steps]
-        referenceResolver = DatabaseReferenceResolver(self.config.
-                                                      referenceOption)
-        references = [Reference(X.referenceType, X.ID, X.getNamespace(), 
-                                referenceResolver.resolveURL(X)) 
-                      for X in method.references]
+        references = self._resolveReferences(method.references)
         return MethodView(True, ID = ID, name = method.name, 
                           date = method.date, author = method.author, 
                           operations = operations, references = references)
+    
+    def _availableFilters(self) -> list[str]:
+        """
+        Overrides BaseQuery._availableFilters().
+        """
+        return self.repository.availableFilters()

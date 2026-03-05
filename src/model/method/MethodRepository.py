@@ -69,7 +69,7 @@ class BaseMethodRepository:
         """
         return self.database.exists(ID)
     
-    def availabelFilters(self) -> list[str]:
+    def availableFilters(self) -> list[str]:
         """
         Get the name of available filters (field names).
 

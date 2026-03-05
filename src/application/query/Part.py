@@ -7,13 +7,11 @@ Created on Fri Sep 19 12:14:22 2025
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import PartDB
-from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
-from infrastructure.reference.ReferenceResolver import \
-    DatabaseReferenceResolver
 from model.part.PartRepository import BasePartRepository
 from model.part.Property import RelativeProperty
 from .Filter import QueryFilter
 from .Pagination import PaginationOption, PaginationResult
+from .Query import BaseQuery
 from .Result import BaseQueryResult, Measure, Reference
 
 
@@ -196,7 +194,7 @@ class PartView(BaseQueryResult):
         self.properties = properties
         self.references = references
 
-class PartQuery:
+class PartQuery(BaseQuery):
     """
     The service class for querying genetic parts.
     """
@@ -214,54 +212,26 @@ class PartQuery:
         -------
         None.
         """
-        self.config = config or BaseServiceConfig()
+        super().__init__(config)
         database = PartDB(self.config.staticResource)
         self.repository = BasePartRepository(database)
     
     def exists(self, ID: int) -> bool:
         """
-        Determine if a part of specified ID exists in the repository
-
-        Parameters
-        ----------
-        ID : int
-            Identity of a part.
-
-        Returns
-        -------
-        bool
-            True if the specified part exists, False otherwise.
+        Overrides BaseQuery.exists().
         """
         return self.repository.exists(ID)
     
     def view(self, filters: list[QueryFilter] = None, 
              pagination: PaginationOption = None) -> PartsView:
         """
-        View the parts in the database.
-
-        Parameters
-        ----------
-        filters : list[QueryFilter] or NoneType, optional
-            A list of QueryFilter objects specifying the filtering criteria to 
-            apply, or None if no filtering.
-            The default is None.
-        pagination: PaginationOption or NoneType, optional
-            A PaginationOption object specifying the partial result to show, 
-            or None if the default pagination shall be use.
-            The default is None.
-        
-        Returns
-        -------
-        PartView
-            A PartView representing a view of the specified parts.
+        Overrides BaseQuery.view().
         """
         if pagination is None:
             pagination = PaginationOption()
         
         if filters is not None:
-            filters = CompoundValueFilterFactory.createFromFilters(
-                                                [(X.name, X.operator, X.value) 
-                                                 for X in filters])
+            filters = self._parseFilters(filters)
         
         preview = self.repository.preview(filters, pagination.start(),
                                           pagination.size)
@@ -276,12 +246,7 @@ class PartQuery:
     
     def viewDetail(self, ID: int) -> PartView:
         """
-        View a part in the database.
-
-        Returns
-        -------
-        PartView
-            A PartView representing a view of the specified part.
+        Overrides BaseQuery.viewDetail().
         """
         part = self.repository.retrieveByID(ID)
         properties = [PartPropertyView(name, 
@@ -305,12 +270,14 @@ class PartQuery:
                                     len(part.sequence) 
                                     if part.sequence.insertStop is None 
                                     else part.sequence.insertStop)
-        referenceResolver = DatabaseReferenceResolver(self.config.
-                                                      referenceOption)
-        references = [Reference(X.referenceType, X.ID, X.getNamespace(), 
-                                referenceResolver.resolveURL(X)) 
-                      for X in part.references]
+        references = self._resolveReferences(part.references)
         return PartView(True, ID = ID, name = part.name, 
                         functionality = part.functionality.name, 
                         sequence = sequence, properties = properties, 
                         references = references)
+    
+    def _availableFilters(self) -> list[str]:
+        """
+        Overrides BaseQuery._availableFilters().
+        """
+        return self.repository.availableFilters()

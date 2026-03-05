@@ -7,13 +7,11 @@ Created on Fri Sep 19 19:41:37 2025
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ContextDB
-from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
-from infrastructure.reference.ReferenceResolver import \
-    DatabaseReferenceResolver
 from model.context.ContextRepository import BaseContextRepository
 from model.context.Unit import BaseUnit
 from .Filter import QueryFilter
 from .Pagination import PaginationOption, PaginationResult
+from .Query import BaseQuery
 from .Result import BaseQueryResult, Reference
 
 
@@ -153,7 +151,7 @@ class ContextView(BaseQueryResult):
         self.unit = unit
         self.references = references
 
-class ContextQuery:
+class ContextQuery(BaseQuery):
     """
     The service class for querying genetic contexts.
     """
@@ -171,27 +169,17 @@ class ContextQuery:
         -------
         None.
         """
-        self.config = config or BaseServiceConfig()
+        super().__init__(config)
         database = ContextDB(self.config.staticResource)
         self.repository = BaseContextRepository(database)
     
     def exists(self, ID: int) -> bool:
         """
-        Determine if a context of specified ID exists in the repository
-
-        Parameters
-        ----------
-        ID : int
-            Identity of a context.
-
-        Returns
-        -------
-        bool
-            True if the specified context exists, False otherwise.
+        Overrides BaseQuery.exists().
         """
         return self.repository.exists(ID)
     
-    def getUnit(self, unit: BaseUnit) -> UnitView:
+    def _getUnit(self, unit: BaseUnit) -> UnitView:
         """
         Assemble a UnitView object from a genetic unit model.
 
@@ -205,43 +193,21 @@ class ContextQuery:
         UnitView
             A UnitView object holding the information about the unit.
         """
-        referenceResolver = DatabaseReferenceResolver(self.config.
-                                                      referenceOption)
         return UnitView(unit.name, unit.unitType, 
-                        [self.getUnit(X) 
+                        [self._getUnit(X) 
                          for X in unit.children if X is not None], 
-                        [Reference(X.referenceType, X.ID, X.getNamespace(), 
-                                   referenceResolver.resolveURL(X)) 
-                         for X in unit.references])
+                        self._resolveReferences(unit.references))
     
     def view(self, filters: list[QueryFilter] = None, 
              pagination: PaginationOption = None) -> ContextsView:
         """
-        View the contexts in the database.
-
-        Parameters
-        ----------
-        filters : list[QueryFilter] or NoneType, optional
-            A list of QueryFilter objects specifying the filtering criteria to 
-            apply, or None if no filtering.
-            The default is None.
-        pagination: PaginationOption or NoneType, optional
-            A PaginationOption object specifying the partial result to show, 
-            or None if the default pagination shall be use.
-            The default is None.
-        
-        Returns
-        -------
-        ContextView
-            A ContextsView representing a view of the specified contexts.
+        Overrides BaseQuery.view().
         """
         if pagination is None:
             pagination = PaginationOption()
         
         if filters is not None:
-            filters = CompoundValueFilterFactory.createFromFilters(
-                                                [(X.name, X.operator, X.value) 
-                                                 for X in filters])
+            filters = self._parseFilters(filters)
             
         preview = self.repository.preview(filters, pagination.start(),
                                           pagination.size)
@@ -255,22 +221,19 @@ class ContextQuery:
 
     def viewDetail(self, ID: int) -> ContextView:
         """
-        View a context in the database.
-
-        Returns
-        -------
-        ContextView
-            A ContextView representing a view of the specified context.
+        Overrides BaseQuery.viewDetail().
         """
         context = self.repository.retrieveByID(ID)
-        referenceResolver = DatabaseReferenceResolver(self.config.
-                                                      referenceOption)
-        references = [Reference(X.referenceType, X.ID, X.getNamespace(), 
-                                referenceResolver.resolveURL(X)) 
-                      for X in context.references]
         return ContextView(True, ID = ID, name = context.name, 
                            contextType = context.contextType, 
                            host = context.host, 
                            unit = None if context.unit is None 
-                                  else self.getUnit(context.unit), 
-                           references = references)
+                                  else self._getUnit(context.unit), 
+                           references = 
+                           self._resolveReferences(context.references))
+    
+    def _availableFilters(self) -> list[str]:
+        """
+        Overrides BaseQuery._availableFilters().
+        """
+        return self.repository.availableFilters()

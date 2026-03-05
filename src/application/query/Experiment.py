@@ -7,12 +7,10 @@ Created on Fri Sep 19 19:31:44 2025
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ExperimentDB
-from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
-from infrastructure.reference.ReferenceResolver import \
-    DatabaseReferenceResolver
 from model.experiment.ExperimentRepository import BaseExperimentRepository
 from .Filter import QueryFilter
 from .Pagination import PaginationOption, PaginationResult
+from .Query import BaseQuery
 from .Result import BaseQueryResult, Measure, Reference
 
 
@@ -185,7 +183,7 @@ class ExperimentView(BaseQueryResult):
         self.records = records
         self.references = references
 
-class ExperimentQuery:
+class ExperimentQuery(BaseQuery):
     """
     The service class for querying experimental datasets.
     """
@@ -203,56 +201,26 @@ class ExperimentQuery:
         -------
         None.
         """
-        self.config = config or BaseServiceConfig()
+        super().__init__(config)
         database = ExperimentDB(self.config.staticResource)
         self.repository = BaseExperimentRepository(database)
     
     def exists(self, ID: int) -> bool:
         """
-        Determine if an experiment of specified ID exists in the repository
-
-        Parameters
-        ----------
-        ID : int
-            Identity of an experiment.
-
-        Returns
-        -------
-        bool
-            True if the specified experiment exists, False otherwise.
+        Overrides BaseQuery.exists().
         """
         return self.repository.exists(ID)
     
     def view(self, filters: list[QueryFilter] = None, 
              pagination: PaginationOption = None) -> ExperimentsView:
         """
-        View the experiments in the database.
-
-        Parameters
-        ----------
-        filters : list[QueryFilter] or NoneType, optional
-            A list of QueryFilter objects specifying the filtering criteria to 
-            apply, or None if no filtering.
-            The default is None.
-        pagination: PaginationOption or NoneType, optional
-            A PaginationOption object specifying the partial result to show, 
-            or None if the default pagination shall be use.
-            The default is None.
-        
-        Returns
-        -------
-        ExperimentView
-            An ExperimentView representing a view of the specified experiments.
+        Overrides BaseQuery.view().
         """
         if pagination is None:
             pagination = PaginationOption()
         
         if filters is not None:
-            availableFilters = self.repository.availabelFilters()
-            filters = CompoundValueFilterFactory.createFromFilters(
-                [(X.name, X.operator, 
-                  self.repository.valueType(X.name)(X.value)) 
-                 for X in filters if X.name in availableFilters])
+            filters = self._parseFilters(filters)
         
         preview = self.repository.preview(filters, pagination.start(),
                                           pagination.size)
@@ -268,12 +236,7 @@ class ExperimentQuery:
     
     def viewDetail(self, ID: int) -> ExperimentView:
         """
-        View an experimental dataset in the database.
-
-        Returns
-        -------
-        ExperimentView
-            An ExperimentView representing a view of the specified context.
+        Overrides BaseQuery.viewDetail().
         """
         experiment = self.repository.retrieveByID(ID)
         globalEnvironment = [Measure(X.name, X.value, X.unit) 
@@ -285,15 +248,17 @@ class ExperimentQuery:
                               [Measure(Y.name, Y.value, Y.unit) 
                                for Y in X.environment]) 
                    for X in experiment.records]
-        referenceResolver = DatabaseReferenceResolver(self.config.
-                                                      referenceOption)
-        references = [Reference(X.referenceType, X.ID, X.getNamespace(), 
-                                referenceResolver.resolveURL(X)) 
-                      for X in experiment.references]
         return ExperimentView(True, ID = ID, name = experiment.name, 
                               date = experiment.date, 
                               author = experiment.author, 
                               globalEnvironment = globalEnvironment, 
                               methodID = experiment.methodID, 
                               records = records, 
-                              references = references)
+                              references = 
+                              self._resolveReferences(experiment.references))
+    
+    def _availableFilters(self) -> list[str]:
+        """
+        Overrides BaseQuery._availableFilters().
+        """
+        return self.repository.availableFilters()
