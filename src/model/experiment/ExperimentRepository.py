@@ -235,12 +235,15 @@ class BaseExperimentRepository:
         int
             An ID that can be used to retrieve the experimental dataset.
         """
-        ID = self.database.getAvailableIntID()
-        if ID == 0:
-            return 0
+        ID = experiment.ID
+        if ID is None or ID <= 0:
+            # Assign a new ID to the experiment
+            ID = self.database.getAvailableIntID()
+            experiment.ID = ID
         
         dataDir = self.database.dataDirectory(ID)
-        os.mkdir(dataDir)
+        if not self.database.exists(ID):
+            os.mkdir(dataDir)
         
         # Write the metadata
         metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))

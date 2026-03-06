@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"POT-Creation-Date: 2026-03-02 17:46+0800\n"
+"POT-Creation-Date: 2026-03-06 10:42+0800\n"
 "PO-Revision-Date: 2026-01-19 13:18+0800\n"
 "Last-Translator: Tz Wang <wangtianze23@mails.ucas.ac.cn>\n"
 "MIME-Version: 1.0\n"
@@ -12,17 +12,67 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: pygettext.py 1.5\n"
 
-#: application/registration/Context.py:47
+#: application/command/Context.py:67 application/registration/Context.py:47
 msgid "name of the species that provides the context"
 msgstr "提供该遗传背景的物种名称"
 
-#: application/registration/Context.py:52
+#: application/command/Context.py:70 application/registration/Context.py:52
 msgid "context name"
 msgstr "遗传背景名"
 
-#: application/registration/Context.py:53
+#: application/command/Context.py:71 application/registration/Context.py:53
 msgid "context type"
 msgstr "遗传背景类别"
+
+#: application/command/Experiment.py:68
+#: application/registration/Experiment.py:53
+msgid "experiment name"
+msgstr "实验名"
+
+#: application/command/Experiment.py:69 application/command/Method.py:86
+#: application/registration/Experiment.py:55
+#: application/registration/Method.py:48
+msgid "date"
+msgstr "日期"
+
+#: application/command/Experiment.py:70 application/command/Method.py:87
+#: application/registration/Experiment.py:56
+#: application/registration/Method.py:49
+msgid "author"
+msgstr "作者"
+
+#: application/command/Experiment.py:71
+#: application/registration/Experiment.py:58
+msgid "method ID"
+msgstr "实验方法编号"
+
+#: application/command/Method.py:85 application/registration/Method.py:47
+msgid "method name"
+msgstr "方法名"
+
+#: application/command/Part.py:73 application/registration/Part.py:46
+msgid "part name"
+msgstr "元件名"
+
+#: application/command/Part.py:75 application/registration/Part.py:53
+msgid "functionality of the part"
+msgstr "元件功能"
+
+#: application/command/Part.py:77
+msgid "sequence of the part"
+msgstr "元件序列"
+
+#: application/command/Part.py:79 application/registration/Part.py:56
+msgid "start position of the part"
+msgstr "元件起始位置"
+
+#: application/command/Part.py:82 application/registration/Part.py:59
+msgid "start position of the insert fragment"
+msgstr "插入序列的起始位置"
+
+#: application/command/Part.py:85 application/registration/Part.py:62
+msgid "stop position of the insert fragment"
+msgstr "插入序列的结束位置"
 
 #: application/registration/Context.py:56
 msgid "name of the feature at the beginning of the context"
@@ -50,31 +100,14 @@ msgstr "缺少宿主名称"
 
 #: application/registration/Context.py:126
 #: application/registration/Experiment.py:183
-#: application/registration/Method.py:183 application/registration/Part.py:220
+#: application/registration/Method.py:103
+#: application/registration/Method.py:190 application/registration/Part.py:220
 msgid "invalid reference: {}"
 msgstr "引用无效：{}"
 
 #: application/registration/Context.py:138
 msgid "context creation failed: {}"
 msgstr "遗传背景创建失败：{}"
-
-#: application/registration/Experiment.py:53
-msgid "experiment name"
-msgstr "实验名"
-
-#: application/registration/Experiment.py:55
-#: application/registration/Method.py:49
-msgid "date"
-msgstr "日期"
-
-#: application/registration/Experiment.py:56
-#: application/registration/Method.py:50
-msgid "author"
-msgstr "作者"
-
-#: application/registration/Experiment.py:58
-msgid "method ID"
-msgstr "实验方法编号"
 
 #: application/registration/Experiment.py:62
 msgid "section name for sample IDs"
@@ -156,45 +189,21 @@ msgstr "文件中缺少遗传背景编号"
 msgid "experiment creation failed: {}"
 msgstr "实验创建失败：{}"
 
-#: application/registration/Method.py:47
-msgid "method name"
-msgstr "方法名"
-
-#: application/registration/Method.py:52
+#: application/registration/Method.py:51
 msgid "unique identifier referred by the method"
 msgstr "该方法的唯一标识符"
 
-#: application/registration/Method.py:88 application/registration/Method.py:176
+#: application/registration/Method.py:87 application/registration/Method.py:183
 msgid "missing method name"
 msgstr "缺少方法名"
 
-#: application/registration/Method.py:97 application/registration/Method.py:190
+#: application/registration/Method.py:96 application/registration/Method.py:197
 msgid "method creation failed: {}"
 msgstr "方法创建失败：{}"
-
-#: application/registration/Part.py:46
-msgid "part name"
-msgstr "元件名"
 
 #: application/registration/Part.py:50
 msgid "key of the qualifier specific to the part"
 msgstr "用于描述元件特征的限定符（qualifier）"
-
-#: application/registration/Part.py:53
-msgid "functionality of the part"
-msgstr "元件功能"
-
-#: application/registration/Part.py:56
-msgid "start position of the part"
-msgstr "元件起始位置"
-
-#: application/registration/Part.py:59
-msgid "start position of the insert fragment"
-msgstr "插入序列的起始位置"
-
-#: application/registration/Part.py:62
-msgid "stop position of the insert fragment"
-msgstr "插入序列的结束位置"
 
 #: application/registration/Part.py:65
 msgid "unique identifier referred by the part"

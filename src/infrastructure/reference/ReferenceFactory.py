@@ -53,6 +53,47 @@ class BaseReferenceFactory:
         return BaseReference.fromDict(classData)
     
     @staticmethod
+    def createFromNamespaceAndID(referenceType: str, namespace: str, 
+                                 ID: str, database: str = '', 
+                                 config: BaseReferenceConfig = None, ) \
+                                -> BaseReference:
+        """
+        Create a BaseReference object from a namespace and an identity in 
+        the namepsace.
+
+        Parameters
+        ----------
+        referenceType : str
+            A string indicating the type of the reference.
+        namespace : str
+            A string representing the namespace to which the reference belongs.
+        ID : str
+            A string representing the identity of the reference in 
+            the namespace.
+        database : str, optional
+            A string representing the name of the database providing 
+            the reference, when **referenceType** is 'database'.
+            The default is an empty string, i.e. no database.
+        config : BaseReferenceConfig or NoneType, optional
+            A BaseReferenceConfig object holding the configuration for 
+            parsing and resolving references, or None if no configuration 
+            shall be used.
+            The default is None.
+
+        Returns
+        -------
+        BaseReference
+            A new BaseReference object.
+        """
+        if referenceType == 'DOI':
+            return DOIReferenece(ID, namespace)
+        if referenceType == 'link':
+            return LinkReference(ID, namespace)
+        if referenceType == 'database':
+            return DatabaseReference(ID, namespace, database = database)
+        return BaseReference(ID, namespace, referenceType)
+    
+    @staticmethod
     def createFromString(ID: str, config: BaseReferenceConfig = None) \
                         -> BaseReference:
         """

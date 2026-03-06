@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-03-02 17:46+0800\n"
+"POT-Creation-Date: 2026-03-06 10:42+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -15,16 +15,69 @@ msgstr ""
 "Generated-By: pygettext.py 1.5\n"
 
 
+#: ./application/command/Context.py:67
 #: ./application/registration/Context.py:47
 msgid "name of the species that provides the context"
 msgstr ""
 
+#: ./application/command/Context.py:70
 #: ./application/registration/Context.py:52
 msgid "context name"
 msgstr ""
 
+#: ./application/command/Context.py:71
 #: ./application/registration/Context.py:53
 msgid "context type"
+msgstr ""
+
+#: ./application/command/Experiment.py:68
+#: ./application/registration/Experiment.py:53
+msgid "experiment name"
+msgstr ""
+
+#: ./application/command/Experiment.py:69 ./application/command/Method.py:86
+#: ./application/registration/Experiment.py:55
+#: ./application/registration/Method.py:48
+msgid "date"
+msgstr ""
+
+#: ./application/command/Experiment.py:70 ./application/command/Method.py:87
+#: ./application/registration/Experiment.py:56
+#: ./application/registration/Method.py:49
+msgid "author"
+msgstr ""
+
+#: ./application/command/Experiment.py:71
+#: ./application/registration/Experiment.py:58
+msgid "method ID"
+msgstr ""
+
+#: ./application/command/Method.py:85 ./application/registration/Method.py:47
+msgid "method name"
+msgstr ""
+
+#: ./application/command/Part.py:73 ./application/registration/Part.py:46
+msgid "part name"
+msgstr ""
+
+#: ./application/command/Part.py:75 ./application/registration/Part.py:53
+msgid "functionality of the part"
+msgstr ""
+
+#: ./application/command/Part.py:77
+msgid "sequence of the part"
+msgstr ""
+
+#: ./application/command/Part.py:79 ./application/registration/Part.py:56
+msgid "start position of the part"
+msgstr ""
+
+#: ./application/command/Part.py:82 ./application/registration/Part.py:59
+msgid "start position of the insert fragment"
+msgstr ""
+
+#: ./application/command/Part.py:85 ./application/registration/Part.py:62
+msgid "stop position of the insert fragment"
 msgstr ""
 
 #: ./application/registration/Context.py:56
@@ -53,31 +106,14 @@ msgstr ""
 
 #: ./application/registration/Context.py:126
 #: ./application/registration/Experiment.py:183
-#: ./application/registration/Method.py:183
+#: ./application/registration/Method.py:103
+#: ./application/registration/Method.py:190
 #: ./application/registration/Part.py:220
 msgid "invalid reference: {}"
 msgstr ""
 
 #: ./application/registration/Context.py:138
 msgid "context creation failed: {}"
-msgstr ""
-
-#: ./application/registration/Experiment.py:53
-msgid "experiment name"
-msgstr ""
-
-#: ./application/registration/Experiment.py:55
-#: ./application/registration/Method.py:49
-msgid "date"
-msgstr ""
-
-#: ./application/registration/Experiment.py:56
-#: ./application/registration/Method.py:50
-msgid "author"
-msgstr ""
-
-#: ./application/registration/Experiment.py:58
-msgid "method ID"
 msgstr ""
 
 #: ./application/registration/Experiment.py:62
@@ -160,46 +196,22 @@ msgstr ""
 msgid "experiment creation failed: {}"
 msgstr ""
 
-#: ./application/registration/Method.py:47
-msgid "method name"
-msgstr ""
-
-#: ./application/registration/Method.py:52
+#: ./application/registration/Method.py:51
 msgid "unique identifier referred by the method"
 msgstr ""
 
-#: ./application/registration/Method.py:88
-#: ./application/registration/Method.py:176
+#: ./application/registration/Method.py:87
+#: ./application/registration/Method.py:183
 msgid "missing method name"
 msgstr ""
 
-#: ./application/registration/Method.py:97
-#: ./application/registration/Method.py:190
+#: ./application/registration/Method.py:96
+#: ./application/registration/Method.py:197
 msgid "method creation failed: {}"
-msgstr ""
-
-#: ./application/registration/Part.py:46
-msgid "part name"
 msgstr ""
 
 #: ./application/registration/Part.py:50
 msgid "key of the qualifier specific to the part"
-msgstr ""
-
-#: ./application/registration/Part.py:53
-msgid "functionality of the part"
-msgstr ""
-
-#: ./application/registration/Part.py:56
-msgid "start position of the part"
-msgstr ""
-
-#: ./application/registration/Part.py:59
-msgid "start position of the insert fragment"
-msgstr ""
-
-#: ./application/registration/Part.py:62
-msgid "stop position of the insert fragment"
 msgstr ""
 
 #: ./application/registration/Part.py:65

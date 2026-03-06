@@ -8,6 +8,7 @@ Created on Thu Mar  5 18:44:32 2026
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.filter.ValueFilter import CompoundValueFilter
 from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
+from infrastructure.reference.Reference import DatabaseReference
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from infrastructure.reference.ReferenceResolver import \
     DatabaseReferenceResolver
@@ -136,5 +137,8 @@ class BaseQuery:
         referenceResolver = DatabaseReferenceResolver(self.config.
                                                       referenceOption)
         return [Reference(X.referenceType, X.ID, namespace = X.getNamespace(), 
+                          database = X.database 
+                                     if isinstance(X, DatabaseReference) 
+                                     else '',
                           link = referenceResolver.resolveURL(X)) 
                 for X in references]

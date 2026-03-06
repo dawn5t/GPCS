@@ -107,7 +107,7 @@ class Reference:
     The container class holding the reference to an object.
     """
     def __init__(self, referenceType: str, ID: str, namespace: str = '', 
-                 link: str = ''):
+                 database: str = '', link: str = ''):
         """
         Initialize a Reference object.
 
@@ -122,6 +122,10 @@ class Reference:
             The parent namespace of the referred object.
             The default is an empty string, i.e. the referred object is in 
             the same namespace as the referring object.
+        database : str, optional
+            The name of the database providing the reference, when 
+            **referenceType** is 'database'.
+            The default is an empty string, i.e. no database.
         link : str, optional
             The link (URL) associated with the reference. 
             The default is an empty string, i.e. no link.
@@ -133,4 +137,5 @@ class Reference:
         self.referenceType = referenceType
         self.ID = ID
         self.namespace = namespace
+        self.database = database
         self.link = link
