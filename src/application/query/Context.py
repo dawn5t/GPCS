@@ -231,9 +231,3 @@ class ContextQuery(BaseQuery):
                                   else self._getUnit(context.unit), 
                            references = 
                            self._resolveReferences(context.references))
-    
-    def _availableFilters(self) -> list[str]:
-        """
-        Overrides BaseQuery._availableFilters().
-        """
-        return self.repository.availableFilters()

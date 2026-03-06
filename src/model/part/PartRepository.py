@@ -8,6 +8,7 @@ Created on Fri Jul 18 22:16:25 2025
 import os
 from infrastructure.database.StaticResource import PartDB
 from infrastructure.file.Metafile import BaseMetafile
+from infrastructure.filter.FilteredQuery import BaseFilteredQuery
 from infrastructure.filter.ValueFilter import CompoundValueFilter
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from infrastructure.search.Entity import BaseEntitySearch
@@ -18,7 +19,7 @@ from .PartException import PartNotFoundException
 from .PartRepresentation import PartsPreview
 
 
-class BasePartRepository(BaseEntitySearch):
+class BasePartRepository(BaseEntitySearch, BaseFilteredQuery):
     """
     The base class of repositories for BasePart.
     """
@@ -75,15 +76,15 @@ class BasePartRepository(BaseEntitySearch):
     
     def availableFilters(self) -> list[str]:
         """
-        Get the name of available filters (field names).
-
-        Returns
-        -------
-        list[str]
-            A list of string representing the field names that can be used in 
-            building filters for previewing items.
+        Overrides BaseFilteredQuery.availableFilters().
         """
         return list(self.filterTypeMap.keys())
+    
+    def valueType(self, name: str) -> type:
+        """
+        Overrides BaseFilteredQuery.valueType().
+        """
+        return self.filterTypeMap.get(name, None)
     
     def preview(self, filter: CompoundValueFilter = None, startIndex: int = 0, 
                 size: int = 100) -> PartsPreview:

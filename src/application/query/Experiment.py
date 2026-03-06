@@ -256,9 +256,3 @@ class ExperimentQuery(BaseQuery):
                               records = records, 
                               references = 
                               self._resolveReferences(experiment.references))
-    
-    def _availableFilters(self) -> list[str]:
-        """
-        Overrides BaseQuery._availableFilters().
-        """
-        return self.repository.availableFilters()

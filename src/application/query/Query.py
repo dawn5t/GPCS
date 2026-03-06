@@ -8,6 +8,7 @@ Created on Thu Mar  5 18:44:32 2026
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.filter.ValueFilter import CompoundValueFilter
 from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
+from infrastructure.filter.FilteredQuery import BaseFilteredQuery
 from infrastructure.reference.Reference import DatabaseReference
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from infrastructure.reference.ReferenceResolver import \
@@ -36,6 +37,7 @@ class BaseQuery:
         None.
         """
         self.config = config or BaseServiceConfig()
+        self.repository : BaseFilteredQuery = None
     
     def exists(self, ID: int) -> bool:
         """
@@ -87,17 +89,6 @@ class BaseQuery:
         """
         raise NotImplementedError(BaseQuery.viewDetail)
     
-    def _availableFilters(self) -> list[str]:
-        """
-        Get the name of available filters.
-
-        Returns
-        -------
-        list[str]
-            A list of strings representing the name of availabe filters.
-        """
-        return []
-    
     def _parseFilters(self, filters: list[QueryFilter]) -> CompoundValueFilter:
         """
         Parse a combination filters into a compound value filter.
@@ -113,7 +104,7 @@ class BaseQuery:
         CompoundValueFilter
             A CompoundValueFilter object combined from the given filters.
         """
-        availableFilters = self._availableFilters()
+        availableFilters = self.repository.availableFilters()
         return CompoundValueFilterFactory.createFromFilters(
                 [(X.name, X.operator, 
                   self.repository.valueType(X.name)(X.value)) 

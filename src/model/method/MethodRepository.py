@@ -8,6 +8,7 @@ Created on Mon Jan 26 10:36:35 2026
 import os
 from infrastructure.database.StaticResource import MethodDB
 from infrastructure.file.Metafile import BaseMetafile
+from infrastructure.filter.FilteredQuery import BaseFilteredQuery
 from infrastructure.filter.ValueFilter import CompoundValueFilter
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from .Method import BaseMethod
@@ -16,7 +17,7 @@ from .MethodRepresentation import MethodsPreview
 from .OperationFactory import BaseOperationFactory
 
 
-class BaseMethodRepository:
+class BaseMethodRepository(BaseFilteredQuery):
     """
     The base class of repositories for BaseMethod.
     """
@@ -71,29 +72,13 @@ class BaseMethodRepository:
     
     def availableFilters(self) -> list[str]:
         """
-        Get the name of available filters (field names).
-
-        Returns
-        -------
-        list[str]
-            A list of string representing the field names that can be used in 
-            building filters for previewing items.
+        Overrides BaseFilteredQuery.availableFilters().
         """
         return list(self.filterTypeMap.keys())
     
     def valueType(self, name: str) -> type:
         """
-        Get the type of value for a specific field.
-
-        Parameters
-        ----------
-        name : str
-            The name of a field.
-
-        Returns
-        -------
-        type
-            The type of values for the given field.
+        Overrides BaseFilteredQuery.valueType().
         """
         return self.filterTypeMap.get(name, None)
     

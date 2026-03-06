@@ -194,9 +194,3 @@ class MethodQuery(BaseQuery):
         return MethodView(True, ID = ID, name = method.name, 
                           date = method.date, author = method.author, 
                           operations = operations, references = references)
-    
-    def _availableFilters(self) -> list[str]:
-        """
-        Overrides BaseQuery._availableFilters().
-        """
-        return self.repository.availableFilters()

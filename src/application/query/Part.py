@@ -275,9 +275,3 @@ class PartQuery(BaseQuery):
                         functionality = part.functionality.name, 
                         sequence = sequence, properties = properties, 
                         references = references)
-    
-    def _availableFilters(self) -> list[str]:
-        """
-        Overrides BaseQuery._availableFilters().
-        """
-        return self.repository.availableFilters()

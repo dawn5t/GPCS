@@ -8,6 +8,7 @@ Created on Fri Jul 18 22:00:14 2025
 import os
 from infrastructure.database.StaticResource import ExperimentDB
 from infrastructure.file.Metafile import BaseMetafile
+from infrastructure.filter.FilteredQuery import BaseFilteredQuery
 from infrastructure.filter.ValueFilter import CompoundValueFilter
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from model.environment.EnvironmentFactory import BaseEnvironmentFactory
@@ -18,7 +19,7 @@ from .GeneFactory import BaseGeneFactory
 from .MeasurementFactory import BaseMeasurementFactory
 
 
-class BaseExperimentRepository:
+class BaseExperimentRepository(BaseFilteredQuery):
     """
     The base class of repositories for BaseExperiment.
     """
@@ -79,29 +80,13 @@ class BaseExperimentRepository:
     
     def availableFilters(self) -> list[str]:
         """
-        Get the name of available filters (field names).
-
-        Returns
-        -------
-        list[str]
-            A list of string representing the field names that can be used in 
-            building filters for previewing items.
+        Overrides BaseFilteredQuery.availableFilters().
         """
         return list(self.filterTypeMap.keys())
     
     def valueType(self, name: str) -> type:
         """
-        Get the type of value for a specific field.
-
-        Parameters
-        ----------
-        name : str
-            The name of a field.
-
-        Returns
-        -------
-        type
-            The type of values for the given field.
+        Overrides BaseFilteredQuery.valueType().
         """
         return self.filterTypeMap.get(name, None)
     
