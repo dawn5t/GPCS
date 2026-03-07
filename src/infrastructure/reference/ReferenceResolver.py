@@ -6,7 +6,8 @@ Created on Fri Oct 10 16:43:14 2025
 """
 
 from infrastructure.config.Reference import BaseReferenceConfig
-from .Reference import BaseReference, LinkReference, DatabaseReference
+from .Reference import \
+    BaseReference, LinkReference, InternalReference, DatabaseReference
 
 
 class BaseReferenceResolver:
@@ -76,6 +77,10 @@ class DatabaseReferenceResolver(BaseReferenceResolver):
         """
         Overrides BaseReferenceResolver.resolveURL().
         """
+        if isinstance(reference, InternalReference) and \
+           'self' in self.config.baseUrlMap:
+            return '{}/{}/{}'.format(self.config.baseUrlMap['self'], 
+                                     reference.namespace, reference.ID)
         if isinstance(reference, DatabaseReference) and \
            reference.database in self.config.baseUrlMap:
             return '{}/{}/{}'.format(self.config.baseUrlMap[reference.

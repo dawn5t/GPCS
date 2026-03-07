@@ -7,9 +7,11 @@ Created on Sat Oct 18 18:19:22 2025
 
 from infrastructure.config.Reference import BaseReferenceConfig
 from .Reference import \
-    BaseReference, LinkReference, DOIReferenece, DatabaseReference
+    BaseReference, LinkReference, DOIReferenece, \
+    InternalReference, DatabaseReference
 from .ReferenceException import ReferenceTypeUnknownException
-from .ReferenceParser import DoiReferenceParser, DatabaseReferenceParser
+from .ReferenceParser import \
+    DoiReferenceParser, InternalReferenceParser, DatabaseReferenceParser
 
 
 class BaseReferenceFactory:
@@ -26,7 +28,7 @@ class BaseReferenceFactory:
         list[str]
             A list of string representing the supported reference types.
         """
-        return ('', 'link', 'DOI', 'database')
+        return ('', 'link', 'DOI', 'internal', 'database')
         
     @staticmethod
     def createFromDict(classData: dict) -> BaseReference:
@@ -48,6 +50,8 @@ class BaseReferenceFactory:
                 return LinkReference.fromDict(classData)
             if classData['referenceType'] == 'DOI':
                 return DOIReferenece.fromDict(classData)
+            if classData['referenceType'] == 'internal':
+                return InternalReference.fromDict(classData)
             if classData['referenceType'] == 'database':
                 return DatabaseReference.fromDict(classData)
         return BaseReference.fromDict(classData)
@@ -89,6 +93,8 @@ class BaseReferenceFactory:
             return DOIReferenece(ID, namespace)
         if referenceType == 'link':
             return LinkReference(ID, namespace)
+        if referenceType == 'internal':
+            return InternalReference(ID, namespace)
         if referenceType == 'database':
             return DatabaseReference(ID, namespace, database = database)
         return BaseReference(ID, namespace, referenceType)
@@ -116,6 +122,11 @@ class BaseReferenceFactory:
         """
         try:
             return DoiReferenceParser.parse(ID)
+        except ReferenceTypeUnknownException:
+            pass
+        
+        try:
+            return InternalReferenceParser.parse(ID)
         except ReferenceTypeUnknownException:
             pass
         

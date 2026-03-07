@@ -5,7 +5,8 @@ Created on Wed Nov 19 18:37:02 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
-from .Reference import BaseReference, DOIReferenece, DatabaseReference
+from .Reference import \
+    BaseReference, DOIReferenece, InternalReference, DatabaseReference
 from .ReferenceException import ReferenceTypeUnknownException
 
 
@@ -98,6 +99,40 @@ class DoiReferenceParser(StringReferenceParser):
             raise ReferenceTypeUnknownException(ID)
         
         return DOIReferenece(ID[separatorIndex + 1:], ID[:separatorIndex])
+
+class InternalReferenceParser(StringReferenceParser):
+    """
+    The class that resolve string as internal references.
+    """
+    availableNamespaces = [
+        'calibration', 'context', 'experiment', 'method', 'part'
+    ]
+    
+    def __init__(self):
+        """
+        Initialize an InternalReferenceParser.
+        
+        Returns
+        -------
+        None.
+        """
+        super().__init__(referenceType = 'internal')
+    
+    @staticmethod
+    def parse(ID: str) -> InternalReference:
+        """
+        Overrides StringReferenceParser.parse().
+        """
+        if ':' not in ID:
+            raise ReferenceTypeUnknownException(ID)
+        
+        separatorIndex = ID.index(':')
+        namespace = ID[:separatorIndex]
+        if separatorIndex >= len(ID) or \
+           namespace not in InternalReferenceParser.availableNamespaces:
+            raise ReferenceTypeUnknownException(ID)
+        
+        return DOIReferenece(namespace, ID[:separatorIndex])
 
 class DatabaseReferenceParser(StringReferenceParser):
     """

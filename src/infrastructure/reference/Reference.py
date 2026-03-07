@@ -219,6 +219,33 @@ class DOIReferenece(LinkReference):
         """
         return 'https://doi.org/{}/{}'.format(self.namespace, self.ID)
 
+class InternalReference(BaseReference):
+    """
+    The class for references to internal databases of GPCS.
+    """
+    def __init__(self, ID: str, namespace: str = '', 
+                 referenceType: str = 'internal'):
+        """
+        Initialize a InternalReference object.
+
+        Parameters
+        ----------
+        ID : str
+            The identity of the referred object within a namespace.
+        namespace : str, optional
+            The parent namespace of the referred object.
+            The default is an empty string, i.e. the referred object is in 
+            the same namespace as the referring object.
+        referenceType : str, optional
+            The type of the reference. 
+            The default is 'internal'.
+
+        Returns
+        -------
+        None.
+        """
+        super().__init__(ID, namespace, referenceType)
+
 class DatabaseReference(BaseReference):
     """
     The class for references to an external database.
