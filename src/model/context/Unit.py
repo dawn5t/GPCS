@@ -71,6 +71,59 @@ class BaseUnit:
                 'children': [None if X is None else X.toDict() 
                              for X in self.children]}
 
+class BaseUnitIterator:
+    """
+    The iterator class for BaseUnit classes.
+    """
+    def __init__(self, root: BaseUnit):
+        """
+        Initialize a BaseUnitIterator object.
+
+        Parameters
+        ----------
+        root : BaseUnit
+            The root unit to start iteration from.
+
+        Returns
+        -------
+        None.
+        """
+        self.stack = [root]
+    
+    def __iter__(self) -> "BaseUnitIterator":
+        """
+        Get the iterator for iterating child units.
+        
+        Returns
+        -------
+        BaseUnitIterator
+            An BaseUnitIterator object for iterating child units.
+        """
+        return self
+    
+    def __next__(self) -> BaseUnit:
+        """
+        Get the next unit in the iteration, using depth-first search.
+        
+        Returns
+        -------
+        BaseUnit
+            The next child unit in the hierarchy.
+        
+        Raises
+        ------
+        StopIteration
+            If no more units are available.
+        """
+        if self.stack:
+            current = self.stack.pop()
+            if isinstance(current, BaseUnit):
+                for child in current.children:
+                    if child is not None:
+                        self.stack.append(child)
+                return current
+        raise StopIteration
+
 class ReplicationUnit(BaseUnit):
     """
     The container class for replicational units.

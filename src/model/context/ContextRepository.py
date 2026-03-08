@@ -15,6 +15,7 @@ from .Context import BaseContext
 from .ContextException import ContextNotFoundException
 from .ContextFactory import BaseContextFactory
 from .ContextRepresentation import ContextsPreview
+from .Unit import BaseUnitIterator
 
 
 class BaseContextRepository(BaseEntitySearch, BaseFilteredQuery):
@@ -24,8 +25,9 @@ class BaseContextRepository(BaseEntitySearch, BaseFilteredQuery):
     metaFilename = 'meta.txt'
     unitFilename = 'unit.json'
     referenceFilename = 'reference.json'
-    filterNames = ['ID', 'name', 'contextType', 'host']
-    filterTypeMap = {'ID': int, 'name': str, 'contextType': str, 'host': str}
+    filterNames = ['ID', 'name', 'contextType', 'host', 'partID']
+    filterTypeMap = {'ID': int, 'name': str, 'contextType': str, 'host': str, 
+                     'partID': int}
     
     def __init__(self, database: ContextDB):
         """
@@ -114,9 +116,15 @@ class BaseContextRepository(BaseEntitySearch, BaseFilteredQuery):
             if filter is None:
                 matched = True
             else:
+                unitIterator = BaseUnitIterator(item.unit)
                 matched = filter.evaluate(self.filterNames, 
                                           (item.ID, item.name, 
-                                           item.contextType, item.host))
+                                           item.contextType, item.host, 
+                                           (int(Y.ID) 
+                                            for X in unitIterator
+                                            for Y in X.references 
+                                            if Y.referenceType == 'internal' 
+                                               and Y.namespace == 'part')))
             if matched:
                 if matchedCount >= startIndex:
                     matchedItems.append(item)
