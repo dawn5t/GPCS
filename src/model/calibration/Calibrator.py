@@ -7,9 +7,9 @@ Created on Fri Jul 18 21:33:02 2025
 
 from model.experiment.Experiment import BaseExperiment
 from model.experiment.Measurement import BaseMeasurement
+from model.part.FunctionalityFactory import BaseFunctionalityFactory
 from model.part.Part import BasePart
-from model.part.PropertyFactory import \
-    BasePropertyFactory, RelativePropertyFactory
+from model.part.PropertyFactory import BasePropertyFactory
 from model.part.PropertyCollection import PropertyList, ConditionalProperty
 from .Calibration import BaseCalibration
 from .Sampler import PropertySampler
@@ -135,9 +135,8 @@ class BaseCalibrator:
         self.propertyFactory.setCalibrationID(calibration.ID)
         for name, measurementGroup in measurementMap.items():
             propertyMap = {
-                X: PropertyList({
-                    self.propertyFactory.createFromMeasures([Z.result 
-                                                             for Z in Y])})
+                X: PropertyList({self.propertyFactory.
+                                 createFromMeasures([Z.result for Z in Y])}) 
                 for X, Y in 
                     self.measurementMapper.group(measurementGroup).items()}
             newProperty = ConditionalProperty(name, propertyMap)
@@ -190,18 +189,19 @@ class BaseCalibrator:
         self.calibrate(referencePart, experiments, calibration)
         
         # Calibrate the property of the target part one-by-one
+        factoryClass = BaseFunctionalityFactory.getRelativePropertyFactory(
+                                    self.propertyFactory, part.functionality)
         for name, measurementGroup in measurementMap.items():
             if name not in referencePart.functionality.properties:
                 continue
             referenceProperty = referencePart.functionality.properties[name]
             
             propertyMap = {
-                X: PropertyList({
-                    RelativePropertyFactory(self.propertyFactory, 
-                                            list(referenceProperty.
-                                                 getProperties(X)), 
-                                            referencePart.ID).
-                    createFromMeasures([Z.result for Z in Y])})
+                X: PropertyList({factoryClass(self.propertyFactory, 
+                                              list(referenceProperty.
+                                                   getProperties(X)), 
+                                              referencePart.ID).
+                                 createFromMeasures([Z.result for Z in Y])}) 
                 for X, Y in 
                     self.measurementMapper.group(measurementGroup).items()}
             newProperty = ConditionalProperty(name, propertyMap)

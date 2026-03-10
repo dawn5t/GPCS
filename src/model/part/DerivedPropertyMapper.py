@@ -67,8 +67,7 @@ class StrengthMapper(DerivedPropertyMapper):
     """
     The class for mapping measures to strength properties.
     """
-    def __init__(self, targetProperties: list[str] = None, 
-                 strengthMeasure: str = 'strength', 
+    def __init__(self, strengthMeasure: str = 'strength', 
                  normalizingMeasure: str = 'concentration'):
         """
         Initialize a StrengthMapper object.

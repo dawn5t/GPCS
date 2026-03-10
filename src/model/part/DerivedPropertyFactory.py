@@ -54,41 +54,94 @@ class BaseStrengthFactory(BasePropertyFactory):
         """
         propertyName = self.mapper.nameFromMeasures(measures)
         strengthMeasures = self.mapper.filterStrengthMeasures(measures)
+        strengthMeasureUnit = next((X.unit for X in strengthMeasures 
+                                    if len(X.unit) > 0), '')
         normalizingMeasures = self.mapper.filterNormalizingMeasures(measures)
-        normalizingFactor = self.statistic([X.value 
-                                            for X in normalizingMeasures])
+        normalizingMeasureUnit = next((X.unit for X in normalizingMeasures 
+                                       if len(X.unit) > 0), '')
+        normalizingFactor = self.statistic(normalizingMeasures)
         if normalizingFactor <= 0:
             raise PropertyNormalizationInvalidException(propertyName, 
                                                         normalizingFactor)
         
-        value = self.statistic([X.value for X in strengthMeasures]) / \
-                normalizingFactor
-        return BaseProperty(propertyName, BaseMeasure(propertyName, value), 
+        value = self.statistic(strengthMeasures) / normalizingFactor
+        if len(normalizingMeasureUnit) > 0 and \
+           strengthMeasureUnit != normalizingMeasureUnit:
+            measureUnit = '{}/{}'.format(strengthMeasureUnit or '1', 
+                                         normalizingMeasureUnit)
+        else:
+            measureUnit = ''
+        return BaseProperty(propertyName, 
+                            BaseMeasure(propertyName, value, measureUnit), 
                             calibrationID = self.calibrationID) 
-    
+
 class RelativeStrengthFactory(RelativePropertyFactory):
     """
     The factory class for relative strength properties.
     """
     def __init__(self, baseFactory: BaseStrengthFactory, 
                  referenceProperties: list[BaseProperty], 
-                 referencePartID: int):
+                 referencePartID: int, measureUnit: str = ''):
         """
         Initialize a RelativeStrengthFactory object.
 
         Parameters
         ----------
+        baseFactory : BaseStrengthFactory
+            A BaseStrengthFactory object used to create the base strengths 
+            from which relative strengths are calculated.
         referenceProperties : list[BaseProperty]
             A list of properties serving as the references for the properties 
             to create.
         referencePartID : int
             An integer indicating the identity of the reference part.
-        baseFactory : BaseStrengthFactory or NoneType, optional
-            A BaseStrengthFactory object used to create the base strengths 
-            from which relative strengths are calculated.
+        measureUnit : str, optional
+            A string representing the measure name for the strength properties 
+            to create.
+            The default is an empty string, i.e. no unit.
 
         Returns
         -------
         None.
         """
-        super().__init__(baseFactory, referenceProperties, referencePartID)
+        super().__init__(baseFactory, referenceProperties, referencePartID, 
+                         measureUnit = measureUnit)
+
+class RelativePromoterStrengthFactory(RelativeStrengthFactory):
+    """
+    The factory class for relative strength in a promoter functionality.
+    """
+    def __init__(self, baseFactory: BaseStrengthFactory, 
+                 referenceProperties: list[BaseProperty], 
+                 referencePartID: int):
+        """
+        Overrides RelativeStrengthFactory.__init__().
+        """
+        super().__init__(baseFactory, referenceProperties, referencePartID, 
+                         measureUnit = 'RPU')
+
+class RelativeRbsStrengthFactory(RelativeStrengthFactory):
+    """
+    The factory class for relative strength in an RBS functionality.
+    """
+    def __init__(self, baseFactory: BaseStrengthFactory, 
+                 referenceProperties: list[BaseProperty], 
+                 referencePartID: int):
+        """
+        Overrides RelativeStrengthFactory.__init__().
+        """
+        super().__init__(baseFactory, referenceProperties, referencePartID, 
+                         measureUnit = 'RRU')
+
+class RelativeTerminatorStrengthFactory(RelativeStrengthFactory):
+    """
+    The factory class for relative strength in a terminal functionality.
+    """
+    def __init__(self, baseFactory: BaseStrengthFactory, 
+                 referenceProperties: list[BaseProperty], 
+                 referencePartID: int):
+        """
+        Overrides RelativeStrengthFactory.__init__().
+        """
+        super().__init__(baseFactory, referenceProperties, referencePartID, 
+                         measureUnit = 'RTS')

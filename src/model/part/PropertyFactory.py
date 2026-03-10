@@ -7,6 +7,7 @@ Created on Thu Jul 24 14:42:17 2025
 
 from infrastructure.statistics.Function import BaseStatisticalFunction, Mean
 from model.quantity.Measure import BaseMeasure
+from model.quantity.MeasureStatistics import MeasureStatisticalFunction
 from .Property import BaseProperty, RelativeProperty
 from .PropertyException import \
     PropertyValueInvalidException, ReferencePropertyUnmatchedException
@@ -45,7 +46,7 @@ class BasePropertyFactory:
         """
         self.calibrationID = None
         self.mapper = mapper or BasePropertyMapper()
-        self.statistic = statistic or Mean()
+        self.statistic = MeasureStatisticalFunction(statistic or Mean())
         self.newDataWeight = newDataWeight
     
     def setCalibrationID(self, calibrationID: int = None):
@@ -82,9 +83,11 @@ class BasePropertyFactory:
         propertyName = self.mapper.nameFromMeasures(measures)
         measureName = next((X.name for X in measures if len(X.name) > 0), 
                            propertyName)
-        value = self.statistic([X.value for X in measures])
+        measureUnit = next((X.unit for X in measures if len(X.unit) > 0), '')
+        value = self.statistic(measures)
         
-        return BaseProperty(propertyName, BaseMeasure(measureName, value), 
+        return BaseProperty(propertyName, 
+                            BaseMeasure(measureName, value, measureUnit), 
                             calibrationID = self.calibrationID)
     
     def updateFromMeasures(self, property: BaseProperty, 
@@ -121,7 +124,7 @@ class RelativePropertyFactory:
     """
     def __init__(self, baseFactory: BasePropertyFactory, 
                  referenceProperties: list[BaseProperty], 
-                 referencePartID: int):
+                 referencePartID: int, measureUnit: str = ''):
         """
         Initialize a RelativePropertyFactory object.
 
@@ -135,6 +138,10 @@ class RelativePropertyFactory:
             to create.
         referencePartID : int
             An integer indicating the identity of the reference part.
+        measureUnit : str, optional
+            A string representing the measure name for the strength properties 
+            to create.
+            The default is an empty string, i.e. no unit.
 
         Returns
         -------
@@ -143,6 +150,7 @@ class RelativePropertyFactory:
         self.baseFactory = baseFactory
         self.referenceProperties = referenceProperties
         self.referencePartID = referencePartID
+        self.measureUnit = measureUnit
     
     def createFromMeasures(self, measures: list[BaseMeasure]) \
                           -> RelativeProperty:
@@ -173,7 +181,9 @@ class RelativePropertyFactory:
                                                 referenceValue)
         
         value = baseProperty.value.value / referenceValue
-        return RelativeProperty(propertyName, BaseMeasure(measureName, value), 
+        return RelativeProperty(propertyName, 
+                                BaseMeasure(measureName, value, 
+                                            unit = self.measureUnit), 
                                 self.referencePartID, 
                                 calibrationID = self.baseFactory.calibrationID)
     

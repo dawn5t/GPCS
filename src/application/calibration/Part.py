@@ -13,7 +13,7 @@ from model.calibration.CalibrationRepository import BaseCalibrationRepository
 from model.calibration.Calibrator import BaseCalibrator
 from model.experiment.ExperimentRepository import BaseExperimentRepository
 from model.part.PartRepository import BasePartRepository
-from model.part.PropertyFactory import BasePropertyFactory
+from model.part.FunctionalityFactory import BaseFunctionalityFactory
 from model.part.DerivedPropertyFactory import BaseStrengthFactory
 
 
@@ -155,14 +155,10 @@ class EnvironmentalCalibration:
         calibration.author = author
         
         # Select an appropriate property factory
-        if propertyName == 'strength':
-            factory = BaseStrengthFactory()
-            if measureNames is not None and len(measureNames) > 0:
-                factory.mapper.setSourceMeasures(measureNames)
-        else:
-            factory = BasePropertyFactory()
-            if len(propertyName) > 0:
-                factory.mapper.setTargetProperties(propertyName)
+        factory = \
+            BaseFunctionalityFactory.getPropertyFactory(part.functionality, 
+                                                        propertyName, 
+                                                        measureNames)
         
         # Calibrate the part
         calibrator = BaseCalibrator(propertyFactory = factory)
