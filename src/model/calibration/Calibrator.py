@@ -10,31 +10,42 @@ from model.experiment.Measurement import BaseMeasurement
 from model.part.Part import BasePart
 from model.part.PropertyFactory import \
     BasePropertyFactory, RelativePropertyFactory
-from model.part.PropertyCollectionFactory import ConditionalPropertyFactory
+from model.part.PropertyCollection import PropertyList, ConditionalProperty
 from .Calibration import BaseCalibration
-from .Sampler import BaseMeasurementSampler
+from .Sampler import PropertySampler
 
 
 class BaseCalibrator:
     """
     The base class for part calibrators.
     """
-    def __init__(self, measurementMapper: BaseMeasurementSampler = None):
+    def __init__(self, measurementMapper: PropertySampler = None, 
+                 propertyFactory: BasePropertyFactory = None):
         """
         Initialize a BaseCalibrator object.
 
         Parameters
         ----------
-        propertyMapper : BasePropertyMapper or NoneType, optional
-            A BasePropertyMapper object used to map measures to property 
+        measurementMapper : BasePropertyMapper or NoneType, optional
+            A measurementMapper object used to map measurements to property 
             names, or None if the default property mapper shall be used.
+            The default is None.
+        propertyFactory : BasePropertyFactory or NoneType, optional
+            A BasePropertyFactory object used to create or update property 
+            values, or None if the default property factory shall be used.
             The default is None.
 
         Returns
         -------
         None.
         """
-        self.measurementMapper = measurementMapper or BaseMeasurementSampler()
+        if propertyFactory is None:
+            propertyFactory = BasePropertyFactory()
+        self.propertyFactory = propertyFactory
+        
+        if measurementMapper is None:
+            measurementMapper = PropertySampler(self.propertyFactory.mapper)
+        self.measurementMapper = measurementMapper
     
     def filterMeasurementByPart(self, experiments: list[BaseExperiment], 
                                 part: BasePart) -> list[BaseMeasurement]:
@@ -54,8 +65,44 @@ class BaseCalibrator:
         list[BaseMeasurement]
             The filtered measurements associated with the given part.
         """
-        return [Y for X in experiments for Y in X.records 
+        return [Y for X in experiments for Y in X.getRecords(True) 
                 if Y.gene is not None and part.ID in Y.gene.partIDs]
+    
+    def calibratePropertyCollection(self, oldCollection: ConditionalProperty, 
+                                    newCollection: ConditionalProperty) \
+                                   -> ConditionalProperty:
+        """
+        Calibrate a collection of properties.
+
+        Parameters
+        ----------
+        oldCollection : ConditionalProperty
+            A ConditionalProperty object holding the original conditional 
+            properties to be updated.
+        newCollection : ConditionalProperty
+            A ConditionalProperty object holding the new conditional 
+            properties.
+
+        Returns
+        -------
+        ConditionalProperty
+            A ConditionalProperty object holding the updated conditional 
+            properties.
+        """
+        oldCollection = oldCollection.clone()
+        for environment, newProperties in newCollection.items():
+            if environment in oldCollection.environments():
+                properties = oldCollection.getProperties(environment)
+                for newProperty in newProperties:
+                    if properties.exist(newProperty.name):
+                        for property in properties.getByName(newProperty.name):
+                            properties.update(property, newProperty)
+                    else:
+                        properties.add(newProperty)
+            else:
+                properties = newProperties
+            oldCollection.setProperties(properties, environment)
+        return oldCollection
     
     def calibrate(self, part: BasePart, experiments: list[BaseExperiment], 
                   calibration: BaseCalibration = None):
@@ -82,23 +129,24 @@ class BaseCalibrator:
         measurements = self.filterMeasurementByPart(experiments, part)
         
         # Get the name of all properties to be calibrated
-        measurementMapping = self.measurementMapper.group(measurements)
+        measurementMap = self.measurementMapper.groupByProperty(measurements)
         
         # Calibrate the property one-by-one
-        collectionFactory = ConditionalPropertyFactory()
-        factory = BasePropertyFactory(calibrationID = calibration.ID)
-        for name, relevantMeasurements in measurementMapping.items():
-            environments = [X.environment for X in relevantMeasurements]
-            factoryMap = {X: factory for X in environments}
+        self.propertyFactory.setCalibrationID(calibration.ID)
+        for name, measurementGroup in measurementMap.items():
+            propertyMap = {
+                X: PropertyList({
+                    self.propertyFactory.createFromMeasures([Z.result 
+                                                             for Z in Y])})
+                for X, Y in 
+                    self.measurementMapper.group(measurementGroup).items()}
+            newProperty = ConditionalProperty(name, propertyMap)
+            
             if name in part.functionality.properties.keys():
                 # Update the existing property
                 oldProperty = part.functionality.properties[name]
-                newProperty = collectionFactory.updateFromMeasurements(
-                                oldProperty, relevantMeasurements, factoryMap)
-            else:
-                # Create a new property
-                newProperty = collectionFactory.createFromMeasurements(
-                                            relevantMeasurements, factoryMap)
+                newProperty = self.calibratePropertyCollection(oldProperty, 
+                                                               newProperty)
             part.functionality.properties[name] = newProperty
         
         if calibration is not None:
@@ -136,34 +184,33 @@ class BaseCalibrator:
         measurements = self.filterMeasurementByPart(experiments, part)
         
         # Get the name of all properties to be calibrated
-        measurementMapping = self.measurementMapper.group(measurements)
+        measurementMap = self.measurementMapper.groupByProperty(measurements)
         
         # Calibrate the properties of the reference part
         self.calibrate(referencePart, experiments, calibration)
         
         # Calibrate the property of the target part one-by-one
-        collectionFactory = ConditionalPropertyFactory()
-        for name, relevantMeasurements in measurementMapping.items():
+        for name, measurementGroup in measurementMap.items():
             if name not in referencePart.functionality.properties:
                 continue
             referenceProperty = referencePart.functionality.properties[name]
             
-            environments = [X.environment for X in relevantMeasurements]
-            factoryMap = {X: RelativePropertyFactory(list(referenceProperty.
-                                                          getProperties(X)), 
-                                                     referencePart.ID, 
-                                                     calibrationID = 
-                                                     calibration.ID) 
-                          for X in environments}
+            propertyMap = {
+                X: PropertyList({
+                    RelativePropertyFactory(self.propertyFactory, 
+                                            list(referenceProperty.
+                                                 getProperties(X)), 
+                                            referencePart.ID).
+                    createFromMeasures([Z.result for Z in Y])})
+                for X, Y in 
+                    self.measurementMapper.group(measurementGroup).items()}
+            newProperty = ConditionalProperty(name, propertyMap)
+            
             if name in part.functionality.properties.keys():
                 # Update the existing property
                 oldProperty = part.functionality.properties[name]
-                newProperty = collectionFactory.updateFromMeasurements(
-                                oldProperty, relevantMeasurements, factoryMap)
-            else:
-                # Create a new property
-                newProperty = collectionFactory.createFromMeasurements(
-                                            relevantMeasurements, factoryMap)
+                newProperty = self.calibratePropertyCollection(oldProperty, 
+                                                               newProperty)
             part.functionality.properties[name] = newProperty
         
         if calibration is not None:

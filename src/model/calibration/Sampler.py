@@ -5,40 +5,18 @@ Created on Wed Dec 24 20:50:56 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from model.experiment.MeasurementSampler import BaseMeasurementSampler
 from model.experiment.Measurement import BaseMeasurement
 from model.part.PropertyMapper import BasePropertyMapper
 
 
-class BaseSampler:
+class PropertySampler(BaseMeasurementSampler):
     """
-    The base class for selecting samples.
+    A sampler that groups measurements by their environment conditions.
     """
-    def group(self, samples: list) -> dict[str, list]:
+    def __init__(self, propertyMapper: BasePropertyMapper | None = None):
         """
-        Organize samples into groups.
-
-        Parameters
-        ----------
-        samples : list
-            A list of objects representing the samples to group.
-
-        Returns
-        -------
-        dict[str, list]
-            A dictionary of strings pointing to lists of objects reprenting 
-            the groupped samples and their identities.
-            The length of the dictionary equals to the number of groups, and 
-            the length of the list equals to the size of each group.
-        """
-        return {str(i): [X] for i, X in enumerate(samples)}
-
-class BaseMeasurementSampler(BaseSampler):
-    """
-    The base class for selecting measurements.
-    """
-    def __init__(self, propertyMapper: BasePropertyMapper = None):
-        """
-        Initialize a BaseMeasurementSampler object.
+        Initialize a PropertySampler object.
 
         Parameters
         ----------
@@ -54,10 +32,25 @@ class BaseMeasurementSampler(BaseSampler):
         """
         self.propertyMapper = propertyMapper or BasePropertyMapper()
     
-    def group(self, samples: list[BaseMeasurement]) \
-             -> dict[str, list[BaseMeasurement]]:
+    def groupByProperty(self, samples: list[BaseMeasurement]) \
+                       -> dict[str, list[BaseMeasurement]]:
         """
-        Overrides BaseSampler.group().
+        Organize measurements into groups by relevant properties.
+
+        Parameters
+        ----------
+        samples : list
+            A list of BaseMeasurement objects representing the measurements 
+            to group.
+
+        Returns
+        -------
+        dict[str, list[BaseMeasurement]]
+            A dictionary of strings pointing to lists of BaseMeasurement 
+            objects reprenting the name of relevant properties and 
+            the corresponding measurements. The length of the dictionary 
+            equals to the number of groups, and the length of the list equals 
+            to the size of each group.
         """
         propertyMap = self.propertyMapper.namesFromMeasures([X.result 
                                                              for X in samples])

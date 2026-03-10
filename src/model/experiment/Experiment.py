@@ -97,3 +97,31 @@ class BaseExperiment:
         partIDs = [Y for X in self.records if X.gene is not None 
                    for Y in X.gene.partIDs]
         return sorted(set(partIDs), key = lambda X: partIDs.index(X))
+    
+    def getRecords(self, attachingGlobalEnvironment: bool = False) -> \
+                  list[BaseMeasurement]:
+        """
+        Get a copy of experimental records associated with the experiment.
+
+        Parameters
+        ----------
+        attachingGlobalEnvironment : bool, optional
+            Whether the global environment shall be merged into 
+            the environment for individual record.
+            The default is False.
+
+        Returns
+        -------
+        list[BaseMeasurement]
+            A list of BaseMeasurement objects representing the copies of 
+            all experimental records.
+        """
+        if not attachingGlobalEnvironment:
+            return [X.clone() for X in self.records]
+        
+        records = []
+        for record in self.records:
+            record = record.clone()
+            record.environment.update(self.globalEnvironment, overwrite=False)
+            records.append(record)
+        return records

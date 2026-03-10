@@ -60,3 +60,17 @@ class BaseMeasurement:
                self.sampleID == other.sampleID and \
                self.result == other.result and \
                self.environment == other.environment
+   
+    def clone(self) -> 'BaseMeasurement':
+        """
+        Clone the object.
+
+        Returns
+        -------
+        BaseMeasurement
+            A new BaseMeasurement object.
+        """
+        return BaseMeasurement(self.ID, self.result.clone(), self.sampleID, 
+                               self.gene.clone() if self.gene else None, 
+                               self.environment.clone() if self.environment 
+                               else None)

@@ -32,6 +32,15 @@ class PropertyValueInvalidException(Exception):
         return 'The property "{}" has an invalid value "{}"'.format(self.name, 
                                                                     self.value)
 
+class PropertyNormalizationInvalidException(Exception):
+    def __init__(self, name: str, value: str):
+        self.name = name
+        self.value = value
+    
+    def __str__(self) -> str:
+        return 'The property "{}" has an invalid normalizing factor "{}"'.\
+               format(self.name, self.value)
+
 class ReferencePropertyUnmatchedException(Exception):
     def __init__(self, propertyName: str, measureName: str):
         self.propertyName = propertyName

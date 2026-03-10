@@ -58,3 +58,14 @@ class BaseGene:
             The hash value for the current state of the object.
         """
         return hash((self.contextID, tuple(sorted(self.partIDs))))
+    
+    def clone(self) -> 'BaseGene':
+        """
+        Clone the object.
+
+        Returns
+        -------
+        BaseGene
+            A new BaseGene object.
+        """
+        return BaseGene(self.contextID, self.partIDs.copy())

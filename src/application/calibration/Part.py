@@ -8,10 +8,13 @@ Created on Fri Jul 18 21:38:17 2025
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import \
     CalibrationDB, ExperimentDB, PartDB
+from infrastructure.localization.Message import MessageTranslation
 from model.calibration.CalibrationRepository import BaseCalibrationRepository
 from model.calibration.Calibrator import BaseCalibrator
 from model.experiment.ExperimentRepository import BaseExperimentRepository
 from model.part.PartRepository import BasePartRepository
+from model.part.PropertyFactory import BasePropertyFactory
+from model.part.DerivedPropertyFactory import BaseStrengthFactory
 
 
 class CalibrationResult:
@@ -68,7 +71,8 @@ class EnvironmentalCalibration:
     
     def calibrate(self, partID: int, experimentIDs: list[int], 
                   referencePartID: int = None, name: str = '', 
-                  author: str = '') -> CalibrationResult:
+                  author: str = '', propertyName: str = '', 
+                  measureNames: list[str] = None) -> CalibrationResult:
         """
         Calibrate a part with a list of experiments.
 
@@ -83,26 +87,65 @@ class EnvironmentalCalibration:
             The identity of another genetic part served as a reference for 
             calibration.
             The default is None, i.e. no reference part is available.
+        name : str, optional
+            The name of the calibration record.
+            The default is an empty string, i.e. generate a descriptive name 
+            for the calibration.
+        author : str, optional
+            A string representing the author of the calibrate. 
+            The default is an empty string.
+        propertyName : str, optional
+            The name of the property to calibrate.
+            The default is an empty string, i.e. calibrate the default 
+            property of the part.
+        measureNames : list[str] or NoneType, optional
+            A list of string representing the name of the measures in 
+            experimental records from which the property could be calculated, 
+            or None if the default measure names shall be used to search for 
+            relevant experimental records.
+            The default is None.
 
         Returns
         -------
         CalibrationResult
             The result of calibration.
         """
+        _ = MessageTranslation(self.config.localizationOption).getTranslator()
+        
+        result = CalibrationResult(0)
+        
         # Get the part to calibrate
         partRepository = BasePartRepository(self.partDB)
-        part = partRepository.retrieveByID(partID)
+        try:
+            part = partRepository.retrieveByID(partID)
+        except Exception as e:
+            result.message = str(e)
+            return result
         
         # Get the reference part(if provided)
         if referencePartID is None:
             referencePart = None
         else:
-            referencePart = partRepository.retrieveByID(referencePartID)
+            try:
+                referencePart = partRepository.retrieveByID(referencePartID)
+            except Exception as e:
+                result.message = str(e)
+        
+        # Determine the property to calibration
+        if len(propertyName) == 0:
+            propertyName = next(iter(part.functionality.properties.keys()))
+        if propertyName not in part.functionality.properties:
+            result.message = _('calibration of property "{}" is not '
+                               'supported').format(propertyName)
+            return result
         
         # Get the experiment datasets
         experimentRepository = BaseExperimentRepository(self.experimentDB)
-        experiments = [experimentRepository.retrieveByID(X) 
-                       for X in experimentIDs]
+        try:
+            experiments = [experimentRepository.retrieveByID(X) 
+                           for X in experimentIDs]
+        except Exception as e:
+            result.message = str(e)
         
         # Create a calibration record
         calibration = self.repository.create()
@@ -111,8 +154,18 @@ class EnvironmentalCalibration:
         calibration.name = name
         calibration.author = author
         
+        # Select an appropriate property factory
+        if propertyName == 'strength':
+            factory = BaseStrengthFactory()
+            if measureNames is not None and len(measureNames) > 0:
+                factory.mapper.setSourceMeasures(measureNames)
+        else:
+            factory = BasePropertyFactory()
+            if len(propertyName) > 0:
+                factory.mapper.setTargetProperties(propertyName)
+        
         # Calibrate the part
-        calibrator = BaseCalibrator()
+        calibrator = BaseCalibrator(propertyFactory = factory)
         if referencePart:
             calibrator.calibrateRelative(part, referencePart, experiments, 
                                          calibration)

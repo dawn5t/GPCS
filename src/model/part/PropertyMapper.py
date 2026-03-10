@@ -14,8 +14,40 @@ class BasePropertyMapper:
     """
     The class for mapping measures to properties.
     """
-    @staticmethod
-    def nameFromMeasures(measures: list[BaseMeasure]) -> str:
+    def __init__(self, targetProperties: list[str] = None):
+        """
+        Initialize a BasePropertyMapper object.
+
+        Parameters
+        ----------
+        targetProperty : str or NoneType, optional
+            The name of the target properties to which relevant measures are 
+            associated (mapped), or None if all properties shall be mapped.
+            The default is None.
+
+        Returns
+        -------
+        None.
+        """
+        self.targetProperties = targetProperties
+    
+    def setTargetProperties(self, targetProperties: list[str]):
+        """
+        Set the target properties to map.
+
+        Parameters
+        ----------
+        targetProperties : list[str] or NoneType
+            The name of the target properties to which relevant measures are 
+            associated (mapped), or None if all properties shall be mapped.
+
+        Returns
+        -------
+        None.
+        """
+        self.targetProperties = targetProperties
+    
+    def nameFromMeasures(self, measures: list[BaseMeasure]) -> str:
         """
         Determine the name of a property from relevant measures.
 
@@ -30,7 +62,7 @@ class BasePropertyMapper:
             A property name pertaining to the measures.
         """
         # Strip and lowercase the measure names
-        names = BasePropertyMapper.namesFromMeasures(measures).keys()
+        names = self.namesFromMeasures(measures).keys()
         
         # Check if the measure names are unique
         if len(names) == 0:
@@ -40,8 +72,7 @@ class BasePropertyMapper:
         
         return next(iter(names))
     
-    @staticmethod
-    def namesFromMeasures(measures: list[BaseMeasure]) -> \
+    def namesFromMeasures(self, measures: list[BaseMeasure]) -> \
                          dict[str, list[BaseMeasure]]:
         """
         Determine the name of properties from relevant measures.
@@ -63,5 +94,9 @@ class BasePropertyMapper:
         
         # Exclude empty names
         names = set(X[0] for X in mapping if len(X[0]) > 0)
+        
+        # Include only specific measures
+        if self.targetProperties is not None:
+            names = set(X for X in names if X in self.targetProperties)
         
         return {X: [Y[1] for Y in mapping if Y[0] == X] for X in names}

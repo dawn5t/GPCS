@@ -18,7 +18,6 @@ class BasePropertyFactory:
     The base class of factories for BaseProperty.
     """
     def __init__(self, mapper: BasePropertyMapper = None, 
-                 calibrationID: int = None, 
                  statistic: BaseStatisticalFunction = None, 
                  newDataWeight: float = 1.0):
         """
@@ -29,10 +28,6 @@ class BasePropertyFactory:
         mapper : BasePropertyMapper or NoneType, optional
             A BasePropertyMapper object used to map measures to properties, 
             or NoneType if the default mapper shall be used.
-            The default is None.
-        calibrationID : int or NoneType, optional
-            An integer indicating the identity of the calibration to associate   
-            with the property, or None if no associated calibration.
             The default is None.
         statistic : BaseStatisticalFunction or NoneType, optional
             A BaseStatisticalFunction object used to calculate a statistic on 
@@ -48,10 +43,27 @@ class BasePropertyFactory:
         -------
         None.
         """
+        self.calibrationID = None
         self.mapper = mapper or BasePropertyMapper()
-        self.calibrationID = calibrationID
         self.statistic = statistic or Mean()
         self.newDataWeight = newDataWeight
+    
+    def setCalibrationID(self, calibrationID: int = None):
+        """
+        Set the record identity for each calibration.
+
+        Parameters
+        ----------
+        calibrationID : int
+            An integer indicating the identity of the calibration to associate   
+            with the property, or None if no associated calibration.
+            The default is None.
+
+        Returns
+        -------
+        None.
+        """
+        self.calibrationID = calibrationID
     
     def createFromMeasures(self, measures: list[BaseMeasure]) -> BaseProperty:
         """
@@ -95,67 +107,61 @@ class BasePropertyFactory:
         if len(measures) == 0:
             return property
         
-        newProperty: BaseProperty = property.clone()
+        newProperty = property.clone()
         newProperty.calibrationID = self.calibrationID
         newProperty.value.value = \
             property.value.value * (1 - self.newDataWeight) + \
-            self.statistic([X.value for X in measures]) * self.newDataWeight
+            self.createFromMeasures(measures).value.value * self.newDataWeight
         
         return newProperty
 
-class RelativePropertyFactory(BasePropertyFactory):
+class RelativePropertyFactory:
     """
     The factory class for RelativeProperty.
     """
-    def __init__(self, referenceProperties: list[BaseProperty], 
-                 referencePartID: int, mapper: BasePropertyMapper = None, 
-                 calibrationID: int = None, 
-                 statistic: BaseStatisticalFunction = None, 
-                 newDataWeight: float = 1.0):
+    def __init__(self, baseFactory: BasePropertyFactory, 
+                 referenceProperties: list[BaseProperty], 
+                 referencePartID: int):
         """
         Initialize a RelativePropertyFactory object.
 
         Parameters
         ----------
+        baseFactory : BasePropertyFactory
+            A BasePropertyFactory object used to create the base properties 
+            from which relative properties are calculated.
         referenceProperties : list[BaseProperty]
             A list of properties serving as the references for the properties 
             to create.
         referencePartID : int
             An integer indicating the identity of the reference part.
-        mapper : BasePropertyMapper or NoneType, optional
-            A BasePropertyMapper object used to map measures to properties, 
-            or NoneType if the default mapper shall be used.
-            The default is None.
-        calibrationID : int or NoneType, optional
-            An integer indicating the identity of the calibration to associate   
-            with the property, or None if no associated calibration.
-            The default is None.
-        statistic : object or NoneType, optional
-            A BaseStatisticalFunction object used to calculate a statistic on 
-            all measures, or None if the arithmetic mean shall be used.
-            The default is None.
-        newDataWeight : float, optional
-            The weight of new data (**measures**) when updating the existing 
-            value of the property; the weight must be greater than 0 and lower 
-            than 1.0.
-            The default is 1.0, i.e. ignore the existing value completely.
 
         Returns
         -------
         None.
         """
-        super().__init__(mapper, calibrationID, statistic, newDataWeight)
+        self.baseFactory = baseFactory
         self.referenceProperties = referenceProperties
         self.referencePartID = referencePartID
     
     def createFromMeasures(self, measures: list[BaseMeasure]) \
                           -> RelativeProperty:
         """
-        Overrides BasePropertyFactory.createFromMeasures().
+        Construct a relative property from a list of measures.
+
+        Parameters
+        ----------
+        measures : list[BaseMeasure]
+            A list of measured physical quantities.
+
+        Returns
+        -------
+        RelativeProperty
+            A new relative property.
         """
-        propertyName = self.mapper.nameFromMeasures(measures)
-        measureName = next((X.name for X in measures if len(X.name) > 0), 
-                           propertyName)
+        baseProperty = self.baseFactory.createFromMeasures(measures)
+        propertyName = baseProperty.name
+        measureName = baseProperty.value.name
         referenceProperty = next(iter(X for X in self.referenceProperties 
                                       if X.value.name == measureName), None)
         if referenceProperty is None:
@@ -166,38 +172,36 @@ class RelativePropertyFactory(BasePropertyFactory):
             raise PropertyValueInvalidException(self.referenceProperty.name, 
                                                 referenceValue)
         
-        value = self.statistic([X.value for X in measures]) / referenceValue
-        
+        value = baseProperty.value.value / referenceValue
         return RelativeProperty(propertyName, BaseMeasure(measureName, value), 
                                 self.referencePartID, 
-                                calibrationID = self.calibrationID)
+                                calibrationID = self.baseFactory.calibrationID)
     
-    def updateFromMeasures(self, property: BaseProperty, 
+    def updateFromMeasures(self, property: RelativeProperty, 
                            measures: list[BaseMeasure]) -> RelativeProperty:
         """
-        Overrides BasePropertyFactory.updateFromMeasures().
+        Update a relative property from a list of measures.
+
+        Parameters
+        ----------
+        property : RelativeProperty
+            A relative property to update.
+        measures : list[BaseMeasure]
+            A list of measured physical quantities.
+
+        Returns
+        -------
+        RelativeProperty
+            An updated relative property.
         """
         if len(measures) == 0:
             return property
         
-        measureName = property.value.name
-        referenceProperty = next(iter(X for X in self.referenceProperties 
-                                      if X.value.name == measureName), None)
-        if referenceProperty is None:
-            raise ReferencePropertyUnmatchedException(property.name, 
-                                                      measureName)
-        
-        referenceValue = referenceProperty.value.value
-        if referenceValue == 0:
-            raise PropertyValueInvalidException(self.referenceProperty.name, 
-                                                referenceValue)
-        
-        newProperty: RelativeProperty = property.clone()
-        newProperty.calibrationID = self.calibrationID
+        newProperty = property.clone()
+        newProperty.calibrationID = self.baseFactory.calibrationID
         newProperty.value.value = \
             property.value.value * (1 - self.newDataWeight) + \
-            self.statistic([X.value for X in measures]) / referenceValue * \
-            self.newDataWeight
+            self.createFromMeasures(measures).value.value * self.newDataWeight
         newProperty.referenceID = self.referencePartID
         
         return newProperty
