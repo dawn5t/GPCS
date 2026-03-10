@@ -153,7 +153,7 @@ class BaseFunctionalityFactory:
         dataFile = open(dataFilename, 'w')
         
         dataFile.write('property\tname\tvalue\tunit\treference\t'
-                       'method\tconditions\n')
+                       'calibration\tconditions\n')
         dataFile.write('\n'.join('{}\t{}\t{}\t{}\t{}\t{}\t{}'.
                                  format(name, 
                                         property.value.name, 
