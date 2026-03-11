@@ -9,6 +9,7 @@ from infrastructure.statistics.Function import BaseStatisticalFunction, Mean
 from model.quantity.Measure import BaseMeasure
 from model.quantity.MeasureStatistics import MeasureStatisticalFunction
 from .Property import BaseProperty, RelativeProperty
+from .PropertyCollection import PropertyList
 from .PropertyException import \
     PropertyValueInvalidException, ReferencePropertyUnmatchedException
 from .PropertyMapper import BasePropertyMapper
@@ -123,7 +124,7 @@ class RelativePropertyFactory:
     The factory class for RelativeProperty.
     """
     def __init__(self, baseFactory: BasePropertyFactory, 
-                 referenceProperties: list[BaseProperty], 
+                 referenceProperties: PropertyList, 
                  referencePartID: int, measureUnit: str = ''):
         """
         Initialize a RelativePropertyFactory object.
@@ -133,9 +134,9 @@ class RelativePropertyFactory:
         baseFactory : BasePropertyFactory
             A BasePropertyFactory object used to create the base properties 
             from which relative properties are calculated.
-        referenceProperties : list[BaseProperty]
-            A list of properties serving as the references for the properties 
-            to create.
+        referenceProperties : PropertyList
+            A PropertyList object holding the properties that serve as 
+            the references for the properties to create.
         referencePartID : int
             An integer indicating the identity of the reference part.
         measureUnit : str, optional

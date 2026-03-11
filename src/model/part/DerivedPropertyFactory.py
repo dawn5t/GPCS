@@ -8,6 +8,7 @@ Created on Mon Mar  9 12:14:47 2026
 from infrastructure.statistics.Function import BaseStatisticalFunction
 from model.quantity.Measure import BaseMeasure
 from .Property import BaseProperty
+from .PropertyCollection import PropertyList
 from .PropertyFactory import BasePropertyFactory, RelativePropertyFactory
 from .DerivedPropertyMapper import StrengthMapper
 from .PropertyException import PropertyNormalizationInvalidException
@@ -80,7 +81,7 @@ class RelativeStrengthFactory(RelativePropertyFactory):
     The factory class for relative strength properties.
     """
     def __init__(self, baseFactory: BaseStrengthFactory, 
-                 referenceProperties: list[BaseProperty], 
+                 referenceProperties: PropertyList, 
                  referencePartID: int, measureUnit: str = ''):
         """
         Initialize a RelativeStrengthFactory object.
@@ -90,9 +91,9 @@ class RelativeStrengthFactory(RelativePropertyFactory):
         baseFactory : BaseStrengthFactory
             A BaseStrengthFactory object used to create the base strengths 
             from which relative strengths are calculated.
-        referenceProperties : list[BaseProperty]
-            A list of properties serving as the references for the properties 
-            to create.
+        referenceProperties : PropertyList
+            A PropertyList object holding the properties that serve as 
+            the references for the properties to create.
         referencePartID : int
             An integer indicating the identity of the reference part.
         measureUnit : str, optional
@@ -112,7 +113,7 @@ class RelativePromoterStrengthFactory(RelativeStrengthFactory):
     The factory class for relative strength in a promoter functionality.
     """
     def __init__(self, baseFactory: BaseStrengthFactory, 
-                 referenceProperties: list[BaseProperty], 
+                 referenceProperties: PropertyList, 
                  referencePartID: int):
         """
         Overrides RelativeStrengthFactory.__init__().
@@ -125,7 +126,7 @@ class RelativeRbsStrengthFactory(RelativeStrengthFactory):
     The factory class for relative strength in an RBS functionality.
     """
     def __init__(self, baseFactory: BaseStrengthFactory, 
-                 referenceProperties: list[BaseProperty], 
+                 referenceProperties: PropertyList, 
                  referencePartID: int):
         """
         Overrides RelativeStrengthFactory.__init__().
@@ -138,7 +139,7 @@ class RelativeTerminatorStrengthFactory(RelativeStrengthFactory):
     The factory class for relative strength in a terminal functionality.
     """
     def __init__(self, baseFactory: BaseStrengthFactory, 
-                 referenceProperties: list[BaseProperty], 
+                 referenceProperties: PropertyList, 
                  referencePartID: int):
         """
         Overrides RelativeStrengthFactory.__init__().

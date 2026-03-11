@@ -10,7 +10,8 @@ from model.experiment.Measurement import BaseMeasurement
 from model.part.FunctionalityFactory import BaseFunctionalityFactory
 from model.part.Part import BasePart
 from model.part.PropertyFactory import BasePropertyFactory
-from model.part.PropertyCollection import PropertyList, ConditionalProperty
+from model.part.PropertyCollection import ConditionalProperty, PropertyList
+from model.part.PropertyStatistics import PropertyStatisticalFunction
 from .Calibration import BaseCalibration
 from .Sampler import PropertySampler
 
@@ -129,22 +130,30 @@ class BaseCalibrator:
         measurements = self.filterMeasurementByPart(experiments, part)
         
         # Get the name of all properties to be calibrated
-        measurementMap = self.measurementMapper.groupByProperty(measurements)
+        mapper = self.measurementMapper
+        measurementMap = mapper.groupByProperty(measurements)
+        
+        # Determine the factory and statistic for calibration
+        factory = self.propertyFactory
+        if calibration is not None:
+            factory.setCalibrationID(calibration.ID)
+        statistic = PropertyStatisticalFunction(factory.statistic)
         
         # Calibrate the property one-by-one
-        self.propertyFactory.setCalibrationID(calibration.ID)
         for name, measurementGroup in measurementMap.items():
-            propertyMap = {
-                X: PropertyList({self.propertyFactory.
-                                 createFromMeasures([Z.result for Z in Y])}) 
-                for X, Y in 
-                    self.measurementMapper.group(measurementGroup).items()}
+            propertyMap = {}
+            for environment, measurementSubgroup in \
+                mapper.groupByEnvironment(measurementGroup).items():
+                newProperties = self.createProperties(measurementSubgroup, 
+                                                      mapper,factory,statistic)
+                if len(newProperties) > 0:
+                    propertyMap[environment] = newProperties
             newProperty = ConditionalProperty(name, propertyMap)
             
             if name in part.functionality.properties.keys():
                 # Update the existing property
                 oldProperty = part.functionality.properties[name]
-                newProperty = self.calibratePropertyCollection(oldProperty, 
+                newProperty = self.calibratePropertyCollection(oldProperty,
                                                                newProperty)
             part.functionality.properties[name] = newProperty
         
@@ -183,33 +192,43 @@ class BaseCalibrator:
         measurements = self.filterMeasurementByPart(experiments, part)
         
         # Get the name of all properties to be calibrated
-        measurementMap = self.measurementMapper.groupByProperty(measurements)
+        mapper = self.measurementMapper
+        measurementMap = mapper.groupByProperty(measurements)
         
         # Calibrate the properties of the reference part
         self.calibrate(referencePart, experiments, calibration)
         
+        # Determine the factory and statistic for calibration
+        factory = self.propertyFactory
+        statistic = PropertyStatisticalFunction(factory.statistic)
+        subfactoryClass = \
+            BaseFunctionalityFactory.getRelativePropertyFactory(factory, 
+                                                                part.
+                                                                functionality)
+        
         # Calibrate the property of the target part one-by-one
-        factoryClass = BaseFunctionalityFactory.getRelativePropertyFactory(
-                                    self.propertyFactory, part.functionality)
         for name, measurementGroup in measurementMap.items():
             if name not in referencePart.functionality.properties:
                 continue
             referenceProperty = referencePart.functionality.properties[name]
             
-            propertyMap = {
-                X: PropertyList({factoryClass(self.propertyFactory, 
-                                              list(referenceProperty.
-                                                   getProperties(X)), 
-                                              referencePart.ID).
-                                 createFromMeasures([Z.result for Z in Y])}) 
-                for X, Y in 
-                    self.measurementMapper.group(measurementGroup).items()}
+            propertyMap = {}
+            for environment, measurementSubgroup in \
+                mapper.groupByEnvironment(measurements).items():
+                factory = subfactoryClass(self.propertyFactory, 
+                                          referenceProperty.
+                                          getProperties(environment), 
+                                          referencePart.ID) 
+                newProperties = self.createProperties(measurementSubgroup, 
+                                                      mapper,factory,statistic)
+                if len(newProperties) > 0:
+                    propertyMap[environment] = newProperties
             newProperty = ConditionalProperty(name, propertyMap)
             
             if name in part.functionality.properties.keys():
                 # Update the existing property
                 oldProperty = part.functionality.properties[name]
-                newProperty = self.calibratePropertyCollection(oldProperty, 
+                newProperty = self.calibratePropertyCollection(oldProperty,
                                                                newProperty)
             part.functionality.properties[name] = newProperty
         
@@ -219,3 +238,38 @@ class BaseCalibrator:
             calibration.contextIDs = sorted(set(X.gene.contextID 
                                                 for X in measurements))
             calibration.experimentIDs = [X.ID for X in experiments]
+    
+    @staticmethod
+    def createProperties(measurements: list[BaseMeasurement], 
+                         mapper: PropertySampler, factory: BasePropertyFactory,
+                         statistic: PropertyStatisticalFunction) \
+                        -> PropertyList:
+        """
+        Create properties from a list of measurements.
+
+        Parameters
+        ----------
+        measurements : list[BaseMeasurement]
+            A list of BaseMeasurement from which properties shall be created.
+        mapper : PropertySampler
+            A PropertySampler object used to map measurements to the relevant 
+            properties.
+        factory : BasePropertyFactory
+            A BasePropertyFactory object used to create specific types of 
+            properties.
+        statistic : PropertyStatisticalFunction or NoneType, optional
+            A PropertyStatisticalFunction object used to calculate a statistic 
+            on a collection of properties.
+
+        Returns
+        -------
+        PropertyList
+            A PropertyList object holding the properties created from 
+            the given measurements.
+        """
+        measurementGroups = mapper.group(measurements).values()
+        measureGroups = [[Y.result for Y in X] for X in measurementGroups]
+        properties = [factory.createFromMeasures(X) for X in measureGroups]
+        if len(properties) > 0:
+            return PropertyList({statistic(properties)})
+        return PropertyList()

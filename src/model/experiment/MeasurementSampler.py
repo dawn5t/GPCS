@@ -34,12 +34,34 @@ class BaseSampler:
 
 class BaseMeasurementSampler(BaseSampler):
     """
-    The base class for selecting measurements by their environment conditions.
+    The base class for selecting measurements.
     """
     def group(self, samples: list[BaseMeasurement]) \
-             -> dict[BaseEnvironment, list[BaseMeasurement]]:
+             -> dict[str, list[BaseMeasurement]]:
         """
         Overrides BaseSampler.group().
+        """
+        sampleIDs = set(X.sampleID for X in samples)
+        return {X: [Y for Y in samples if Y.sampleID == X] for X in sampleIDs}
+    
+    def groupByEnvironment(self, samples: list[BaseMeasurement]) \
+                          -> dict[BaseEnvironment, list[BaseMeasurement]]:
+        """
+        Organize measurements into groups by their environment conditions.
+
+        Parameters
+        ----------
+        samples : list
+            A list of BaseMeasurement objects representing the measurements 
+            to group.
+
+        Returns
+        -------
+        dict[str, list[BaseMeasurement]]
+            A dictionary of strings pointing to lists of BaseMeasurement 
+            objects reprenting the name of relevant properties and 
+            the corresponding measurements. The length of the dictionary 
+            equals to the number of groups, and
         """
         environments = set(X.environment for X in samples)
         return {X: [Y for Y in samples if Y.environment == X] 
