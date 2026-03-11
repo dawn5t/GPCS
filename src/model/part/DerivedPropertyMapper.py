@@ -130,4 +130,6 @@ class StrengthMapper(DerivedPropertyMapper):
             A list of BaseMeasure objects indicating the subset of 
             **measures** that can be used to normalize the strength property.
         """
-        return [X for X in measures if X.name == self.sourceMeasures[1]]
+        if len(self.sourceMeasures) > 1:
+            return [X for X in measures if X.name == self.sourceMeasures[1]]
+        return []

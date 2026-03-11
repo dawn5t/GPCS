@@ -60,18 +60,23 @@ class BaseStrengthFactory(BasePropertyFactory):
         normalizingMeasures = self.mapper.filterNormalizingMeasures(measures)
         normalizingMeasureUnit = next((X.unit for X in normalizingMeasures 
                                        if len(X.unit) > 0), '')
-        normalizingFactor = self.statistic(normalizingMeasures)
+        if len(normalizingMeasures) > 0:
+            normalizingFactor = self.statistic(normalizingMeasures)
+        else:
+            normalizingFactor = 1
         if normalizingFactor <= 0:
             raise PropertyNormalizationInvalidException(propertyName, 
                                                         normalizingFactor)
         
         value = self.statistic(strengthMeasures) / normalizingFactor
-        if len(normalizingMeasureUnit) > 0 and \
-           strengthMeasureUnit != normalizingMeasureUnit:
-            measureUnit = '{}/{}'.format(strengthMeasureUnit or '1', 
-                                         normalizingMeasureUnit)
+        if len(normalizingMeasureUnit) > 0:
+            if strengthMeasureUnit != normalizingMeasureUnit:
+                measureUnit = '{}/{}'.format(strengthMeasureUnit or '1', 
+                                             normalizingMeasureUnit)
+            else:
+                measureUnit = ''
         else:
-            measureUnit = ''
+            measureUnit = strengthMeasureUnit
         return BaseProperty(propertyName, 
                             BaseMeasure(propertyName, value, measureUnit), 
                             calibrationID = self.calibrationID) 
