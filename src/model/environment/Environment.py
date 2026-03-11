@@ -166,7 +166,8 @@ class BaseEnvironment:
             return BaseMeasure(name, None)
         return value
     
-    def update(self, newEnvironment: "BaseEnvironment", overwrite: bool=True):
+    def update(self, newEnvironment: "BaseEnvironment", 
+               overwrite: bool = True) -> "BaseEnvironment":
         """
         Update the current environment with another environment.
 
@@ -182,11 +183,15 @@ class BaseEnvironment:
 
         Returns
         -------
-        None.
+        BaseEnvironment
+            A new BaseEnvironment object with updated environmental conditions.
         """
-        for X in newEnvironment:
-            if X.name in self.conditionNames():
+        conditions = self.conditions.copy()
+        conditionNames = set(X.name for X in conditions)
+        for newCondition in newEnvironment:
+            if newCondition.name in conditionNames:
                 if not overwrite:
                     continue
-                self.conditions.remove(self[X.name])
-            self.conditions.add(X)
+                conditions.remove(self[newCondition.name])
+            conditions.add(newCondition)
+        return BaseEnvironment(conditions, self.name)

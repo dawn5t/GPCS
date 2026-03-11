@@ -122,6 +122,8 @@ class BaseExperiment:
         records = []
         for record in self.records:
             record = record.clone()
-            record.environment.update(self.globalEnvironment, overwrite=False)
+            record.environment = \
+                record.environment.update(self.globalEnvironment, 
+                                          overwrite = False)
             records.append(record)
         return records
