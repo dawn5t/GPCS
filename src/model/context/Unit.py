@@ -88,7 +88,8 @@ class BaseUnitIterator:
         -------
         None.
         """
-        self.stack = [root]
+        if root is not None:
+            self.stack = [root]
     
     def __iter__(self) -> "BaseUnitIterator":
         """
@@ -117,11 +118,10 @@ class BaseUnitIterator:
         """
         if self.stack:
             current = self.stack.pop()
-            if isinstance(current, BaseUnit):
-                for child in current.children:
-                    if child is not None:
-                        self.stack.append(child)
-                return current
+            for child in reversed(current.children):
+                if child is not None:
+                    self.stack.append(child)
+            return current
         raise StopIteration
 
 class ReplicationUnit(BaseUnit):
