@@ -14,8 +14,6 @@ from model.calibration.Calibrator import BaseCalibrator
 from model.experiment.ExperimentRepository import BaseExperimentRepository
 from model.part.PartRepository import BasePartRepository
 from model.part.FunctionalityFactory import BaseFunctionalityFactory
-from model.part.DerivedPropertyFactory import BaseStrengthFactory
-
 
 class CalibrationResult:
     """
@@ -167,6 +165,11 @@ class EnvironmentalCalibration:
                                          calibration)
         else:
             calibrator.calibrate(part, experiments, calibration)
+        
+        if len(calibration.partIDs) == 0:
+            calibration = self.repository.discard(calibration.ID)
+            result.message = _('no part has been calibrated')
+            return result
         
         # Save the calibrated part
         partRepository.deposit(part)

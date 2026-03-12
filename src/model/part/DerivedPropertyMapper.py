@@ -67,6 +67,8 @@ class StrengthMapper(DerivedPropertyMapper):
     """
     The class for mapping measures to strength properties.
     """
+    defaultTargetPropertyName = 'strength'
+    
     def __init__(self, strengthMeasure: str = 'strength', 
                  normalizingMeasure: str = 'concentration'):
         """
@@ -80,21 +82,20 @@ class StrengthMapper(DerivedPropertyMapper):
             'strength') shall be mapped.
             The default is None.
         strengthMeasure : str, optional
-            A strings indicating the name of measures used to quantify 
-            the strength property, or None if the default measure name 
-            (i.e. 'strength') shall be used.
-            The default is None.
+            A string indicating the name of measures used to quantify 
+            the strength property.
+            The default is 'strength'.
         normalizingMeasure : str, optional
-            A strings indicating the name of measures used to normalize  
-            the strength property given by **strengthMeasure**, or None 
-            if the default measure name (i.e. 'concentration') shall be used.
-            The default is None.
+            A string indicating the name of measures used to normalize  
+            the strength property given by **strengthMeasure**.
+            The default is 'concentration'.
 
         Returns
         -------
         None.
         """
-        super().__init__(['strength'], [strengthMeasure, normalizingMeasure])
+        super().__init__([self.defaultTargetPropertyName], 
+                         [strengthMeasure, normalizingMeasure])
     
     def filterStrengthMeasures(self, measures: list[BaseMeasure]) -> \
                               list[BaseMeasure]:
@@ -112,7 +113,8 @@ class StrengthMapper(DerivedPropertyMapper):
             A list of BaseMeasure objects indicating the subset of 
             **measures** that can be used to quantify the strength property.
         """
-        return [X for X in measures if X.name == self.sourceMeasures[0]]
+        strengthMeasureName = self.strengthMeasureName()
+        return [X for X in measures if X.name == strengthMeasureName]
     
     def filterNormalizingMeasures(self, measures: list[BaseMeasure]) -> \
                                  list[BaseMeasure]:
@@ -130,6 +132,31 @@ class StrengthMapper(DerivedPropertyMapper):
             A list of BaseMeasure objects indicating the subset of 
             **measures** that can be used to normalize the strength property.
         """
+        normalizingMeasureName = self.normalizingMeasureName()
+        return [X for X in measures if X.name == normalizingMeasureName]
+    
+    def strengthMeasureName(self) -> str:
+        """
+        Get the name of the measures for quantifying the strength property.
+
+        Returns
+        -------
+        str
+            A string representing the name of the measures for strength.
+        """
+        if len(self.sourceMeasures) > 0:
+            return self.sourceMeasures[0]
+        return self.defaultTargetPropertyName
+    
+    def normalizingMeasureName(self) -> str:
+        """
+        Get the name of the measures for normalizing the strength property.
+
+        Returns
+        -------
+        str
+            A string representing the name of the measures for normalization.
+        """
         if len(self.sourceMeasures) > 1:
-            return [X for X in measures if X.name == self.sourceMeasures[1]]
-        return []
+            return self.sourceMeasures[1]
+        return ''

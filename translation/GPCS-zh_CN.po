@@ -4,13 +4,21 @@
 #
 msgid ""
 msgstr ""
-"POT-Creation-Date: 2026-03-06 10:42+0800\n"
+"POT-Creation-Date: 2026-03-12 11:35+0800\n"
 "PO-Revision-Date: 2026-01-19 13:18+0800\n"
 "Last-Translator: Tz Wang <wangtianze23@mails.ucas.ac.cn>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: pygettext.py 1.5\n"
+
+#: application/calibration/Part.py:136
+msgid "calibration of property \"{}\" is not supported"
+msgstr "不支持校准属性“{}”"
+
+#: application/calibration/Part.py:171
+msgid "no part has been calibrated"
+msgstr "元件无法被校准"
 
 #: application/command/Context.py:67 application/registration/Context.py:47
 msgid "name of the species that provides the context"

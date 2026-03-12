@@ -66,3 +66,127 @@ class BaseMeasurementSampler(BaseSampler):
         environments = set(X.environment for X in samples)
         return {X: [Y for Y in samples if Y.environment == X] 
                 for X in environments}
+    
+    def sampleEnvironmentalBackground(self, samples: list[BaseMeasurement], 
+                                      references: list[BaseMeasurement]=None)\
+                                     -> list[BaseMeasurement]:
+        """
+        Select measurements as environmental background samples.
+
+        Parameters
+        ----------
+        samples : list[BaseMeasurement]
+            A list of BaseMeasurement objects representing the measurements 
+            to select from.
+        references : list[BaseMeasurement] or NoneType, optional
+            A list of BaseMeasurement objects associated with reference 
+            environmental conditions to which background samples are in 
+            contrast.
+
+        Returns
+        -------
+        list[BaseMeasurement]
+            A list of BaseMeasurement objects representing the environmental 
+            background samples.
+        """
+        if len(references) == 0:
+            return samples
+        
+        environments = [X.environment for X in references]
+        commonEnvironment = environments[0]
+        for environment in environments[1:]:
+            commonEnvironment = commonEnvironment.intersection(environment)
+        
+        commonConditionNames = set(Y 
+                                   for X in environments 
+                                   for Y in X.conditionNames())
+        diversedConditionNames = set(X for X in commonConditionNames 
+                                     if any(Y[X] != environments[0][X] 
+                                            for Y in environments[1:]))
+        if len(diversedConditionNames) > 0:
+            diverseEnvironments = environments.copy()
+            for i, environment in enumerate(diverseEnvironments):
+                for name in environment.conditionNames():
+                    if name not in diversedConditionNames:
+                        environment = environment.removeCondition(name)
+                        diverseEnvironments[i] = environment
+        
+        matchedSamples = []
+        for sample in samples:
+            conditionNames = set(sample.environment.conditionNames())
+            if any(X in conditionNames and 
+                   commonEnvironment[X] != sample.environment[X] 
+                   for X in conditionNames):
+                # The sample has an environmental condition that differs from 
+                # the common environment among references
+                matchedSamples.append(sample)
+            elif len(diversedConditionNames) > 0 and \
+                 not (conditionNames.issuperset(diversedConditionNames) and 
+                      any(sample.environment.includes(Y) 
+                          for Y in diverseEnvironments)):
+               # The sample has not defined all diversed environmental 
+               # conditions with respect to the references, or has any value 
+               # for these conditions that differs from the references
+               matchedSamples.append(sample)
+        
+        return matchedSamples
+    
+    def sampleGeneticBackground(self, samples: list[BaseMeasurement], 
+                                references: list[BaseMeasurement] = None) \
+                               -> list[BaseMeasurement]:
+        """
+        Select measurements as genetic background samples.
+
+        Parameters
+        ----------
+        samples : list[BaseMeasurement]
+            A list of BaseMeasurement objects representing the measurements 
+            to select from.
+        references : list[BaseMeasurement] or NoneType, optional
+            A list of BaseMeasurement objects associated with reference genes 
+            to which background samples are in contrast.
+
+        Returns
+        -------
+        list[BaseMeasurement]
+            A list of BaseMeasurement objects representing the genetic 
+            background samples.
+        """
+        if len(references) == 0:
+            return samples
+        
+        if any(X.gene is None for X in references):
+            return []
+        
+        contextIDs = set(X.gene.contextID for X in references)
+        commonPartIDs = [X for X in references[0].gene.partIDs 
+                         if all(X in Y.gene.partIDs for Y in references[1:])]
+        return [X for X in samples 
+                if X.gene is None or 
+                   X.gene.contextID not in contextIDs and 
+                   all(Y not in commonPartIDs for Y in X.gene.partIDs)]
+    
+    def sampleBackground(self, samples: list[BaseMeasurement], 
+                         references: list[BaseMeasurement] = None) \
+                        -> list[BaseMeasurement]:
+        """
+        Select measurements as background (negative control) samples.
+
+        Parameters
+        ----------
+        samples : list[BaseMeasurement]
+            A list of BaseMeasurement objects representing the measurements 
+            to select from.
+        references : list[BaseMeasurement] or NoneType, optional
+            A list of BaseMeasurement objects representing the reference 
+            (positive control) samples to which background samples are 
+            in contrast.
+
+        Returns
+        -------
+        list[BaseMeasurement]
+            A list of BaseMeasurement objects representing the background 
+            samples.
+        """
+        samples = self.sampleGeneticBackground(samples, references)
+        return self.sampleEnvironmentalBackground(samples, references)

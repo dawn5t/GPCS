@@ -166,6 +166,63 @@ class BaseEnvironment:
             return BaseMeasure(name, None)
         return value
     
+    def includes(self, other: "BaseEnvironment") -> bool:
+        """
+        Determine if the current environment includes all conditions from 
+        another environment.
+
+        Parameters
+        ----------
+        other : BaseEnvironment
+            A BaseEnvironment object to compare with.
+
+        Returns
+        -------
+        bool
+            Whether the current environment includes all conditions of 
+            the other environment.
+        """
+        return all(X in self.conditions for X in other.conditions)
+    
+    def intersection(self, other: "BaseEnvironment") -> "BaseEnvironment":
+        """
+        Calculate the intersection with another environment.
+
+        Parameters
+        ----------
+        other : BaseEnvironment
+            A BaseEnvironment object to intersects with.
+
+        Returns
+        -------
+        BaseEnvironment
+            A new BaseEnvironment object containing only the environmental 
+            conditions that are present in both environments.
+        """
+        return BaseEnvironment({X for X in self.conditions 
+                                if X in other.conditions})
+    
+    def removeCondition(self, conditionName: str) -> "BaseEnvironment":
+        """
+        Remove an environmental condition from the environment.
+
+        Parameters
+        ----------
+        conditionName : str
+            The name of the environmental condition to remove.
+
+        Returns
+        -------
+        BaseEnvironment
+            A new BaseEnvironment object without the specified condition.
+            If the condition does not exist, returns the current environment 
+            unchanged.
+        """
+        if any(X.name == conditionName for X in self.conditions):
+            return BaseEnvironment({X for X in self.conditions 
+                                    if X.name != conditionName}, self.name)
+        return self
+    
     def update(self, newEnvironment: "BaseEnvironment", 
                overwrite: bool = True) -> "BaseEnvironment":
         """

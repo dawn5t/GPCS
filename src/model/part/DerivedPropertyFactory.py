@@ -49,11 +49,14 @@ class BaseStrengthFactory(BasePropertyFactory):
         super().__init__(mapper, statistic = statistic, 
                          newDataWeight = newDataWeight)
     
-    def createFromMeasures(self, measures: list[BaseMeasure]) -> BaseProperty:
+    def createFromMeasures(self, measures: list[BaseMeasure], 
+                           backgroundMeasures: list[BaseMeasure] = None) \
+                          -> BaseProperty:
         """
         Overrides BasePropertyFactory.createFromMeasures().
         """
         propertyName = self.mapper.nameFromMeasures(measures)
+        strengthMeasureName = self.mapper.strengthMeasureName()
         strengthMeasures = self.mapper.filterStrengthMeasures(measures)
         strengthMeasureUnit = next((X.unit for X in strengthMeasures 
                                     if len(X.unit) > 0), '')
@@ -68,7 +71,12 @@ class BaseStrengthFactory(BasePropertyFactory):
             raise PropertyNormalizationInvalidException(propertyName, 
                                                         normalizingFactor)
         
+        background = self.statistic([X for X in backgroundMeasures 
+                                     if X.name == strengthMeasureName])
+        for measure in strengthMeasures:
+            measure.value -= background
         value = self.statistic(strengthMeasures) / normalizingFactor
+        
         if len(normalizingMeasureUnit) > 0:
             if strengthMeasureUnit != normalizingMeasureUnit:
                 measureUnit = '{}/{}'.format(strengthMeasureUnit or '1', 

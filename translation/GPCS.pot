@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-03-06 10:42+0800\n"
+"POT-Creation-Date: 2026-03-12 11:35+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -14,6 +14,14 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: pygettext.py 1.5\n"
 
+
+#: ./application/calibration/Part.py:136
+msgid "calibration of property \"{}\" is not supported"
+msgstr ""
+
+#: ./application/calibration/Part.py:171
+msgid "no part has been calibrated"
+msgstr ""
 
 #: ./application/command/Context.py:67
 #: ./application/registration/Context.py:47

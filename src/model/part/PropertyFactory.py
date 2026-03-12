@@ -67,7 +67,9 @@ class BasePropertyFactory:
         """
         self.calibrationID = calibrationID
     
-    def createFromMeasures(self, measures: list[BaseMeasure]) -> BaseProperty:
+    def createFromMeasures(self, measures: list[BaseMeasure], 
+                           backgroundMeasures: list[BaseMeasure] = None) \
+                          -> BaseProperty:
         """
         Construct a part property from a list of measures.
 
@@ -75,6 +77,10 @@ class BasePropertyFactory:
         ----------
         measures : list[BaseMeasure]
             A list of measured physical quantities.
+        backgroundMeasures : list[BaseMeasure] or NoneType, optional
+             A list of BaseMeasure objects used as the background (baseline) 
+             of the measured physical quantities for calibration, or NoneType 
+             if no background shall be considered.
 
         Returns
         -------
@@ -85,14 +91,19 @@ class BasePropertyFactory:
         measureName = next((X.name for X in measures if len(X.name) > 0), 
                            propertyName)
         measureUnit = next((X.unit for X in measures if len(X.unit) > 0), '')
-        value = self.statistic(measures)
+        
+        background = self.statistic([X for X in backgroundMeasures 
+                                     if X.name == measureName])
+        value = self.statistic(measures) - background
         
         return BaseProperty(propertyName, 
                             BaseMeasure(measureName, value, measureUnit), 
                             calibrationID = self.calibrationID)
     
     def updateFromMeasures(self, property: BaseProperty, 
-                           measures: list[BaseMeasure]) -> BaseProperty:
+                           measures: list[BaseMeasure], 
+                           backgroundMeasures: list[BaseMeasure] = None) \
+                          -> BaseProperty:
         """
         Update a part property from a list of measures.
 
@@ -102,6 +113,10 @@ class BasePropertyFactory:
             A part property to update.
         measures : list[BaseMeasure]
             A list of measured physical quantities.
+        backgroundMeasures : list[BaseMeasure] or NoneType, optional
+             A list of BaseMeasure objects used as the background (baseline) 
+             of the measured physical quantities for calibration, or NoneType 
+             if no background shall be considered.
 
         Returns
         -------
@@ -111,15 +126,15 @@ class BasePropertyFactory:
         if len(measures) == 0:
             return property
         
-        newProperty = property.clone()
+        newProperty = self.createFromMeasures(measures, backgroundMeasures)
         newProperty.calibrationID = self.calibrationID
         newProperty.value.value = \
             property.value.value * (1 - self.newDataWeight) + \
-            self.createFromMeasures(measures).value.value * self.newDataWeight
+            newProperty.value.value * self.newDataWeight
         
         return newProperty
 
-class RelativePropertyFactory:
+class RelativePropertyFactory(BasePropertyFactory):
     """
     The factory class for RelativeProperty.
     """
@@ -148,12 +163,15 @@ class RelativePropertyFactory:
         -------
         None.
         """
+        super().__init__(baseFactory.mapper, baseFactory.statistic, 
+                         baseFactory.newDataWeight)
         self.baseFactory = baseFactory
         self.referenceProperties = referenceProperties
         self.referencePartID = referencePartID
         self.measureUnit = measureUnit
     
-    def createFromMeasures(self, measures: list[BaseMeasure]) \
+    def createFromMeasures(self, measures: list[BaseMeasure], 
+                           backgroundMeasures: list[BaseMeasure] = None) \
                           -> RelativeProperty:
         """
         Construct a relative property from a list of measures.
@@ -162,13 +180,18 @@ class RelativePropertyFactory:
         ----------
         measures : list[BaseMeasure]
             A list of measured physical quantities.
+        backgroundMeasures : list[BaseMeasure] or NoneType, optional
+             A list of BaseMeasure objects used as the background (baseline) 
+             of the measured physical quantities for calibration, or NoneType 
+             if no background shall be considered.
 
         Returns
         -------
         RelativeProperty
             A new relative property.
         """
-        baseProperty = self.baseFactory.createFromMeasures(measures)
+        baseProperty = self.baseFactory.createFromMeasures(measures, 
+                                                           backgroundMeasures)
         propertyName = baseProperty.name
         measureName = baseProperty.value.name
         referenceProperty = next(iter(X for X in self.referenceProperties 
@@ -189,7 +212,9 @@ class RelativePropertyFactory:
                                 calibrationID = self.baseFactory.calibrationID)
     
     def updateFromMeasures(self, property: RelativeProperty, 
-                           measures: list[BaseMeasure]) -> RelativeProperty:
+                           measures: list[BaseMeasure], 
+                           backgroundMeasures: list[BaseMeasure] = None) \
+                          -> RelativeProperty:
         """
         Update a relative property from a list of measures.
 
@@ -199,6 +224,10 @@ class RelativePropertyFactory:
             A relative property to update.
         measures : list[BaseMeasure]
             A list of measured physical quantities.
+        backgroundMeasures : list[BaseMeasure] or NoneType, optional
+             A list of BaseMeasure objects used as the background (baseline) 
+             of the measured physical quantities for calibration, or NoneType 
+             if no background shall be considered.
 
         Returns
         -------
@@ -208,11 +237,11 @@ class RelativePropertyFactory:
         if len(measures) == 0:
             return property
         
-        newProperty = property.clone()
+        newProperty = self.createFromMeasures(measures, backgroundMeasures)
         newProperty.calibrationID = self.baseFactory.calibrationID
         newProperty.value.value = \
             property.value.value * (1 - self.newDataWeight) + \
-            self.createFromMeasures(measures).value.value * self.newDataWeight
+            newProperty.value.value * self.newDataWeight
         newProperty.referenceID = self.referencePartID
         
         return newProperty
