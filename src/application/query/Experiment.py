@@ -247,7 +247,7 @@ class ExperimentQuery(BaseQuery):
                               [] if X.gene is None else sorted(X.gene.partIDs),
                               [Measure(Y.name, Y.value, Y.unit) 
                                for Y in X.environment]) 
-                   for X in experiment.records]
+                   for X in experiment.getRecords()]
         return ExperimentView(True, ID = ID, name = experiment.name, 
                               date = experiment.date, 
                               author = experiment.author, 
@@ -256,3 +256,21 @@ class ExperimentQuery(BaseQuery):
                               records = records, 
                               references = 
                               self._resolveReferences(experiment.references))
+    
+    def viewMeasures(self, ID: int) -> list[str]:
+        """
+        View the measures in an experiment.
+
+        Parameters
+        ----------
+        ID : int
+            The identity of an experiment to view.
+
+        Returns
+        -------
+        list[str]
+            A list of strings representing the unique names for all measured 
+            values in the experiment.
+        """
+        experiment = self.repository.retrieveByID(ID)
+        return sorted(set(X.result.name for X in experiment.getRecords()))
