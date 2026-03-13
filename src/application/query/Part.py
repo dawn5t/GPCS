@@ -275,3 +275,21 @@ class PartQuery(BaseQuery):
                         functionality = part.functionality.name, 
                         sequence = sequence, properties = properties, 
                         references = references)
+    
+    def viewProperties(self, ID: int) -> list[str]:
+        """
+        View the properties in the functionality associated with a part.
+
+        Parameters
+        ----------
+        ID : int
+            The identity of a genetic part to view.
+
+        Returns
+        -------
+        list[str]
+            A list of strings representing the names of all properties in 
+            the functionality associated with a part.
+        """
+        part = self.repository.retrieveByID(ID)
+        return sorted(part.functionality.properties.keys())

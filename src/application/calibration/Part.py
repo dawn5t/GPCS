@@ -132,10 +132,6 @@ class EnvironmentalCalibration:
         # Determine the property to calibration
         if len(propertyName) == 0:
             propertyName = next(iter(part.functionality.properties.keys()))
-        if propertyName not in part.functionality.properties:
-            result.message = _('calibration of property "{}" is not '
-                               'supported').format(propertyName)
-            return result
         
         # Get the experiment datasets
         experimentRepository = BaseExperimentRepository(self.experimentDB)

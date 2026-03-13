@@ -97,6 +97,7 @@ class BasePropertyMapper:
         
         # Include only specific measures
         if self.targetProperties is not None:
-            names = set(X for X in names if X in self.targetProperties)
+            targetProperties = set(X.lower() for X in self.targetProperties)
+            names = names.intersection(targetProperties)
         
         return {X: [Y[1] for Y in mapping if Y[0] == X] for X in names}

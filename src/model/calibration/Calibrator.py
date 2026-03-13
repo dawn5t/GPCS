@@ -258,7 +258,7 @@ class BaseCalibrator:
             
             propertyMap = {}
             for environment, measurementSubgroup in \
-                mapper.groupByEnvironment(measurements).items():
+                mapper.groupByEnvironment(measurementGroup).items():
                 if environment not in referenceEnvironments:
                     continue
                 factory = subfactoryClass(self.propertyFactory, 

@@ -60,8 +60,15 @@ class DerivedPropertyMapper(BasePropertyMapper):
         """
         if self.sourceMeasures is None:
             return super().namesFromMeasures(measures)
-        return {X: [X for X in measures if X.name in self.sourceMeasures] 
-                for X in self.targetProperties}
+        
+        targetProperties = self.targetProperties
+        if targetProperties is None:
+            propertyMap = super().namesFromMeasures(measures)
+            return {X: [Z for Z in Y if Z.name in self.sourceMeasures] 
+                    for X, Y in propertyMap.items()}
+        
+        return {X: [Y for Y in measures if Y.name in self.sourceMeasures] 
+                for X in targetProperties}
 
 class StrengthMapper(DerivedPropertyMapper):
     """
