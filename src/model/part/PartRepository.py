@@ -11,7 +11,7 @@ from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.filter.FilteredQuery import BaseFilteredQuery
 from infrastructure.filter.ValueFilter import CompoundValueFilter
 from infrastructure.reference.ReferenceCollection import ReferenceList
-from infrastructure.search.Entity import BaseEntitySearch
+from infrastructure.search.Entity import BasePartSearch
 from .FunctionalityFactory import BaseFunctionalityFactory
 from .SequenceFactory import PartSequenceFactory
 from .Part import BasePart
@@ -19,7 +19,7 @@ from .PartException import PartNotFoundException
 from .PartRepresentation import PartsPreview
 
 
-class BasePartRepository(BaseEntitySearch, BaseFilteredQuery):
+class BasePartRepository(BasePartSearch, BaseFilteredQuery):
     """
     The base class of repositories for BasePart.
     """
@@ -269,5 +269,20 @@ class BasePartRepository(BaseEntitySearch, BaseFilteredQuery):
             if os.path.isfile(filename):
                 metaFile = BaseMetafile(filename)
                 if metaFile.get(['name'])['name'] == name:
+                    IDs.append(ID)
+        return IDs
+    
+    def searchBySequence(self, sequence: str) -> list[int]:
+        """
+        Overrides BasePartSearch.searchBySequence().
+        """
+        IDs = []
+        for ID in self.database.idList():
+            filename = os.path.join(self.database.dataDirectory(ID), 
+                                    self.sequenceFilename)
+            if os.path.isfile(filename):
+                sequenceObject = \
+                    PartSequenceFactory.createFromJsonFile(filename)
+                if sequenceObject.insert() == sequence:
                     IDs.append(ID)
         return IDs

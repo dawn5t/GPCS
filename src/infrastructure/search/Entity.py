@@ -26,3 +26,24 @@ class BaseEntitySearch:
             have the specified name.
         """
         raise NotImplementedError(BaseEntitySearch.searchByName)
+
+class BasePartSearch(BaseEntitySearch):
+    """
+    The virtual (mixin) class for searching biological parts in a database.
+    """
+    def searchBySequence(self, sequence: str) -> list[int]:
+        """
+        Search a biological part by its sequence.
+
+        Parameters
+        ----------
+        sequence : str
+            A string representing the biological sequence of a part.
+
+        Returns
+        -------
+        list[int]
+            A list of integers representing the identity of parts that 
+            have the specified sequence.
+        """
+        raise NotImplementedError(BasePartSearch.searchBySequence)

@@ -8,6 +8,7 @@ Created on Sun Sep 14 20:23:16 2025
 from infrastructure.file.Genbank import GenbankFile
 from infrastructure.file.Snapgene import SnapgeneFile
 from infrastructure.reference.ReferenceCollection import ReferenceList
+from infrastructure.search.Entity import BasePartSearch
 from .Context import BaseContext
 from .ContextException import \
     ContextTypeUnsupportedException, ContextNotFoundInFileException
@@ -104,6 +105,7 @@ class BaseContextFactory:
                                name: str = '', startFeature: str = '', 
                                stopFeature: str = '', 
                                qualifierKey: str = 'label', 
+                               partMapper: BasePartSearch = None, 
                                references: ReferenceList = None) \
                               -> BaseContext:
         """
@@ -139,6 +141,11 @@ class BaseContextFactory:
             The key of the qualifier associated with the features in 
             the sequence file.
             The default is "label".
+        partMapper : BasePartSearch or NoneType, optional
+            A BasePartSearch object providing the part searching service for 
+            creating reference items for component units, or None if no 
+            reference shall be created for component units.
+            The default is None.
         references : ReferenceList or NoneType, optional
             A list of references to the context, or None if no known reference.
             The default is None.
@@ -166,7 +173,8 @@ class BaseContextFactory:
             
         unit = BaseUnitFactory.createFromSequenceFeatures(records[0].features, 
                                                           contextType, name, 
-                                                          qualifierKey)
+                                                          qualifierKey, 
+                                                          partMapper)
         
         if contextType == 'replication':
             return ReplicationalContext(0, host, unit, name, references)
@@ -183,6 +191,7 @@ class BaseContextFactory:
                                 name: str = '', startFeature: str = '', 
                                 stopFeature: str = '', 
                                 qualifierKey: str = 'label', 
+                                partMapper: BasePartSearch = None, 
                                 references: ReferenceList = None) \
                                 -> BaseContext:
         """
@@ -219,6 +228,11 @@ class BaseContextFactory:
             The key of the qualifier associated with the features in 
             the sequence file.
             The default is "label".
+        partMapper : BasePartSearch or NoneType, optional
+            A BasePartSearch object providing the part searching service for 
+            creating reference items for component units, or None if no 
+            reference shall be created for component units.
+            The default is None.
         references : ReferenceList or NoneType, optional
             A list of references to the context, or None if no known reference.
             The default is None.
@@ -231,13 +245,14 @@ class BaseContextFactory:
         if len(filenames) == 1:
             return BaseContextFactory.createFromSequenceFile(
                 filenames[0], fileType, contextType, host, name, 
-                startFeature, stopFeature, qualifierKey, references)
+                startFeature, stopFeature, qualifierKey, partMapper,references)
         
         contexts = [BaseContextFactory.
                     createFromSequenceFile(X, fileType, contextType, host, 
                                            startFeature = startFeature, 
                                            stopFeature = stopFeature, 
-                                           qualifierKey = qualifierKey) 
+                                           qualifierKey = qualifierKey, 
+                                           partMapper = partMapper) 
                     for X in filenames]
         subunits = [X.unit for X in contexts]
         unit = BaseUnitFactory.createFromMultipleUnit(subunits, name)

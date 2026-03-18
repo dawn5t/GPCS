@@ -6,11 +6,12 @@ Created on Mon Sep 15 21:16:48 2025
 """
 
 from infrastructure.config.Service import BaseServiceConfig
-from infrastructure.database.StaticResource import ContextDB
+from infrastructure.database.StaticResource import ContextDB, PartDB
 from infrastructure.localization.Message import MessageTranslation
 from model.context.ContextException import ContextNotFoundException
 from model.context.ContextFactory import BaseContextFactory
 from model.context.ContextRepository import BaseContextRepository
+from model.part.PartRepository import BasePartRepository
 from .File import FileRegistration
 from .Registration import MetadataEntry
 from .Result import SingleRegistrationResult
@@ -37,6 +38,8 @@ class ContextFileRegistration(FileRegistration):
         super().__init__(config, 'context')
         self.repository = \
             BaseContextRepository(ContextDB(self.config.staticResource))
+        self.partRepository = \
+            BasePartRepository(PartDB(self.config.staticResource))
     
     def metadataSpecification(self, formatName: str) -> list[MetadataEntry]:
         """
@@ -133,7 +136,7 @@ class ContextFileRegistration(FileRegistration):
                     filenames, fileFormat.lower(), metadata['type'], 
                     metadata['host'], metadata['name'],
                     metadata['startFeature'], metadata['stopFeature'], 
-                    metadata['qualifierKey'], references)
+                    metadata['qualifierKey'], self.partRepository, references)
         except Exception as e:
             result.message = _('context creation failed: {}').format(e)
             return result

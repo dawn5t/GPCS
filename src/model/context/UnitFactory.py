@@ -8,6 +8,8 @@ Created on Sun Sep 14 18:55:40 2025
 import json
 from infrastructure.file.Sequence import SequenceFeature
 from infrastructure.reference.ReferenceCollection import ReferenceList
+from infrastructure.reference.ReferenceFactory import BaseReferenceFactory
+from infrastructure.search.Entity import BasePartSearch
 from .Unit import BaseUnit, ReplicationUnit, TranscriptionUnit, TranslationUnit
 
 
@@ -144,7 +146,9 @@ class BaseUnitFactory:
     
     @staticmethod
     def createFromSequenceFeature(feature: SequenceFeature, parentType: str, 
-                                  qualifierKey: str = 'label') -> BaseUnit:
+                                  qualifierKey: str = 'label', 
+                                  partMapper: BasePartSearch = None) \
+                                 -> BaseUnit:
         """
         Create a BaseUnit object from a sequence feature.
 
@@ -160,6 +164,10 @@ class BaseUnitFactory:
             The key of the qualifier associated with the features, used to 
             determine the name of each subunit.
             The default is "label".
+        partMapper : BasePartSearch or NoneType, optional
+            A BasePartSearch object providing the part searching service for 
+            creating reference items, or None if no reference shall be created.
+            The default is None.
 
         Returns
         -------
@@ -185,15 +193,26 @@ class BaseUnitFactory:
         
         if not valid:
             return None
+        
+        references = None
+        if partMapper is not None and len(feature.sequence) > 0:
+            matchedParts = partMapper.searchBySequence(feature.sequence)
+            references = ReferenceList([BaseReferenceFactory.
+                                        createFromNamespaceAndID('internal', 
+                                                                 'part',str(X))
+                                        for X in matchedParts])
+        
         return BaseUnit(next(iter(value 
                                   for key, value in feature.qualifiers.items()  
                                   if key == qualifierKey), ''), 
-                        unitType = featureType)
+                        unitType = featureType, references = references)
     
     @staticmethod
     def createFromSequenceFeatures(features: list[SequenceFeature], 
                                    unitType: str, name: str = '', 
-                                   qualifierKey: str = 'label') -> BaseUnit:
+                                   qualifierKey: str = 'label', 
+                                   partMapper: BasePartSearch = None) \
+                                  -> BaseUnit:
         """
         Create a parent BaseUnit object from a series of sequence features.
 
@@ -212,6 +231,10 @@ class BaseUnitFactory:
             The key of the qualifier associated with the features, used to 
             determine the name of each subunit.
             The default is "label".
+        partMapper : BasePartSearch or NoneType, optional
+            A BasePartSearch object providing the part searching service for 
+            creating reference items, or None if no reference shall be created.
+            The default is None.
 
         Returns
         -------
@@ -220,13 +243,14 @@ class BaseUnitFactory:
             the given features.
         """
         children = [BaseUnitFactory.createFromSequenceFeature(X, unitType, 
-                                                             qualifierKey)
+                                                             qualifierKey, 
+                                                             partMapper)
                     for X in features]
         children = [X for X in children if X is not None]
         
         if unitType == 'replication':
             subunits = BaseUnitFactory.createMultipleFromSequenceFeatures(
-                                    features, 'transcription', qualifierKey)
+                            features, 'transcription', qualifierKey,partMapper)
             origin = next(iter(X for X in children 
                                if X.unitType == 'rep_origin'), None)
             payload = BaseUnit('')
@@ -234,7 +258,7 @@ class BaseUnitFactory:
             unit = ReplicationUnit(name, origin = origin, payload = payload)
         elif unitType == 'transcription':
             subunits = BaseUnitFactory.createMultipleFromSequenceFeatures(
-                                    features, 'translation', qualifierKey)
+                            features, 'translation', qualifierKey, partMapper)
             promoter = next(iter(X for X in children 
                                  if X.unitType == 'promoter'), None)
             terminator = next(iter(X for X in children 
@@ -242,7 +266,7 @@ class BaseUnitFactory:
             RNA = BaseUnit('', unitType = 'transcript')
             RNA.children = subunits
             unit = TranscriptionUnit(name, promoter = promoter, RNA = RNA, 
-                                       terminator = terminator)
+                                     terminator = terminator)
         elif unitType == 'translation':
             RBS = next(iter(X for X in children if X.unitType == 'rbs'), None)
             CDS = next(iter(X for X in children if X.unitType == 'cds'), None)
@@ -260,7 +284,8 @@ class BaseUnitFactory:
     @staticmethod
     def createMultipleFromSequenceFeatures(features: list[SequenceFeature], 
                                            unitType: str, 
-                                           qualifierKey: str = 'label') \
+                                           qualifierKey: str = 'label', 
+                                           partMapper: BasePartSearch = None) \
                                           -> list[BaseUnit]:
         """
         Group a series of sequence features into BaseUnit objects.
@@ -276,6 +301,10 @@ class BaseUnitFactory:
             The key of the qualifier associated with the features, used to 
             determine the name of each subunit.
             The default is "label".
+        partMapper : BasePartSearch or NoneType, optional
+            A BasePartSearch object providing the part searching service for 
+            creating reference items, or None if no reference shall be created.
+            The default is None.
 
         Returns
         -------
@@ -283,7 +312,8 @@ class BaseUnitFactory:
             A list of new BaseUnit objects created from the given features.
         """
         units = [BaseUnitFactory.createFromSequenceFeature(X, unitType, 
-                                                          qualifierKey)
+                                                          qualifierKey, 
+                                                          partMapper)
                  for X in features]
         features = [X for X, Y in zip(features, units) if Y is not None]
         units = [X for X in units if X is not None]
@@ -311,7 +341,8 @@ class BaseUnitFactory:
                                       createFromSequenceFeatures(
                                                   features[startIndex : i + 1],
                                                   'transcription',
-                                                  qualifierKey = qualifierKey))
+                                                  qualifierKey = qualifierKey, 
+                                                  partMapper = partMapper))
                     startIndex = None
                 elif (subunitType == '3\'utr' or 
                       subunitType == 'cds' and i == len(units) - 1) and \
@@ -321,7 +352,8 @@ class BaseUnitFactory:
                                       createFromSequenceFeatures(
                                                   features[startIndex : i + 1],
                                                   'translation',
-                                                  qualifierKey = qualifierKey))
+                                                  qualifierKey = qualifierKey, 
+                                                  partMapper = partMapper))
                     startIndex = None
         
         if startIndex is not None:
@@ -330,11 +362,13 @@ class BaseUnitFactory:
                 validUnits.append(BaseUnitFactory.
                                   createFromSequenceFeatures(
                                       features[startIndex:], 'transcription',
-                                      qualifierKey = qualifierKey))
+                                      qualifierKey = qualifierKey, 
+                                      partMapper = partMapper))
             elif unitType == 'translation':
                 validUnits.append(BaseUnitFactory.
                                   createFromSequenceFeatures(
                                       features[startIndex:], 'translation',
-                                      qualifierKey = qualifierKey))
+                                      qualifierKey = qualifierKey, 
+                                      partMapper = partMapper))
         
         return validUnits
