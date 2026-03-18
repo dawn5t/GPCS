@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-03-12 11:35+0800\n"
+"POT-Creation-Date: 2026-03-18 15:54+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -15,11 +15,7 @@ msgstr ""
 "Generated-By: pygettext.py 1.5\n"
 
 
-#: ./application/calibration/Part.py:136
-msgid "calibration of property \"{}\" is not supported"
-msgstr ""
-
-#: ./application/calibration/Part.py:171
+#: ./application/calibration/Part.py:167
 msgid "no part has been calibrated"
 msgstr ""
 
@@ -65,10 +61,12 @@ msgid "method name"
 msgstr ""
 
 #: ./application/command/Part.py:73 ./application/registration/Part.py:46
+#: ./application/registration/Part.py:248
 msgid "part name"
 msgstr ""
 
-#: ./application/command/Part.py:75 ./application/registration/Part.py:53
+#: ./application/command/Part.py:75 ./application/registration/Part.py:50
+#: ./application/registration/Part.py:255
 msgid "functionality of the part"
 msgstr ""
 
@@ -76,15 +74,18 @@ msgstr ""
 msgid "sequence of the part"
 msgstr ""
 
-#: ./application/command/Part.py:79 ./application/registration/Part.py:56
+#: ./application/command/Part.py:79 ./application/registration/Part.py:53
+#: ./application/registration/Part.py:258
 msgid "start position of the part"
 msgstr ""
 
-#: ./application/command/Part.py:82 ./application/registration/Part.py:59
+#: ./application/command/Part.py:82 ./application/registration/Part.py:56
+#: ./application/registration/Part.py:261
 msgid "start position of the insert fragment"
 msgstr ""
 
-#: ./application/command/Part.py:85 ./application/registration/Part.py:62
+#: ./application/command/Part.py:85 ./application/registration/Part.py:59
+#: ./application/registration/Part.py:264
 msgid "stop position of the insert fragment"
 msgstr ""
 
@@ -116,7 +117,9 @@ msgstr ""
 #: ./application/registration/Experiment.py:183
 #: ./application/registration/Method.py:103
 #: ./application/registration/Method.py:190
-#: ./application/registration/Part.py:220
+#: ./application/registration/Part.py:109
+#: ./application/registration/Part.py:188
+#: ./application/registration/Part.py:327
 msgid "invalid reference: {}"
 msgstr ""
 
@@ -218,23 +221,40 @@ msgstr ""
 msgid "method creation failed: {}"
 msgstr ""
 
-#: ./application/registration/Part.py:50
-msgid "key of the qualifier specific to the part"
+#: ./application/registration/Part.py:47
+msgid "full sequence"
 msgstr ""
 
-#: ./application/registration/Part.py:65
+#: ./application/registration/Part.py:62
+#: ./application/registration/Part.py:267
 msgid "unique identifier referred by the part"
 msgstr ""
 
-#: ./application/registration/Part.py:209
+#: ./application/registration/Part.py:94
+#: ./application/registration/Part.py:316
 msgid "missing part name"
 msgstr ""
 
-#: ./application/registration/Part.py:213
-msgid "invalid part functionality"
+#: ./application/registration/Part.py:98
+#: ./application/registration/Part.py:181
+msgid "invalid part functionliaty"
 msgstr ""
 
-#: ./application/registration/Part.py:231
+#: ./application/registration/Part.py:102
+msgid "sequence cannot be empty"
+msgstr ""
+
+#: ./application/registration/Part.py:122
+#: ./application/registration/Part.py:207
+#: ./application/registration/Part.py:338
 msgid "part creation failed: {}"
+msgstr ""
+
+#: ./application/registration/Part.py:252
+msgid "key of the qualifier specific to the part"
+msgstr ""
+
+#: ./application/registration/Part.py:320
+msgid "invalid part functionality"
 msgstr ""
 

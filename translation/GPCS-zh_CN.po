@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"POT-Creation-Date: 2026-03-12 11:35+0800\n"
+"POT-Creation-Date: 2026-03-18 15:54+0800\n"
 "PO-Revision-Date: 2026-01-19 13:18+0800\n"
 "Last-Translator: Tz Wang <wangtianze23@mails.ucas.ac.cn>\n"
 "MIME-Version: 1.0\n"
@@ -12,11 +12,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: pygettext.py 1.5\n"
 
-#: application/calibration/Part.py:136
-msgid "calibration of property \"{}\" is not supported"
-msgstr "不支持校准属性“{}”"
-
-#: application/calibration/Part.py:171
+#: application/calibration/Part.py:167
 msgid "no part has been calibrated"
 msgstr "元件无法被校准"
 
@@ -59,10 +55,12 @@ msgid "method name"
 msgstr "方法名"
 
 #: application/command/Part.py:73 application/registration/Part.py:46
+#: application/registration/Part.py:248
 msgid "part name"
 msgstr "元件名"
 
-#: application/command/Part.py:75 application/registration/Part.py:53
+#: application/command/Part.py:75 application/registration/Part.py:50
+#: application/registration/Part.py:255
 msgid "functionality of the part"
 msgstr "元件功能"
 
@@ -70,15 +68,18 @@ msgstr "元件功能"
 msgid "sequence of the part"
 msgstr "元件序列"
 
-#: application/command/Part.py:79 application/registration/Part.py:56
+#: application/command/Part.py:79 application/registration/Part.py:53
+#: application/registration/Part.py:258
 msgid "start position of the part"
 msgstr "元件起始位置"
 
-#: application/command/Part.py:82 application/registration/Part.py:59
+#: application/command/Part.py:82 application/registration/Part.py:56
+#: application/registration/Part.py:261
 msgid "start position of the insert fragment"
 msgstr "插入序列的起始位置"
 
-#: application/command/Part.py:85 application/registration/Part.py:62
+#: application/command/Part.py:85 application/registration/Part.py:59
+#: application/registration/Part.py:264
 msgid "stop position of the insert fragment"
 msgstr "插入序列的结束位置"
 
@@ -109,7 +110,8 @@ msgstr "缺少宿主名称"
 #: application/registration/Context.py:126
 #: application/registration/Experiment.py:183
 #: application/registration/Method.py:103
-#: application/registration/Method.py:190 application/registration/Part.py:220
+#: application/registration/Method.py:190 application/registration/Part.py:109
+#: application/registration/Part.py:188 application/registration/Part.py:327
 msgid "invalid reference: {}"
 msgstr "引用无效：{}"
 
@@ -209,22 +211,39 @@ msgstr "缺少方法名"
 msgid "method creation failed: {}"
 msgstr "方法创建失败：{}"
 
-#: application/registration/Part.py:50
-msgid "key of the qualifier specific to the part"
-msgstr "用于描述元件特征的限定符（qualifier）"
+#: application/registration/Part.py:47
+msgid "full sequence"
+msgstr "完整序列"
 
-#: application/registration/Part.py:65
+#: application/registration/Part.py:62 application/registration/Part.py:267
 msgid "unique identifier referred by the part"
 msgstr "该元件的唯一标识符"
 
-#: application/registration/Part.py:209
+#: application/registration/Part.py:94 application/registration/Part.py:316
 msgid "missing part name"
 msgstr "缺少元件名"
 
-#: application/registration/Part.py:213
+#: application/registration/Part.py:98 application/registration/Part.py:181
+msgid "invalid part functionliaty"
+msgstr "元件功能错误"
+
+#: application/registration/Part.py:102
+#, fuzzy
+msgid "sequence cannot be empty"
+msgstr "元件序列"
+
+#: application/registration/Part.py:122 application/registration/Part.py:207
+#: application/registration/Part.py:338
+msgid "part creation failed: {}"
+msgstr "元件创建失败：{}"
+
+#: application/registration/Part.py:252
+msgid "key of the qualifier specific to the part"
+msgstr "用于描述元件特征的限定符（qualifier）"
+
+#: application/registration/Part.py:320
 msgid "invalid part functionality"
 msgstr "元件功能错误"
 
-#: application/registration/Part.py:231
-msgid "part creation failed: {}"
-msgstr "元件创建失败：{}"
+#~ msgid "calibration of property \"{}\" is not supported"
+#~ msgstr "不支持校准属性“{}”"

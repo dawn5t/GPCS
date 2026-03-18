@@ -12,11 +12,11 @@ from model.part.PartException import PartNotFoundException
 from model.part.PartFactory import BasePartFactory
 from model.part.PartRepository import BasePartRepository
 from .File import FileRegistration
-from .Registration import MetadataEntry
+from .Registration import MetadataEntry, BaseRegistration
 from .Result import SingleRegistrationResult, MultipleRegistrationResult
 
 
-class PartRegistration:
+class PartRegistration(BaseRegistration):
     """
     The service class for registering genetic parts.
     """
@@ -43,29 +43,91 @@ class PartRegistration:
         Overrides BaseRegistration.metadataSpecification()
         """
         _ = MessageTranslation(self.config.localizationOption).getTranslator()
-        entries = [MetadataEntry(1, 'name', _('part name'), str, True, '')]
-        if formatName == 'Genbank' or formatName == 'Snapgene':
-            entries += [
-                MetadataEntry(2, 'qualifierKey', 
-                              _('key of the qualifier specific to the part'), 
-                                  str, False, 'label'), 
-                MetadataEntry(3, 'functionality', 
-                              _('functionality of the part'), 
-                              str, True, ''), 
-                MetadataEntry(4, 'startPosition', 
-                              _('start position of the part'), 
-                              int, False, 0), 
-                MetadataEntry(5, 'insertStartPosition', 
-                              _('start position of the insert fragment'), 
-                              int, False, 0), 
-                MetadataEntry(6, 'insertStopPosition', 
-                              _('stop position of the insert fragment'), 
-                              int, False, None), 
-                MetadataEntry(7, 'referenceID', 
-                              _('unique identifier referred by the part'), 
-                              str, False, '')
-            ]
+        entries = [MetadataEntry(1, 'name', _('part name'), str, True, ''), 
+                   MetadataEntry(2, 'sequence', _('full sequence'), 
+                                 str, True, ''), 
+                   MetadataEntry(3, 'functionality', 
+                                 _('functionality of the part'), 
+                                 str, True, ''), 
+                   MetadataEntry(4, 'startPosition', 
+                                 _('start position of the part'), 
+                                 int, False, 0), 
+                   MetadataEntry(5, 'insertStartPosition', 
+                                 _('start position of the insert fragment'), 
+                                 int, False, 0), 
+                   MetadataEntry(6, 'insertStopPosition', 
+                                 _('stop position of the insert fragment'), 
+                                 int, False, None), 
+                   MetadataEntry(7, 'referenceID', 
+                                 _('unique identifier referred by the part'), 
+                                 str, False, '')
+        ]
         return entries
+    
+    def register(self, metadata: dict[str,object]) -> SingleRegistrationResult:
+        """
+        Register a genetic part.
+
+        Parameters
+        ----------
+        metadata : dict[str, object]
+            A dict of key-value pairs representing IDs and values of 
+            the required meta-information about the file.
+        sequence : str
+            A string representing the biological sequence of the part.
+
+        Returns
+        -------
+        SingleRegistrationResult
+            The result of registration.
+        """
+        _ = MessageTranslation(self.config.localizationOption).getTranslator()
+        
+        result = SingleRegistrationResult(0)
+        if not self.validMetadata(metadata, ''):
+            return result
+        
+        # Check for mandatory fields
+        metadata = self.parseMetadata(metadata, 'INPUT')
+        name = metadata.get('name', '')
+        if len(name) == 0:
+            result.message = _('missing part name')
+            return result
+        functionality = metadata.get('functionality', '')
+        if functionality not in BasePartFactory.availableFunctionality():
+            result.message = _('invalid part functionliaty')
+            return result
+        sequence = metadata.get('sequence', '')
+        if len(sequence) == 0:
+            result.message = _('sequence cannot be empty')
+            return result
+        
+        # Parse the reference
+        try:
+            references = self.parseReferences(metadata.get('referenceID', ''))
+        except Exception as e:
+            result.message = _('invalid reference: {}').format(e)
+            return result
+        
+        # Create a new part
+        try:
+            part = BasePartFactory.createFromSequence(
+                                            functionality, name, 
+                                            metadata['sequence'], 
+                                            metadata['startPosition'], 
+                                            metadata['insertStartPosition'], 
+                                            metadata['insertStopPosition'], 
+                                            references)
+        except Exception as e:
+            result.message = _('part creation failed: {}').format(e)
+            return result
+        
+        # Deposit the method into repository
+        ID = self.repository.deposit(part)
+        result.ID = ID
+        
+        result.setSuccessful()
+        return result
 
     def registerSequences(self, functionality: str, names: list[str], 
                           sequences: list[str], startPositions: list[int]=None,
@@ -112,9 +174,18 @@ class PartRegistration:
         PartsRegistrationResult
             The result of registration.
         """
+        _ = MessageTranslation(self.config.localizationOption).getTranslator()
+        
         result = MultipleRegistrationResult([])
         if functionality not in BasePartFactory.availableFunctionality():
-            result.message = 'invalid part functionliaty'
+            result.message = _('invalid part functionliaty')
+            return result
+        
+        # Parse the reference
+        try:
+            referenceLists = [self.parseReferences(X) for X in referenceIDs]
+        except Exception as e:
+            result.message = _('invalid reference: {}').format(e)
             return result
         
         # Create new genetic parts
@@ -122,15 +193,19 @@ class PartRegistration:
             startPositions = [0] * len(sequences)
         if referenceIDs is None:
             referenceIDs = [None] * len(sequences)
-        parts = [BasePartFactory.createFromSequence(functionality, name, 
-                                                    sequence, start, 
-                                                    insertStart, insertStop, 
-                                                    [referenceID]) 
-                 for name, sequence, start, 
-                     insertStart, insertStop, referenceID in 
-                     zip(names, sequences, startPositions, 
-                         insertStartPositions, insertStopPositions, 
-                         referenceIDs)]
+        try:
+            parts = [BasePartFactory.createFromSequence(functionality, name, 
+                                                        sequence, start, 
+                                                        insertStart,insertStop,
+                                                        references) 
+                     for name, sequence, start, 
+                         insertStart, insertStop, references in 
+                         zip(names, sequences, startPositions, 
+                             insertStartPositions, insertStopPositions, 
+                             referenceLists)]
+        except Exception as e:
+            result.message = _('part creation failed: {}').format(e)
+            return result
         
         # Deposit the parts into repository
         result.IDs = [self.repository.deposit(X) for X in parts]
@@ -162,6 +237,38 @@ class PartFileRegistration(PartRegistration, FileRegistration):
     """
     The service class for registering genetic parts from files.
     """
+    def metadataSpecification(self, formatName: str) -> list[MetadataEntry]:
+        """
+        Overrides PartRegistration.metadataSpecification()
+        """
+        if formatName not in ('Genbank', 'Snapgene'):
+            return super().metadataSpecification(formatName)
+        
+        _ = MessageTranslation(self.config.localizationOption).getTranslator()
+        entries = [MetadataEntry(1, 'name', _('part name'), str, True, '')]
+        if formatName == 'Genbank' or formatName == 'Snapgene':
+            entries += [
+                MetadataEntry(2, 'qualifierKey', 
+                              _('key of the qualifier specific to the part'), 
+                                  str, False, 'label'), 
+                MetadataEntry(3, 'functionality', 
+                              _('functionality of the part'), 
+                              str, True, ''), 
+                MetadataEntry(4, 'startPosition', 
+                              _('start position of the part'), 
+                              int, False, 0), 
+                MetadataEntry(5, 'insertStartPosition', 
+                              _('start position of the insert fragment'), 
+                              int, False, 0), 
+                MetadataEntry(6, 'insertStopPosition', 
+                              _('stop position of the insert fragment'), 
+                              int, False, None), 
+                MetadataEntry(7, 'referenceID', 
+                              _('unique identifier referred by the part'), 
+                              str, False, '')
+            ]
+        return entries
+
     def registerFileCombination(self, formatName: str, filenames: list[str], 
                                 metadata: dict[int, object]) \
                                -> SingleRegistrationResult:
