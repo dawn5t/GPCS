@@ -181,6 +181,19 @@ class ConditionalProperty:
         return ConditionalProperty(self.name, 
                                    {X.clone(): Y.clone() 
                                     for X, Y in self.propertyMap.items()})
+    
+    def getAll(self) -> PropertyList:
+        """
+        Get all unique properties regardless of environment.
+
+        Returns
+        -------
+        PropertyList
+            A PropertyList object holding all the properties in the collection.
+        """
+        return PropertyList(set(Y 
+                                for X in self.propertyMap.values() 
+                                for Y in X.properties))
 
     def getProperties(self, environment: BaseEnvironment = None) \
                      -> PropertyList:

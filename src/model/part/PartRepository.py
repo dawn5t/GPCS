@@ -128,11 +128,74 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
                 matchedCount += 1
             currentIndex += 1
         
-        return PartsPreview([X.ID for X in matchedItems], 
-                            [X.name for X in matchedItems], 
-                            [X.functionality.name for X in matchedItems], 
+        return PartsPreview([X.ID for X in matchedItems],
+                            [X.name for X in matchedItems],
+                            [X.functionality.name for X in matchedItems],
                             [X.sequence.insert() for X in matchedItems])
-    
+
+    def previewByProperty(self, propertyFilter: CompoundValueFilter, 
+                          basicfilter: CompoundValueFilter = None, 
+                          startIndex: int = 0, size: int = 100) \
+                         -> PartsPreview:
+        """
+        Preview a subset of parts with property filtering.
+
+        Parameters
+        ----------
+        propertyFilter : CompoundValueFilter
+            A CompoundValueFilter object holding the filtering criteria for 
+            part properties.
+        basicfilter : CompoundValueFilter or NoneType, optional
+            A CompoundValueFilter object holding the filtering criteria for 
+            basic information (meta-information), or None if no filtering.
+            The default is None.
+        startIndex : int, optional
+            The index of the first matched item to include.
+            The default is 0, i.e. including from the first matched item.
+        size : int, optional
+            The size of each page. The default is 100.
+
+        Returns
+        -------
+        PartsPreview
+            A PartsPreview object holding the meta-information about
+            the specified subset of parts.
+        """
+        IDs = self.database.idList()
+        currentIndex = 0
+        matchedCount = 0
+        matchedItems = []
+
+        filterNames = propertyFilter.names()
+        while len(matchedItems) < size and currentIndex < len(IDs):
+            item = self.retrieveByID(IDs[currentIndex])
+            currentIndex += 1
+
+            propertyNames = list(item.functionality.properties.keys())
+            if any(X not in filterNames for X in propertyNames):
+                continue
+            
+            propertyValues = [[X.value.value for X in 
+                               item.functionality.properties[X].getAll()] 
+                              for X in propertyNames]
+            matched = propertyFilter.matchAny(propertyNames, propertyValues)
+            
+            if matched and basicfilter is not None:
+                matched &= basicfilter.evaluate(self.filterNames, 
+                                                (item.ID, item.name, 
+                                                 item.functionality.name, 
+                                                 item.sequence.insert()))
+            
+            if matched:
+                if matchedCount >= startIndex:
+                    matchedItems.append(item)
+                matchedCount += 1
+
+        return PartsPreview([X.ID for X in matchedItems],
+                            [X.name for X in matchedItems],
+                            [X.functionality.name for X in matchedItems],
+                            [X.sequence.insert() for X in matchedItems])
+
     def retrieveByID(self, ID: int) -> BasePart:
         """
         Retrieve a genetic part with given ID from database

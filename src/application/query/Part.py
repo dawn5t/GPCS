@@ -7,6 +7,7 @@ Created on Fri Sep 19 12:14:22 2025
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import PartDB
+from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
 from model.part.PartRepository import BasePartRepository
 from model.part.Property import RelativeProperty
 from .Filter import QueryFilter
@@ -235,6 +236,39 @@ class PartQuery(BaseQuery):
         
         preview = self.repository.preview(filters, pagination.start(),
                                           pagination.size)
+        
+        paginationResult = \
+            PaginationResult.fromOptionAndResult(pagination, preview.IDs, 
+                                                 self.repository.count())
+        return PartsView(True, pagination = paginationResult, 
+                         IDs = preview.IDs, names = preview.names,  
+                         functionalities = preview.functionalities, 
+                         sequences = preview.sequences)
+    
+    def viewByProperty(self, propertyFilters: list[QueryFilter], 
+                       basicFilters: list[QueryFilter] = None, 
+                       pagination: PaginationOption = None) -> PartsView:
+        """
+        Overrides BaseQuery.view().
+        """
+        if pagination is None:
+            pagination = PaginationOption()
+        
+        if basicFilters is not None:
+            basicFilters = self._parseFilters(basicFilters)
+        
+        if propertyFilters is not None:
+            try:
+                propertyFilters = CompoundValueFilterFactory.createFromFilters(
+                                        [(X.name, X.operator, float(X.value)) 
+                                         for X in propertyFilters])
+            except ValueError:
+                return PartsView()
+        
+        preview = self.repository.previewByProperty(propertyFilters, 
+                                                    basicFilters, 
+                                                    pagination.start(),
+                                                    pagination.size)
         
         paginationResult = \
             PaginationResult.fromOptionAndResult(pagination, preview.IDs, 

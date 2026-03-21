@@ -76,6 +76,22 @@ class BaseValueFilter:
             or not. The length of the list equals to the length of **values**.
         """
         return [self.evaluate(X) for X in values]
+    
+    def matchAny(self, values: list) -> bool:
+        """
+        Check if any value satisfies the criterion.
+
+        Parameters
+        ----------
+        values : list
+            A list of values to check.
+
+        Returns
+        -------
+        bool
+            Whether any one of the given value satisfies the criterion.
+        """
+        return any(self.evaluate(X) for X in values)
 
 class BaseBinaryFilter(BaseValueFilter):
     """
@@ -124,6 +140,12 @@ class BaseBinaryFilter(BaseValueFilter):
                                                str(next(iter(values), '')))
         except ValueError:
             raise FilterValueTypeErrorException(self.value, type(self.value))
+    
+    def matchAny(self, values: list) -> bool:
+        """
+        Overrides BaseFilter.matchAny().
+        """
+        return any(self.evaluateMultiple(values))
 
 class EqualityFilter(BaseBinaryFilter):
     """
@@ -296,7 +318,7 @@ class InclusionFilter(BaseBinaryFilter):
     
     def __init__(self, name: str, value = None):
         """
-        Initialize a InclusionFilter object.
+        Initialize an InclusionFilter object.
 
         Parameters
         ----------
@@ -370,7 +392,7 @@ class ValueFilterClause:
             A list of strings representing the name for each value to filter. 
             The length of the list equals to the number of values in the group.
         values : tuple
-            A group of values to filter. The length of the list equals to 
+            A group of values to filter. The length of the tuple equals to 
             the length of **names**.
         
         Raises
@@ -397,7 +419,7 @@ class ValueFilterClause:
                    for F in self.criteria)
     
     def evaluateMultiple(self, names: list[str], 
-                         values: list[tuple]) -> list[bool]:
+                         values: tuple[list]) -> list[bool]:
         """
         Filter groups of values with specified criteria.
 
@@ -407,10 +429,10 @@ class ValueFilterClause:
             A list of strings representing the name for each value to filter. 
             The length of the list equals to the number of values in each 
             group.
-        values : list[tuple]
-            A list of groups of values to filter. The length of the outer list 
+        values : tuple[list]
+            A series of groups of values to filter. The length of the tuple 
             equals to the length of **names**, and the length of all inner 
-            lists equals to the number of groups.
+            lists equals to the size of group.
 
         Raises
         ------
@@ -421,7 +443,7 @@ class ValueFilterClause:
         -------
         list[bool]
             A list of booleans indicating whether each value is selected 
-            or not. The length of the list equals to the number of groups, 
+            or not. The length of the list equals to the size of group, 
             i.e. the length of the inner list of **values**.
         """
         if len(values) == 0:
@@ -443,6 +465,49 @@ class ValueFilterClause:
                          zip(masks, 
                              F.evaluateMultiple(values[names.index(F.name)]))]
         return masks
+    
+    def matchAny(self, names: list[str], values: tuple[list]) -> bool:
+        """
+        Check if multiple groups of values satisfies the specified criteria.
+
+        Parameters
+        ----------
+        names : list[str]
+            A list of strings representing the name for each value to filter. 
+            The length of the list equals to the number of values in each 
+            group.
+        values : tuple[list]
+            A series of groups of values to filter. The length of the tuple 
+            equals to the length of **names**, and the length of each inner 
+            lists equals to the size of that group.
+
+        Raises
+        ------
+        FilterNameInvalidException
+            Raised when any criterion name is missing in **names**.
+        
+        Returns
+        -------
+        bool
+            Whether any combination of values among the groups satisfies 
+            the criteria.
+        """
+        if len(values) == 0:
+            return False
+        
+        if len(self.criteria) == 0:
+            return True
+        
+        if any(F.name not in names for F in self.criteria):
+            invalidName = next(iter(X.name for X in self.criteria 
+                                    if X.name not in names))
+            raise FilterNameInvalidException(invalidName)
+        
+        for F in self.criteria:
+            if names.index(F.name) < len(values):
+                if F.matchAny(values[names.index(F.name)]):
+                    return True
+        return False
     
     def names(self) -> list[str]:
         """
@@ -498,7 +563,7 @@ class CompoundValueFilter:
         return all(F.evaluate(names, values) for F in self.clauses)
     
     def evaluateMultiple(self, names: list[str], 
-                         values: list[tuple]) -> list[bool]:
+                         values: tuple[list]) -> list[bool]:
         """
         Filter groups of values with specified criteria.
 
@@ -508,16 +573,16 @@ class CompoundValueFilter:
             A list of strings representing the name for each value to filter. 
             The length of the list equals to the number of values in each 
             group.
-        values : list[tuple]
-            A list of groups of values to filter. The length of the outer list 
+        values : tuple[list]
+            A series of groups of values to filter. The length of the tuple 
             equals to the length of **names**, and the length of all inner 
-            lists equals to the number of groups.
+            lists equals to the size of group.
 
         Returns
         -------
         list[bool]
             A list of booleans indicating whether each value is selected 
-            or not. The length of the list equals to the number of groups, 
+            or not. The length of the list equals to the size of group, 
             i.e. the length of the inner list of **values**.
         """
         if len(values) == 0:
@@ -532,6 +597,35 @@ class CompoundValueFilter:
             masks = [X and Y 
                      for X, Y in zip(masks, F.evaluateMultiple(names, values))]
         return masks
+    
+    def matchAny(self, names: list[str], values: tuple[list]) -> bool:
+        """
+        Check if multiple groups of values satisfies the specified criteria.
+
+        Parameters
+        ----------
+        names : list[str]
+            A list of strings representing the name for each value to filter. 
+            The length of the list equals to the number of values in each 
+            group.
+        values : tuple[list]
+            A series of groups of values to filter. The length of the tuple 
+            equals to the length of **names**, and the length of each inner 
+            lists equals to the size of that group.
+
+        Returns
+        -------
+        bool
+            Whether any combination of values among the groups satisfies 
+            the criteria.
+        """
+        if len(values) == 0:
+            return False
+        
+        if len(self.clauses) == 0:
+            return True
+        
+        return all(F.matchAny(names, values) for F in self.clauses)
     
     def names(self) -> list[str]:
         """
