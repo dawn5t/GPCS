@@ -182,7 +182,7 @@ class InequalityFilter(BaseBinaryFilter):
     """
     symbol = '!='
     
-    def __init__(self, name: str, value = None):
+    def __init__(self, name: str, value: object):
         """
         Initialize an InequalityFilter object.
 
@@ -190,9 +190,8 @@ class InequalityFilter(BaseBinaryFilter):
         ----------
         name : str
             The name of the value to filter.
-        value : object, optional
+        value : object
             The value to be used for binary operators. 
-            The default is None.
 
         Returns
         -------
@@ -210,7 +209,7 @@ class GtFilter(BaseBinaryFilter):
     """
     symbol = '>'
     
-    def __init__(self, name: str, value = None):
+    def __init__(self, name: str, value: object):
         """
         Initialize a GtFilter object.
 
@@ -218,9 +217,8 @@ class GtFilter(BaseBinaryFilter):
         ----------
         name : str
             The name of the value to filter.
-        value : object, optional
+        value : object
             The value to be used for binary operators. 
-            The default is None.
 
         Returns
         -------
@@ -236,7 +234,7 @@ class LtFilter(BaseBinaryFilter):
     """
     symbol = '<'
     
-    def __init__(self, name: str, value = None):
+    def __init__(self, name: str, value: object):
         """
         Initialize a LtFilter object.
 
@@ -244,9 +242,8 @@ class LtFilter(BaseBinaryFilter):
         ----------
         name : str
             The name of the value to filter.
-        value : object, optional
+        value : object
             The value to be used for binary operators. 
-            The default is None.
 
         Returns
         -------
@@ -262,7 +259,7 @@ class GeFilter(BaseBinaryFilter):
     """
     symbol = '>='
     
-    def __init__(self, name: str, value = None):
+    def __init__(self, name: str, value: object):
         """
         Initialize a GeFilter object.
 
@@ -270,9 +267,8 @@ class GeFilter(BaseBinaryFilter):
         ----------
         name : str
             The name of the value to filter.
-        value : object, optional
+        value : object
             The value to be used for binary operators. 
-            The default is None.
 
         Returns
         -------
@@ -289,7 +285,7 @@ class LeFilter(BaseBinaryFilter):
     """
     symbol = '<='
     
-    def __init__(self, name: str, value = None):
+    def __init__(self, name: str, value: object):
         """
         Initialize a LeFilter object.
 
@@ -297,9 +293,8 @@ class LeFilter(BaseBinaryFilter):
         ----------
         name : str
             The name of the value to filter.
-        value : object, optional
+        value : object
             The value to be used for binary operators. 
-            The default is None.
 
         Returns
         -------
@@ -316,7 +311,7 @@ class InclusionFilter(BaseBinaryFilter):
     """
     symbol = '@'
     
-    def __init__(self, name: str, value = None):
+    def __init__(self, name: str, value: object):
         """
         Initialize an InclusionFilter object.
 
@@ -324,9 +319,8 @@ class InclusionFilter(BaseBinaryFilter):
         ----------
         name : str
             The name of the value to filter.
-        value : object, optional
+        value : object
             The value to be used for binary operators. 
-            The default is None.
 
         Returns
         -------
@@ -342,7 +336,7 @@ class SubstringFilter(BaseBinaryFilter):
     """
     symbol = '#'
     
-    def __init__(self, name: str, value = None):
+    def __init__(self, name: str, value: object):
         """
         Initialize a SubstringFilter object.
 
@@ -350,9 +344,8 @@ class SubstringFilter(BaseBinaryFilter):
         ----------
         name : str
             The name of the value to filter.
-        value : object, optional
-            The value to be used for binary operators. 
-            The default is None.
+        value : object
+            The value to be used for binary operators.
 
         Returns
         -------
@@ -361,6 +354,188 @@ class SubstringFilter(BaseBinaryFilter):
         super().__init__(name, value)
         self.operator = lambda X, Y: Y.casefold() in X.casefold() \
                                      if type(X) == type(Y) == str else False
+
+class BaseTernaryFilter(BaseValueFilter):
+    """
+    The container class holding the atomic criterion for filtering with 
+    a ternary logical operator.
+    """
+    def __init__(self, name: str, value1: object, value2: object):
+        """
+        Initialize a BaseTernaryFilter object.
+
+        Parameters
+        ----------
+        name : str
+            The name of the value to filter.
+        value1 : object
+            The first value to be used for ternary operators. 
+        value2 : object
+            The second value to be used for ternary operators. 
+
+        Returns
+        -------
+        None.
+
+        """
+        super().__init__(name)
+        self.value1 = value1
+        self.value2 = value2
+    
+    def evaluate(self, value: object) -> bool:
+        """
+        Overrides BaseValueFilter.evaluate().
+        """
+        try:
+            return self.operator(value, self.value1, self.value2)
+        except TypeError:
+            raise FilterNotApplicableException(self.symbol, str(value))
+        except ValueError:
+            raise FilterValueTypeErrorException('({}, {})'.
+                                                format(self.value1, 
+                                                       self.value2), 
+                                                '({}, {})'.
+                                                format(type(self.value1), 
+                                                       type(self.value2)))
+    
+    def evaluateMultiple(self, values: list) -> list:
+        """
+        Overrides BaseFilter.evaluateMultiple().
+        """
+        try:
+            return [self.operator(X, self.value1, self.value2) for X in values]
+        except TypeError:
+            raise FilterNotApplicableException(self.symbol, 
+                                               str(next(iter(values), '')))
+        except ValueError:
+            raise FilterValueTypeErrorException('({}, {})'.
+                                                format(self.value1, 
+                                                       self.value2), 
+                                                '({}, {})'.
+                                                format(type(self.value1), 
+                                                       type(self.value2)))
+    
+    def matchAny(self, values: list) -> bool:
+        """
+        Overrides BaseFilter.matchAny().
+        """
+        return any(self.evaluateMultiple(values))
+
+class LtGtRangeFilter(BaseTernaryFilter):
+    """
+    The container class holding the atomic criterion for filtering with 
+    the "within open range" operator.
+    """
+    symbol = '()'
+    
+    def __init__(self, name: str, value1: object, value2: object):
+        """
+        Initialize a LtGtRangeFilter object.
+
+        Parameters
+        ----------
+        name : str
+            The name of the value to filter.
+        value1 : object
+            The first value to be used as the lower bound for comparison.
+        value2 : object
+            The second value to be used for as the upper bound for comparison.
+
+        Returns
+        -------
+        None.
+        """
+        super().__init__(name, value1, value2)
+        self.operator = \
+            lambda X, L, U: L < type(L)(X) < U if X is not None else False
+
+class LeGeRangeFilter(BaseTernaryFilter):
+    """
+    The container class holding the atomic criterion for filtering with 
+    the "within closed range" operator.
+    """
+    symbol = '[]'
+    
+    def __init__(self, name: str, value1: object, value2: object):
+        """
+        Initialize a LeGeRangeFilter object.
+
+        Parameters
+        ----------
+        name : str
+            The name of the value to filter.
+        value1 : object
+            The first value to be used as the lower bound (included) for 
+            comparison.
+        value2 : object
+            The second value to be used for as the upper bound (included) for 
+            comparison.
+
+        Returns
+        -------
+        None.
+        """
+        super().__init__(name, value1, value2)
+        self.operator = \
+            lambda X, L, U: L <= type(L)(X) <= U if X is not None else False
+
+class LtGeRangeFilter(BaseTernaryFilter):
+    """
+    The container class holding the atomic criterion for filtering with 
+    the "within left-open right-closed range" operator.
+    """
+    symbol = '(]'
+    
+    def __init__(self, name: str, value1: object, value2: object):
+        """
+        Initialize a LtGeRangeFilter object.
+
+        Parameters
+        ----------
+        name : str
+            The name of the value to filter.
+        value1 : object
+            The first value to be used as the lower bound for comparison.
+        value2 : object
+            The second value to be used for as the upper bound (included) for 
+            comparison.
+
+        Returns
+        -------
+        None.
+        """
+        super().__init__(name, value1, value2)
+        self.operator = \
+            lambda X, L, U: L < type(L)(X) <= U if X is not None else False
+
+class LeGtRangeFilter(BaseTernaryFilter):
+    """
+    The container class holding the atomic criterion for filtering with 
+    the "within left-closed right-open range" operator.
+    """
+    symbol = '[)'
+    
+    def __init__(self, name: str, value1: object, value2: object):
+        """
+        Initialize a LtGeRangeFilter object.
+
+        Parameters
+        ----------
+        name : str
+            The name of the value to filter.
+        value1 : object
+            The first value to be used as the lower bound (included) for 
+            comparison.
+        value2 : object
+            The second value to be used for as the upper bound for comparison.
+
+        Returns
+        -------
+        None.
+        """
+        super().__init__(name, value1, value2)
+        self.operator = \
+            lambda X, L, U: L <= type(L)(X) < U if X is not None else False
 
 class ValueFilterClause:
     """
