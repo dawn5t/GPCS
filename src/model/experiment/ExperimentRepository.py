@@ -144,6 +144,76 @@ class BaseExperimentRepository(BaseFilteredQuery):
                                   [X.author for X in matchedItems], 
                                   [len(X.records) for X in matchedItems])
     
+    def previewByEnvironment(self, environmentFilter: CompoundValueFilter, 
+                             basicfilter: CompoundValueFilter = None, 
+                             startIndex: int = 0, size: int = 100) \
+                            -> ExperimentsPreview:
+        """
+        Preview a subset of experiments with environmental condition filtering.
+
+        Parameters
+        ----------
+        environmentFilter : CompoundValueFilter
+            A CompoundValueFilter object holding the filtering criteria for 
+            environmental conditions.
+        basicfilter : CompoundValueFilter or NoneType, optional
+            A CompoundValueFilter object holding the filtering criteria for 
+            basic information (meta-information), or None if no filtering.
+            The default is None.
+        startIndex : int, optional
+            The index of the first matched item to include.
+            The default is 0, i.e. including from the first matched item.
+        size : int, optional
+            The size of each page. The default is 100.
+
+        Returns
+        -------
+        ExperimentsPreview
+            An ExperimentsPreview object holding the meta-information about
+            the specified subset of experiments.
+        """
+        IDs = self.database.idList()
+        currentIndex = 0
+        matchedCount = 0
+        matchedItems = []
+
+        filterNames = environmentFilter.names()
+        while len(matchedItems) < size and currentIndex < len(IDs):
+            item = self.retrieveByID(IDs[currentIndex])
+            currentIndex += 1
+            
+            conditionNames = item.getConditionNames()
+            if any(X not in conditionNames for X in filterNames):
+                continue
+            
+            conditionMeasures = tuple([X.value for X in item.getConditions(Y)] 
+                                      for Y in conditionNames)
+            matched = environmentFilter.matchAny(conditionNames, 
+                                                 conditionMeasures)
+            
+            if matched and basicfilter is not None:
+                matched &= basicfilter.evaluate(self.filterNames, 
+                                                (item.ID, item.name, item.date, 
+                                                 item.author, len(item.records), 
+                                                 (X.gene.contextID 
+                                                  for X in item.records 
+                                                  if X.gene is not None), 
+                                                 (Y 
+                                                  for X in item.records 
+                                                  if X.gene is not None
+                                                  for Y in X.gene.partIDs)))
+            
+            if matched:
+                if matchedCount >= startIndex:
+                    matchedItems.append(item)
+                matchedCount += 1
+
+        return ExperimentsPreview([X.ID for X in matchedItems], 
+                                  [X.name for X in matchedItems], 
+                                  [X.date for X in matchedItems], 
+                                  [X.author for X in matchedItems], 
+                                  [len(X.records) for X in matchedItems])
+    
     def retrieveByID(self, ID: int) -> BaseExperiment:
         """
         Retrieve an experimental dataset with given identity from database

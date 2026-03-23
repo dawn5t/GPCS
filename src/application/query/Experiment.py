@@ -7,6 +7,7 @@ Created on Fri Sep 19 19:31:44 2025
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ExperimentDB
+from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
 from model.experiment.ExperimentRepository import BaseExperimentRepository
 from .Filter import QueryFilter
 from .Pagination import PaginationOption, PaginationResult
@@ -224,6 +225,59 @@ class ExperimentQuery(BaseQuery):
         
         preview = self.repository.preview(filters, pagination.start(),
                                           pagination.size)
+        
+        paginationResult = \
+            PaginationResult.fromOptionAndResult(pagination, preview.IDs, 
+                                                 self.repository.count())
+        return ExperimentsView(True, pagination = paginationResult, 
+                               IDs = preview.IDs, names = preview.names, 
+                               dates = preview.dates, 
+                               authors = preview.authors, 
+                               recordCounts = preview.recordCounts)
+    
+    def viewByEnvironment(self, environmentFilters: list[QueryFilter], 
+                          basicFilters: list[QueryFilter] = None, 
+                          pagination: PaginationOption = None) \
+                         -> ExperimentsView:
+        """
+        View the experimental datasets with specified conditions.
+
+        Parameters
+        ----------
+        environmentFilters : list[QueryFilter]
+            A list of QueryFilter objects specifying the filtering criteria to 
+            apply to environmental conditions associated with each dataset.
+        basicFilters : list[QueryFilter] or NoneType, optional
+            A list of QueryFilter objects specifying the basic filtering 
+            criteria to apply, or None if no filtering.
+            The default is None.
+        pagination: PaginationOption or NoneType, optional
+            A PaginationOption object specifying the partial result to show, 
+            or None if the default pagination shall be use.
+            The default is None.
+        
+        Returns
+        -------
+        BaseQueryResult
+            A BaseQueryResult representing a view of the specified items.
+        """
+        if pagination is None:
+            pagination = PaginationOption()
+        
+        environmentFilter = \
+            CompoundValueFilterFactory.createFromFilters(
+                                        [(X.name, X.operator, X.value) 
+                                         for X in environmentFilters])
+        if basicFilters is not None:
+            basicFilter = self._parseFilters(basicFilters)
+        
+        try:
+            preview = self.repository.previewByEnvironment(environmentFilter, 
+                                                           basicFilter, 
+                                                           pagination.start(),
+                                                           pagination.size)
+        except:
+            return ExperimentsView()
         
         paginationResult = \
             PaginationResult.fromOptionAndResult(pagination, preview.IDs, 

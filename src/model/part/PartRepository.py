@@ -172,7 +172,7 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
             currentIndex += 1
 
             propertyNames = list(item.functionality.properties.keys())
-            if any(X not in filterNames for X in propertyNames):
+            if any(X not in propertyNames for X in filterNames):
                 continue
             
             propertyValues = [[X.value.value for X in 

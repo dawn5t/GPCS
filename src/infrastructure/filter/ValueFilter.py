@@ -145,7 +145,24 @@ class BaseBinaryFilter(BaseValueFilter):
         """
         Overrides BaseFilter.matchAny().
         """
-        return any(self.evaluateMultiple(values))
+        exception = None
+        validOnce = False
+        for value in values:
+            try:
+                if self.operator(value, self.value):
+                    return True
+                validOnce = True
+            except TypeError:
+                if exception is None:
+                    exception = FilterNotApplicableException(
+                                    self.symbol, str(next(iter(values), '')))
+            except ValueError:
+                if exception is None:
+                    exception = FilterValueTypeErrorException(self.value, 
+                                                              type(self.value))
+        if exception is None or validOnce:
+            return False
+        raise exception
 
 class EqualityFilter(BaseBinaryFilter):
     """
@@ -172,8 +189,7 @@ class EqualityFilter(BaseBinaryFilter):
 
         """
         super().__init__(name, value)
-        self.operator = \
-            lambda X, Y: type(Y)(X) == Y if X is not None else False
+        self.operator = lambda X, Y: X == Y if X is not None else False
 
 class InequalityFilter(BaseBinaryFilter):
     """
@@ -182,7 +198,7 @@ class InequalityFilter(BaseBinaryFilter):
     """
     symbol = '!='
     
-    def __init__(self, name: str, value: object):
+    def __init__(self, name: str, value = None):
         """
         Initialize an InequalityFilter object.
 
@@ -190,8 +206,9 @@ class InequalityFilter(BaseBinaryFilter):
         ----------
         name : str
             The name of the value to filter.
-        value : object
+        value : object, optional
             The value to be used for binary operators. 
+            The default is None.
 
         Returns
         -------
@@ -199,8 +216,7 @@ class InequalityFilter(BaseBinaryFilter):
 
         """
         super().__init__(name, value)
-        self.operator = \
-            lambda X, Y: type(Y)(X) != Y if X is not None else False
+        self.operator = lambda X, Y: X != Y
 
 class GtFilter(BaseBinaryFilter):
     """
@@ -225,7 +241,7 @@ class GtFilter(BaseBinaryFilter):
         None.
         """
         super().__init__(name, value)
-        self.operator = lambda X, Y: type(Y)(X) > Y if X is not None else False
+        self.operator = lambda X, Y: X > Y if X is not None else False
 
 class LtFilter(BaseBinaryFilter):
     """
@@ -250,7 +266,7 @@ class LtFilter(BaseBinaryFilter):
         None.
         """
         super().__init__(name, value)
-        self.operator = lambda X, Y: type(Y)(X) < Y if X is not None else False
+        self.operator = lambda X, Y: X < Y if X is not None else False
 
 class GeFilter(BaseBinaryFilter):
     """
@@ -275,8 +291,7 @@ class GeFilter(BaseBinaryFilter):
         None.
         """
         super().__init__(name, value)
-        self.operator = \
-            lambda X, Y: type(Y)(X) >= Y if X is not None else False
+        self.operator = lambda X, Y: X >= Y if X is not None else False
 
 class LeFilter(BaseBinaryFilter):
     """
@@ -301,8 +316,7 @@ class LeFilter(BaseBinaryFilter):
         None.
         """
         super().__init__(name, value)
-        self.operator = \
-            lambda X, Y: type(Y)(X) <= Y if X is not None else False
+        self.operator = lambda X, Y: X <= Y if X is not None else False
 
 class InclusionFilter(BaseBinaryFilter):
     """
@@ -336,7 +350,7 @@ class SubstringFilter(BaseBinaryFilter):
     """
     symbol = '#'
     
-    def __init__(self, name: str, value: object):
+    def __init__(self, name: str, value: str):
         """
         Initialize a SubstringFilter object.
 
@@ -344,8 +358,8 @@ class SubstringFilter(BaseBinaryFilter):
         ----------
         name : str
             The name of the value to filter.
-        value : object
-            The value to be used for binary operators.
+        value : str
+            The string to be used for comparison.
 
         Returns
         -------
@@ -353,7 +367,7 @@ class SubstringFilter(BaseBinaryFilter):
         """
         super().__init__(name, value)
         self.operator = lambda X, Y: Y.casefold() in X.casefold() \
-                                     if type(X) == type(Y) == str else False
+                                     if type(Y) == str else False
 
 class BaseTernaryFilter(BaseValueFilter):
     """
@@ -419,7 +433,24 @@ class BaseTernaryFilter(BaseValueFilter):
         """
         Overrides BaseFilter.matchAny().
         """
-        return any(self.evaluateMultiple(values))
+        exception = None
+        validOnce = False
+        for value in values:
+            try:
+                if self.operator(value, self.value1, self.value2):
+                    return True
+                validOnce = True
+            except TypeError:
+                if exception is None:
+                    exception = FilterNotApplicableException(
+                                    self.symbol, str(next(iter(values), '')))
+            except ValueError:
+                if exception is None:
+                    exception = FilterValueTypeErrorException(self.value, 
+                                                              type(self.value))
+        if exception is None or validOnce:
+            return False
+        raise exception
 
 class LtGtRangeFilter(BaseTernaryFilter):
     """
@@ -446,8 +477,7 @@ class LtGtRangeFilter(BaseTernaryFilter):
         None.
         """
         super().__init__(name, value1, value2)
-        self.operator = \
-            lambda X, L, U: L < type(L)(X) < U if X is not None else False
+        self.operator = lambda X, L, U: L < X < U if X is not None else False
 
 class LeGeRangeFilter(BaseTernaryFilter):
     """
@@ -476,8 +506,7 @@ class LeGeRangeFilter(BaseTernaryFilter):
         None.
         """
         super().__init__(name, value1, value2)
-        self.operator = \
-            lambda X, L, U: L <= type(L)(X) <= U if X is not None else False
+        self.operator = lambda X, L, U: L <= X <= U if X is not None else False
 
 class LtGeRangeFilter(BaseTernaryFilter):
     """
@@ -505,8 +534,7 @@ class LtGeRangeFilter(BaseTernaryFilter):
         None.
         """
         super().__init__(name, value1, value2)
-        self.operator = \
-            lambda X, L, U: L < type(L)(X) <= U if X is not None else False
+        self.operator = lambda X, L, U: L < X <= U if X is not None else False
 
 class LeGtRangeFilter(BaseTernaryFilter):
     """
@@ -534,8 +562,7 @@ class LeGtRangeFilter(BaseTernaryFilter):
         None.
         """
         super().__init__(name, value1, value2)
-        self.operator = \
-            lambda X, L, U: L <= type(L)(X) < U if X is not None else False
+        self.operator = lambda X, L, U: L <= X < U if X is not None else False
 
 class ValueFilterClause:
     """

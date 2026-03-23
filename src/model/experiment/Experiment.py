@@ -7,6 +7,7 @@ Created on Thu Jul 10 15:23:33 2025
 
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from model.environment.Environment import BaseEnvironment
+from model.quantity.Measure import BaseMeasure
 from .ExperimentException import RecordIdDuplicatedException
 from .Measurement import BaseMeasurement
 
@@ -97,6 +98,49 @@ class BaseExperiment:
         partIDs = [Y for X in self.records if X.gene is not None 
                    for Y in X.gene.partIDs]
         return sorted(set(partIDs), key = lambda X: partIDs.index(X))
+    
+    def getConditionNames(self) -> list[str]:
+        """
+        Get the names of all environmental conditions associated with the 
+        experiment.
+
+        Returns
+        -------
+        list[str]
+            The names of all environmental conditions from global environment
+            and all measurements.
+        """
+        keys = set(self.globalEnvironment.conditionNames())
+        for record in self.records:
+            keys = keys.union(record.environment.conditionNames())
+        return sorted(keys)
+    
+    def getConditions(self, name: str) -> set[BaseMeasure]:
+        """
+        Get all environmental condition values for a specific condition name.
+
+        Parameters
+        ----------
+        name : str
+            The name of the environmental condition.
+
+        Returns
+        -------
+        set[BaseMeasure]
+            A set of BaseMeasure objects representing the condition values 
+            across all measurements.
+        """
+        conditions = set()
+        condition = self.globalEnvironment.getCondition(name)
+        if condition is not None:
+            conditions.add(condition)
+        
+        for record in self.records:
+            condition = record.environment.getCondition(name)
+            if condition is not None:
+                conditions.add(condition)
+        
+        return conditions
     
     def getRecords(self, attachingGlobalEnvironment: bool = False) -> \
                   list[BaseMeasurement]:

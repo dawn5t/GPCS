@@ -254,21 +254,19 @@ class PartQuery(BaseQuery):
         if pagination is None:
             pagination = PaginationOption()
         
-        if basicFilters is not None:
-            basicFilters = self._parseFilters(basicFilters)
-        
-        if propertyFilters is not None:
-            try:
-                propertyFilters = CompoundValueFilterFactory.createFromFilters(
-                                        [(X.name, X.operator, float(X.value)) 
+        propertyFilter = CompoundValueFilterFactory.createFromFilters(
+                                        [(X.name, X.operator, X.value) 
                                          for X in propertyFilters])
-            except ValueError:
-                return PartsView()
+        if basicFilters is not None:
+            basicFilter = self._parseFilters(basicFilters)
         
-        preview = self.repository.previewByProperty(propertyFilters, 
-                                                    basicFilters, 
-                                                    pagination.start(),
-                                                    pagination.size)
+        try:
+            preview = self.repository.previewByProperty(propertyFilter, 
+                                                        basicFilter, 
+                                                        pagination.start(),
+                                                        pagination.size)
+        except:
+            return PartsView()
         
         paginationResult = \
             PaginationResult.fromOptionAndResult(pagination, preview.IDs, 
