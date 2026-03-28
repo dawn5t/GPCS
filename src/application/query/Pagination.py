@@ -112,6 +112,7 @@ class PaginationResult:
         if len(items) == 0:
             return PaginationResult(0)
         startIndex = option.index * option.size
-        return ClassType(pageCount = math.ceil(totalItemCount / option.size),
+        return ClassType(pageCount = math.ceil((totalItemCount - 1) / 
+                                               option.size),
                          pageIndex = option.index, itemCount = totalItemCount, 
                          start = startIndex, stop = startIndex + len(items))
