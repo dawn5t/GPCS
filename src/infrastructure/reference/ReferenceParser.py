@@ -132,7 +132,7 @@ class InternalReferenceParser(StringReferenceParser):
            namespace not in InternalReferenceParser.availableNamespaces:
             raise ReferenceTypeUnknownException(ID)
         
-        return DOIReferenece(namespace, ID[:separatorIndex])
+        return InternalReference(ID[:separatorIndex], namespace)
 
 class DatabaseReferenceParser(StringReferenceParser):
     """
