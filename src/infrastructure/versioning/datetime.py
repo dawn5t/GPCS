@@ -57,4 +57,4 @@ class DatetimeVersioning:
         try:
             return datetime.datetime.strptime(version, self.formatString)
         except ValueError:
-            datetime.datetime.fromtimestamp(0)
+            return datetime.datetime.fromtimestamp(0)
