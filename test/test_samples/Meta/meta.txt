@@ -1,0 +1,7 @@
+property1=value1
+
+property2=value2
+property3=1.0
+property4=[1, 2, 3, 4, 5]
+
+property5=['value1', 'value2']

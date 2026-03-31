@@ -1,0 +1,18 @@
+LOCUS       Sample                  20 bp      DNA     circular SYN 01-JAN-2026
+DEFINITION  synthetic circular DNA
+ACCESSION   .
+VERSION     .
+KEYWORDS    .
+SOURCE      synthetic DNA construct
+  ORGANISM  synthetic DNA construct
+FEATURES             Location/Qualifiers
+     source          1..20
+                     /mol_type="other DNA"
+                     /organism="synthetic DNA construct"
+     promoter        1..10
+                     /label="test promoter"
+     terminator      15..20
+                     /label="test terminator"
+ORIGIN
+        1 TTTCGTTCCA CTGAGCGTCA
+//
