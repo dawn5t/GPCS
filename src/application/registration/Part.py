@@ -60,7 +60,9 @@ class PartRegistration(BaseRegistration):
                                  int, False, None), 
                    MetadataEntry(7, 'referenceID', 
                                  _('unique identifier referred by the part'), 
-                                 str, False, '')
+                                 str, False, ''), 
+                   MetadataEntry(8, 'note', 
+                                 _('text note for the part'), str, False, '')
         ]
         return entries
     
@@ -113,6 +115,7 @@ class PartRegistration(BaseRegistration):
         try:
             part = BasePartFactory.createFromSequence(
                                             functionality, name, 
+                                            metadata['note'], 
                                             metadata['sequence'], 
                                             metadata['startPosition'], 
                                             metadata['insertStartPosition'], 
@@ -130,7 +133,8 @@ class PartRegistration(BaseRegistration):
         return result
 
     def registerSequences(self, functionality: str, names: list[str], 
-                          sequences: list[str], startPositions: list[int]=None,
+                          sequences: list[str], notes: list[str] = None, 
+                          startPositions: list[int] = None,
                           insertStartPositions: list[int] = None, 
                           insertStopPositions: list[int] = None, 
                           referenceIDs: list[str] = None) \
@@ -144,9 +148,11 @@ class PartRegistration(BaseRegistration):
             A string of either 'promoter', 'RBS' or 'terminator' indicating 
             the functionality of the parts to register.
         names : list[str]
-            A list of strings representing the name of each parts.
+            A list of strings representing the name of each part.
+        notes : list[str] or NoneType, optional
+            A list of strings representing the text note of each part.
         sequences : list[str]
-            A list of strings representing the sequence of each parts.
+            A list of strings representing the sequence of each part.
             The length of the list must equal to the length of **names**.
         startPositions : list[int] or NoneType, optional
             A list of integers representing the conventional start site 
@@ -195,12 +201,12 @@ class PartRegistration(BaseRegistration):
             referenceIDs = [None] * len(sequences)
         try:
             parts = [BasePartFactory.createFromSequence(functionality, name, 
-                                                        sequence, start, 
+                                                        note, sequence, start, 
                                                         insertStart,insertStop,
                                                         references) 
-                     for name, sequence, start, 
+                     for name, note, sequence, start, 
                          insertStart, insertStop, references in 
-                         zip(names, sequences, startPositions, 
+                         zip(names, notes, sequences, startPositions, 
                              insertStartPositions, insertStopPositions, 
                              referenceLists)]
         except Exception as e:
@@ -265,7 +271,9 @@ class PartFileRegistration(PartRegistration, FileRegistration):
                               int, False, None), 
                 MetadataEntry(7, 'referenceID', 
                               _('unique identifier referred by the part'), 
-                              str, False, '')
+                              str, False, ''), 
+                MetadataEntry(8, 'note', 
+                              _('text note for the part'), str, False, '')
             ]
         return entries
 
@@ -331,8 +339,9 @@ class PartFileRegistration(PartRegistration, FileRegistration):
         try:
             part = BasePartFactory.createFromSequenceFile(
                     filename, fileFormat.lower(), metadata['functionality'], 
-                    metadata['name'], metadata['qualifierKey'], 
-                    metadata['startPosition'], metadata['insertStartPosition'],
+                    metadata['name'], metadata['note'], 
+                    metadata['qualifierKey'], metadata['startPosition'], 
+                    metadata['insertStartPosition'],
                     metadata['insertStopPosition'], references)
         except Exception as e:
             result.message = _('part creation failed: {}').format(e)

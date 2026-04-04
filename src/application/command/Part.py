@@ -83,7 +83,9 @@ class PartCommand(BaseCommand):
                               int, False, 0), 
                 MetadataEntry(6, 'insertStopPosition', 
                               _('stop position of the insert fragment'), 
-                              int, False, None), ]
+                              int, False, None), 
+                MetadataEntry(7, 'note',
+                              _('text note for the part'), str, False, '')]
     
     def update(self, ID: int, metadata: dict[str, object], 
                references: list[Reference] = None) -> BaseCommandResult:
@@ -103,6 +105,7 @@ class PartCommand(BaseCommand):
             return result
         matchedMetadata = self._parseMetadata(metadata)
         part.name = matchedMetadata.get('name', part.name)
+        part.note = matchedMetadata.get('note', part.note)
         if 'functionality' in matchedMetadata:
             part.functionality.name = matchedMetadata['functionality']
         if 'sequence' in matchedMetadata:

@@ -78,7 +78,7 @@ class BasePartFactory:
     
     @staticmethod
     def createFromSequenceFile(filename: str, fileType: str, 
-                               functionality: str, name: str, 
+                               functionality: str, name: str, note: str = '', 
                                qualifierKey: str = 'label', start: int = 0, 
                                insertStart: int = 0, insertStop: int = None, 
                                references: ReferenceList = None) \
@@ -100,6 +100,8 @@ class BasePartFactory:
             The name of the part to register. When the file containing 
             multiple features with a same qualifiers name, only the first 
             matched feature will be extracted.
+        note : str, optional
+            The text note for the part. The default is an empty string.
         qualifierKey : str, optional
             The key of the qualifier associated with the part.
             The default is "label".
@@ -138,6 +140,6 @@ class BasePartFactory:
         
         return BasePart(0, 
                         BaseFunctionalityFactory.createFromName(functionality),
-                        name, 
+                        name, note, 
                         PartSequence(sequence, start, insertStart, insertStop),
                         references)

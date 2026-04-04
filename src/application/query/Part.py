@@ -146,8 +146,8 @@ class PartView(BaseQueryResult):
     The class holding the view of a single genetic part.
     """
     def __init__(self, successful: bool = False, message: str = '', 
-                 ID: int = 0, name: str = '', functionality: str = '', 
-                 sequence: PartSequenceView = None, 
+                 ID: int = 0, name: str = '', note: str = '', 
+                 functionality: str = '', sequence: PartSequenceView = None, 
                  properties: list[PartPropertyView] = None, 
                  references: list[Reference] = None):
         """
@@ -166,6 +166,9 @@ class PartView(BaseQueryResult):
             The default is 0.
         name : str, optional
             A string representing the name of the part. 
+            The default is an empty string.
+        note : str, optional
+            A string representing the text note of the part. 
             The default is an empty string.
         functionality : str, optional
             A string representing the functionality of the part. 
@@ -190,6 +193,7 @@ class PartView(BaseQueryResult):
         super().__init__(successful = successful, message = message)
         self.ID = ID
         self.name = name
+        self.note = note
         self.functionality = functionality
         self.sequence = sequence
         self.properties = properties
@@ -303,7 +307,7 @@ class PartQuery(BaseQuery):
                                     if part.sequence.insertStop is None 
                                     else part.sequence.insertStop)
         references = self._resolveReferences(part.references)
-        return PartView(True, ID = ID, name = part.name, 
+        return PartView(True, ID = ID, name = part.name, note = part.note, 
                         functionality = part.functionality.name, 
                         sequence = sequence, properties = properties, 
                         references = references)

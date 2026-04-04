@@ -27,8 +27,8 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
     functionalityFilename = 'functionality.tsv'
     sequenceFilename = 'sequence.json'
     referenceFilename = 'reference.json'
-    filterNames = ['ID', 'name', 'functionality', 'sequence']
-    filterTypeMap = {'ID': int, 'name': str, 
+    filterNames = ['ID', 'name', 'note', 'functionality', 'sequence']
+    filterTypeMap = {'ID': int, 'name': str, 'note': str, 
                      'functionality': str, 'sequence': str}
     
     def __init__(self, database: PartDB):
@@ -119,7 +119,7 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
                 matched = True
             else:
                 matched = filter.evaluate(self.filterNames, 
-                                          (item.ID, item.name, 
+                                          (item.ID, item.name, item.note, 
                                            item.functionality.name, 
                                            item.sequence.insert()))
             if matched:
@@ -221,7 +221,7 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
         
         dataDir = self.database.dataDirectory(ID)
         metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
-        metaInformation = metaFile.get(['name', 'functionality'])
+        metaInformation = metaFile.get(['name', 'functionality', 'note'])
         
         # Read the part functionality
         functionalityFilename = os.path.join(dataDir, 
@@ -242,6 +242,7 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
         
         part = BasePart(ID, functionality, 
                         name = metaInformation['name'], 
+                        note = metaInformation.get('note', ''), 
                         sequence = sequence, 
                         references = references)
         return part
@@ -272,7 +273,7 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
         
         # Write the metadata
         metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
-        metaFile.put({'name': part.name, 
+        metaFile.put({'name': part.name, 'note': part.note, 
                       'functionality': part.functionality.name})
         
         # Write the part functionality

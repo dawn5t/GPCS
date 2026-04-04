@@ -15,7 +15,7 @@ class BasePart:
     The base class of genetic parts.
     """
     def __init__(self, ID: int, functionality: BaseFunctionality, 
-                 name: str = '', sequence: PartSequence = None, 
+                 name: str = '', note: str = '', sequence: PartSequence = None,
                  references: ReferenceList = None):
         """
         Initialize a BasePart object.
@@ -26,6 +26,8 @@ class BasePart:
             The identity of the part.
         name : str, optional
             The name of the part. The default is an empty string.
+        note : str, optional
+            The text note for the part. The default is an empty string.
         sequence : PartSequence, optional
             The sequence in the part. The default is None.
         references : ReferenceList or NoneType, optional
@@ -35,6 +37,7 @@ class BasePart:
         self.ID = ID
         self.functionality = functionality
         self.name = name
+        self.note = note
         self.sequence = sequence if sequence is not None else PartSequence()
         self.references = references or ReferenceList()
     
