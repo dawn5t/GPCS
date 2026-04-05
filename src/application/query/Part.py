@@ -107,12 +107,38 @@ class PartPropertyView:
         self.referenceID = referenceID
         self.calibrationID = calibrationID
 
+class PartRegion:
+    """
+    The container class holding the information about a region in a sequence 
+    of a genetic part.
+    """
+    def __init__(self, start: int, stop: int, annotation: str):
+        """
+        Initialize a PartRegion object.
+
+        Parameters
+        ----------
+        start : int
+            The start position of the region.
+        stop : int
+            The stop position of the region
+        annotation : str
+            A text annotation for the region.
+
+        Returns
+        -------
+        None.
+        """
+        self.start = start
+        self.stop = stop
+        self.annotation = annotation
+
 class PartSequenceView:
     """
     The container class holding the view of a part sequence.
     """
     def __init__(self, sequence: str, start: int = 0, insertStart: int = 0, 
-                 insertStop: int = None):
+                 insertStop: int = None, regions: list[PartRegion] = None):
         """
         Initialize a PartSequenceView object.
 
@@ -131,6 +157,11 @@ class PartSequenceView:
             The stop position of insert fragment along the sequence, or 
             None if the insert ends at the last character in the sequence.
             The default is None.
+        regions: list[PartRegion] or NoneType, optional
+            A list of PartRegion objects containing the annotation of 
+            subsequences (i.e. regions) of the part, or None if no associated 
+            annotation about its regions.
+            The default is None.
 
         Returns
         -------
@@ -140,6 +171,7 @@ class PartSequenceView:
         self.start = start
         self.insertStart = insertStart
         self.insertStop = insertStop
+        self.regions = regions
         
 class PartView(BaseQueryResult):
     """
@@ -305,7 +337,9 @@ class PartQuery(BaseQuery):
                                     part.sequence.insertStart, 
                                     len(part.sequence) 
                                     if part.sequence.insertStop is None 
-                                    else part.sequence.insertStop)
+                                    else part.sequence.insertStop, 
+                                    [PartRegion(X.start, X.stop, X.text) 
+                                     for X in part.sequence.regions])
         references = self._resolveReferences(part.references)
         return PartView(True, ID = ID, name = part.name, note = part.note, 
                         functionality = part.functionality.name, 

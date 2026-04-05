@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"POT-Creation-Date: 2026-03-18 15:54+0800\n"
+"POT-Creation-Date: 2026-04-05 10:28+0800\n"
 "PO-Revision-Date: 2026-01-19 13:18+0800\n"
 "Last-Translator: Tz Wang <wangtianze23@mails.ucas.ac.cn>\n"
 "MIME-Version: 1.0\n"
@@ -16,15 +16,15 @@ msgstr ""
 msgid "no part has been calibrated"
 msgstr "元件无法被校准"
 
-#: application/command/Context.py:67 application/registration/Context.py:47
+#: application/command/Context.py:67 application/registration/Context.py:50
 msgid "name of the species that provides the context"
 msgstr "提供该遗传背景的物种名称"
 
-#: application/command/Context.py:70 application/registration/Context.py:52
+#: application/command/Context.py:70 application/registration/Context.py:55
 msgid "context name"
 msgstr "遗传背景名"
 
-#: application/command/Context.py:71 application/registration/Context.py:53
+#: application/command/Context.py:71 application/registration/Context.py:56
 msgid "context type"
 msgstr "遗传背景类别"
 
@@ -55,12 +55,12 @@ msgid "method name"
 msgstr "方法名"
 
 #: application/command/Part.py:73 application/registration/Part.py:46
-#: application/registration/Part.py:248
+#: application/registration/Part.py:254
 msgid "part name"
 msgstr "元件名"
 
 #: application/command/Part.py:75 application/registration/Part.py:50
-#: application/registration/Part.py:255
+#: application/registration/Part.py:261
 msgid "functionality of the part"
 msgstr "元件功能"
 
@@ -69,53 +69,58 @@ msgid "sequence of the part"
 msgstr "元件序列"
 
 #: application/command/Part.py:79 application/registration/Part.py:53
-#: application/registration/Part.py:258
+#: application/registration/Part.py:264
 msgid "start position of the part"
 msgstr "元件起始位置"
 
 #: application/command/Part.py:82 application/registration/Part.py:56
-#: application/registration/Part.py:261
+#: application/registration/Part.py:267
 msgid "start position of the insert fragment"
 msgstr "插入序列的起始位置"
 
 #: application/command/Part.py:85 application/registration/Part.py:59
-#: application/registration/Part.py:264
+#: application/registration/Part.py:270
 msgid "stop position of the insert fragment"
 msgstr "插入序列的结束位置"
 
-#: application/registration/Context.py:56
+#: application/command/Part.py:88 application/registration/Part.py:62
+#: application/registration/Part.py:276
+msgid "text note for the part"
+msgstr "注释文本"
+
+#: application/registration/Context.py:59
 msgid "name of the feature at the beginning of the context"
 msgstr "该遗传背景中第一个特征的名称"
 
-#: application/registration/Context.py:60
+#: application/registration/Context.py:63
 msgid "name of the feature at the end of the context"
 msgstr "该遗传背景中最后一个特征的名称"
 
-#: application/registration/Context.py:64
+#: application/registration/Context.py:67
 msgid "key of the qualifier specific to features"
 msgstr "用于描述序列特征的限定符（qualifier）"
 
-#: application/registration/Context.py:67
+#: application/registration/Context.py:70
 msgid "unique identifier referred by the context"
 msgstr "该遗传背景的唯一标识符"
 
-#: application/registration/Context.py:116
+#: application/registration/Context.py:119
 msgid "missing context name"
 msgstr "缺少遗传背景名"
 
-#: application/registration/Context.py:119
+#: application/registration/Context.py:122
 msgid "missing host name"
 msgstr "缺少宿主名称"
 
-#: application/registration/Context.py:126
+#: application/registration/Context.py:129
 #: application/registration/Experiment.py:183
 #: application/registration/Method.py:103
-#: application/registration/Method.py:190 application/registration/Part.py:109
-#: application/registration/Part.py:188 application/registration/Part.py:327
+#: application/registration/Method.py:190 application/registration/Part.py:111
+#: application/registration/Part.py:194 application/registration/Part.py:338
 msgid "invalid reference: {}"
 msgstr "引用无效：{}"
 
-#: application/registration/Context.py:138
+#: application/registration/Context.py:141
 msgid "context creation failed: {}"
 msgstr "遗传背景创建失败：{}"
 
@@ -215,33 +220,36 @@ msgstr "方法创建失败：{}"
 msgid "full sequence"
 msgstr "完整序列"
 
-#: application/registration/Part.py:62 application/registration/Part.py:267
+#: application/registration/Part.py:64 application/registration/Part.py:278
 msgid "unique identifier referred by the part"
 msgstr "该元件的唯一标识符"
 
-#: application/registration/Part.py:94 application/registration/Part.py:316
+#: application/registration/Part.py:96 application/registration/Part.py:327
 msgid "missing part name"
 msgstr "缺少元件名"
 
-#: application/registration/Part.py:98 application/registration/Part.py:181
+#: application/registration/Part.py:100 application/registration/Part.py:187
 msgid "invalid part functionliaty"
 msgstr "元件功能错误"
 
-#: application/registration/Part.py:102
-#, fuzzy
+#: application/registration/Part.py:104
 msgid "sequence cannot be empty"
-msgstr "元件序列"
+msgstr "元件序列不能为空"
 
-#: application/registration/Part.py:122 application/registration/Part.py:207
-#: application/registration/Part.py:338
+#: application/registration/Part.py:125 application/registration/Part.py:213
+#: application/registration/Part.py:351
 msgid "part creation failed: {}"
 msgstr "元件创建失败：{}"
 
-#: application/registration/Part.py:252
+#: application/registration/Part.py:258
 msgid "key of the qualifier specific to the part"
 msgstr "用于描述元件特征的限定符（qualifier）"
 
-#: application/registration/Part.py:320
+#: application/registration/Part.py:273
+msgid "extract associated features as region annotations"
+msgstr "提取关联特征作为区域注释"
+
+#: application/registration/Part.py:332
 msgid "invalid part functionality"
 msgstr "元件功能错误"
 

@@ -7,42 +7,16 @@ Created on Sat Sep  6 19:59:36 2025
 
 import Bio.GenBank
 import Bio.GenBank.Record
-from .Sequence import SequenceFeature, SequenceRecord, SequenceFile
+from .Sequence import \
+    LocationRange, SequenceFeature, SequenceRecord, SequenceFile
 
-
-class GenbankLocationRange:
-    """
-    The container class holding the location of a feature in a record of 
-    GenBank file.
-    """
-    def __init__(self, start: int, stop: int, complement: bool = False):
-        """
-        Initialize a GenbankLocation object.
-
-        Parameters
-        ----------
-        start : int
-            The index of the start position of the range (1-based).
-        stop : int
-            The index of the stop position of the range (1-based).
-        complement : bool, optional
-            Whether the feature is on the reverse (complement) strand.
-            The default is False.
-
-        Returns
-        -------
-        None.
-        """
-        self.start = start
-        self.stop = stop
-        self.complement = complement
 
 class GenbankFile(SequenceFile):
     """
     The class for parsing GenBank files.
     """
     @staticmethod
-    def extractLocationRanges(location: str) -> list[GenbankLocationRange]:
+    def extractLocationRanges(location: str) -> list[LocationRange]:
         """
         Extract the location range from a location string.
 
@@ -53,8 +27,8 @@ class GenbankFile(SequenceFile):
 
         Returns
         -------
-        list[GenbankLocationRange]
-            A list of GenbankLocationRange objects representing the extracted 
+        list[LocationRange]
+            A list of LocationRange objects representing the extracted 
             location ranges.
         """
         if len(location) == 0:
@@ -80,36 +54,8 @@ class GenbankFile(SequenceFile):
             else:
                 start = int(location)
                 stop = int(location)
-            results.append(GenbankLocationRange(start, stop, complement))
+            results.append(LocationRange(start, stop, complement))
         return results
-    
-    @staticmethod
-    def extractSequenceByLocations(sequence: str, 
-                                   locationRanges: list[GenbankLocationRange])\
-                                 -> str:
-        """
-        Extract the sequence specified by a location string.
-
-        Parameters
-        ----------
-        sequence : str
-            The complete sequence string.
-        locationRanges: list[GenbankLocationRange]
-            A list of GenbankLocationRange objects representing the location 
-            ranges of a feature (1-based).
-
-        Returns
-        -------
-        str
-            The extracted sequence.
-        """
-        return ''.join(''.join(GenbankFile.complementDNA[X] 
-                               for X in sequence[X.stop - 1 : 
-                                                 (X.start - 2 if X.start > 1 
-                                                  else None) : -1]) 
-                       if X.complement
-                       else sequence[X.start - 1 : X.stop] 
-                       for X in locationRanges)
     
     @staticmethod
     def getFeatureFromRaw(feature: Bio.GenBank.Record.Feature, 
@@ -137,15 +83,36 @@ class GenbankFile(SequenceFile):
         if len(locationRanges) == 0:
             return SequenceFeature('')
         
+        direction = '-' if locationRanges[0].complement else '+', 
         sequence = GenbankFile.extractSequenceByLocations(sequence, 
                                                           locationRanges)
         qualifiers = {X.key[1 : -1]: 
                       X.value[1 : -1] if X.value[0] == X.value[-1] == '"' 
                       else X.value
                       for X in feature.qualifiers}
-        return SequenceFeature(feature.key, 
-                               '-' if locationRanges[0].complement else '+', 
+        return SequenceFeature(feature.key, locationRanges, direction, 
                                sequence, qualifiers)
+    
+    def getFeaturesByLocation(self, locus: str, location: LocationRange) \
+                              -> list[SequenceFeature]:
+        """
+        Overrides SequenceFile.getFeaturesByLocation().
+        """
+        features = []
+        with open(self.filename, 'r') as file:
+            for record in Bio.GenBank.parse(file):
+                if record.locus != locus:
+                    continue
+                
+                for feature in record.features:
+                    locationRanges = self.extractLocationRanges(feature.
+                                                                location)
+                    if any(location.includes(X) for X in locationRanges):
+                        features.append(
+                            GenbankFile.getFeatureFromRaw(feature, 
+                                                          record.sequence))
+        
+        return features
     
     def getFeatureGroupByQualifier(self, startValue: str = '', 
                                    stopValue: str = '', name: str = 'label') \

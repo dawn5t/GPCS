@@ -58,11 +58,11 @@ class PartRegistration(BaseRegistration):
                    MetadataEntry(6, 'insertStopPosition', 
                                  _('stop position of the insert fragment'), 
                                  int, False, None), 
-                   MetadataEntry(7, 'referenceID', 
-                                 _('unique identifier referred by the part'), 
-                                 str, False, ''), 
                    MetadataEntry(8, 'note', 
-                                 _('text note for the part'), str, False, '')
+                                 _('text note for the part'), str, False, ''), 
+                   MetadataEntry(9, 'referenceID', 
+                                 _('unique identifier referred by the part'), 
+                                 str, False, '')
         ]
         return entries
     
@@ -269,11 +269,15 @@ class PartFileRegistration(PartRegistration, FileRegistration):
                 MetadataEntry(6, 'insertStopPosition', 
                               _('stop position of the insert fragment'), 
                               int, False, None), 
-                MetadataEntry(7, 'referenceID', 
-                              _('unique identifier referred by the part'), 
-                              str, False, ''), 
+                MetadataEntry(7, 'associatedFeatures', 
+                              _('extract associated features as '
+                                'region annotations'), 
+                              bool, False, True), 
                 MetadataEntry(8, 'note', 
-                              _('text note for the part'), str, False, '')
+                              _('text note for the part'), str, False, ''), 
+                MetadataEntry(9, 'referenceID', 
+                              _('unique identifier referred by the part'), 
+                              str, False, '')
             ]
         return entries
 
@@ -342,7 +346,8 @@ class PartFileRegistration(PartRegistration, FileRegistration):
                     metadata['name'], metadata['note'], 
                     metadata['qualifierKey'], metadata['startPosition'], 
                     metadata['insertStartPosition'],
-                    metadata['insertStopPosition'], references)
+                    metadata['insertStopPosition'], 
+                    metadata['associatedFeatures'], references)
         except Exception as e:
             result.message = _('part creation failed: {}').format(e)
             return result

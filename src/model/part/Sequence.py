@@ -6,12 +6,49 @@ Created on Thu Jul 10 12:03:00 2025
 """
 
 
+class RegionAnnotation:
+    """
+    The container class holding the annotation of a region in a sequence.
+    """
+    def __init__(self, start: int, stop: int, text: str):
+        """
+        Initialize a RegionAnnotation object.
+
+        Parameters
+        ----------
+        start : int
+            The start position of the region to annotate.
+        stop : int
+            The stop position of the region to annotate.
+        text : str
+            A text annotation for the region.
+
+        Returns
+        -------
+        None.
+        """
+        self.start = start
+        self.stop = stop
+        self.text = text
+    
+    def toDict(self) -> dict:
+        """
+        Serialize the object to a dictionary.
+
+        Returns
+        -------
+        str
+            A dictionary containing the class data.
+        """
+        return self.__dict__
+
 class PartSequence:
     """
     The container class for part sequences.
     """
     def __init__(self, sequence = '', start = None, 
-                 insertStart = 0, insertStop = None):
+                 insertStart = 0, insertStop = None, 
+                 regions: list[RegionAnnotation] = None):
         """
         Initialize a PartSequence object.
 
@@ -32,6 +69,10 @@ class PartSequence:
             An integer indicating the stop position of the insert sequence 
             along the given sequence (0-based).
             The default is None, i.e. the last position on *sequence*.
+        regions : list[RegionAnnotation] or NoneType, optional
+            A list of RegionAnnotation objects holding the annotations of 
+            subsequences (regions), or None if no annotation.
+            The default is None.
 
         Returns
         -------
@@ -41,6 +82,7 @@ class PartSequence:
         self.start = start
         self.insertStart = insertStart
         self.insertStop = insertStop
+        self.regions = regions or list()
     
     def __eq__(self, other: object) -> bool:
         """
@@ -58,7 +100,8 @@ class PartSequence:
         """
         return isinstance(other, self.__class__) and \
                self.sequence == other.sequence and \
-               self.start == other.start
+               self.start == other.start and \
+               self.regions == other.regions
     
     def __getitem__(self, position: int) -> str:
         """
@@ -141,6 +184,34 @@ class PartSequence:
         """
         return self.sequence
     
+    def annotate(self, start: int, stop: int, text: str):
+        """
+        Add an annotation for a region.
+
+        Parameters
+        ----------
+        start : int
+            The start position of the region to annotate.
+        stop : int
+            The stop position of the region to annotate.
+        text : str
+            The text annotation to attach to the region.
+
+        Returns
+        -------
+        None.
+        """
+        # Check for the validity of positions
+        if start < 0 or stop > len(self.sequence):
+            return
+        
+        # Check for existing annotations
+        if any(X.start == start and X.stop == stop and X.text == text 
+               for X in self.regions):
+            return
+        
+        self.regions.append(RegionAnnotation(start, stop, text))
+    
     def insert(self) -> str:
         """
         Get the insert sequence of the part.
@@ -185,6 +256,8 @@ class PartSequence:
             newObject.sequence = classData['sequence']
         if 'start' in classData:
             newObject.start = classData['start']
+        if 'regions' in classData:
+            newObject.regions = classData['regions']
         
         return newObject
     
@@ -197,9 +270,11 @@ class PartSequence:
         str
             A dictionary containing the class data.
         """
-        return self.__dict__
+        return {'sequence': self.sequence, 'start': self.start, 
+                'insertStart': self.insertStart, 'insertStop': self.insertStop,
+                'regions': [X.toDict() for X in self.regions]}
     
-    def replace(self, sequence: str, start = 0, stop = None):
+    def replace(self, sequence: str, start: int = 0, stop = None):
         """
         Replace a specific region of the part with a given sequence.
 
@@ -221,8 +296,23 @@ class PartSequence:
         """
         if stop == None:
             stop = len(self.sequence)
+        
+        # Update the start position if needed
+        lengthDifference = len(sequence) + start - stop
         if self.start is not None and self.start >= stop:
-            self.start += len(sequence) + start - stop
+            self.start += lengthDifference
+        
+        # Update the region annotations if needed
+        for region in self.regions:
+            if region.start <= start and region.stop >= stop:
+                # The replaced region is included in the annotated region
+                region.stop += lengthDifference
+            elif region.start >= stop:
+                # The replaced region is upstream of the annotated region
+                region.start += lengthDifference
+                region.stop += lengthDifference
+        
+        # Update the sequence string
         self.sequence = self.sequence[:start] + sequence + self.sequence[stop:]
     
     @staticmethod

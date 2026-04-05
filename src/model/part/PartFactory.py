@@ -5,14 +5,13 @@ Created on Thu Aug 28 17:36:01 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
-from infrastructure.file.Genbank import GenbankFile
-from infrastructure.file.Snapgene import SnapgeneFile
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from .FunctionalityFactory import BaseFunctionalityFactory
 from .Part import BasePart
 from .PartException import \
     PartFunctionalityUnsupportedException, PartNotFoundInFileException
 from .Sequence import PartSequence
+from .SequenceFactory import PartSequenceFactory
 
 
 class BasePartFactory:
@@ -81,6 +80,7 @@ class BasePartFactory:
                                functionality: str, name: str, note: str = '', 
                                qualifierKey: str = 'label', start: int = 0, 
                                insertStart: int = 0, insertStop: int = None, 
+                               extraFeatureAsAnnotation = True, 
                                references: ReferenceList = None) \
                               -> BasePart:
         """
@@ -116,6 +116,10 @@ class BasePartFactory:
             The stop position of insert fragment along the sequence, or 
             None if the insert ends at the last character in the sequence.
             The default is None.
+        extraFeatureAsAnnotation : bool, optional
+            Whether to extract extra features within the range of matched 
+            feature as its annotations.
+            The default is True.
         references : ReferenceList or NoneType, optional
             A list of references to the part, or None if no known reference.
             The default is None.
@@ -128,18 +132,13 @@ class BasePartFactory:
         if functionality not in BasePartFactory.availableFunctionality():
             raise PartFunctionalityUnsupportedException(functionality)
         
-        # Extract the part sequence from the GenBank file
-        if fileType == 'snapgene':
-            file = SnapgeneFile(filename)
-        else:
-            file = GenbankFile(filename)
-        records = file.getSequencesByQualifier(name, qualifierKey)
-        if len(records) == 0 or len(records[0].features) == 0:
+        sequence = PartSequenceFactory.createFromSequenceFile(
+                                        filename, fileType, name, qualifierKey,
+                                        start, insertStart, insertStop, 
+                                        extraFeatureAsAnnotation)
+        if len(sequence) == 0:
             raise PartNotFoundInFileException(name)
-        sequence = records[0].features[0].sequence
         
         return BasePart(0, 
                         BaseFunctionalityFactory.createFromName(functionality),
-                        name, note, 
-                        PartSequence(sequence, start, insertStart, insertStop),
-                        references)
+                        name, note, sequence, references)

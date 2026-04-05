@@ -6,11 +6,85 @@ Created on Sat Nov 15 12:27:27 2025
 """
 
 
+class LocationRange:
+    """
+    The container class holding the location of a feature in a record of 
+    sequence file.
+    """
+    def __init__(self, start: int, stop: int, complement: bool = False):
+        """
+        Initialize a GenbankLocation object.
+
+        Parameters
+        ----------
+        start : int
+            The index of the start position of the range (1-based).
+        stop : int
+            The index of the stop position of the range (1-based).
+        complement : bool, optional
+            Whether the feature is on the reverse (complement) strand.
+            The default is False.
+
+        Returns
+        -------
+        None.
+        """
+        self.start = start
+        self.stop = stop
+        self.complement = complement
+    
+    def __eq__(self, other: "LocationRange") -> bool:
+        """
+        Assess the equality of the object.
+
+        Parameters
+        ----------
+        other : LocationRange
+            A LocationRange object to compare with.
+
+        Returns
+        -------
+        bool
+            Whether the object equals to the given object.
+        """
+        return isinstance(other, self.__class__) and \
+               self.start == other.start and \
+               self.stop == other.stop and \
+               self.complement == other.complement
+    
+    def __hash__(self) -> int:
+        """
+        Determine the hash value for the object.
+
+        Returns
+        -------
+        int
+            The hash value for the current state of the object.
+        """
+        return hash((self.start, self.stop, self.complement))
+    
+    def includes(self, other: "LocationRange") -> bool:
+        """
+        Determine if another location range is included in the range.
+
+        Parameters
+        ----------
+        other : LocationRange
+            A location range to compare with.
+
+        Returns
+        -------
+        bool
+            Whether the given range is included in the current range.
+        """
+        return self.start <= other.start and self.stop >= other.stop
+
 class SequenceFeature:
     """
     The container class holding a feature in a record of Sequence file.
     """
-    def __init__(self, key: str, direction: str = '', sequence: str = '', 
+    def __init__(self, key: str, location: list[LocationRange] = None, 
+                 direction: str = '', sequence: str = '', 
                  qualifiers: dict[str, str] = None):
         """
         Initialize a SequenceFeature object.
@@ -19,9 +93,13 @@ class SequenceFeature:
         ----------
         key : str
             The key of the feature.
+        location : set[LocationRange] or NoneType, optional
+            The location ranges covered by the feature, or None if its 
+            location is unknown.
+            The default is None.
         direction : str, optional
-            The direction of the feature with respect the parent sequence of 
-            the associated record.
+            The overall direction of the feature with respect the parent 
+            sequence of the associated record.
             The default is an empty string, i.e. unknown direction.
         sequence : str, optional
             The sequence associated with the feature, taking into 
@@ -36,9 +114,30 @@ class SequenceFeature:
         None.
         """
         self.key = key
+        self.location = location or list()
         self.direction = direction
         self.sequence = sequence
         self.qualifiers = qualifiers or dict()
+    
+    def __eq__(self, other: "SequenceFeature") -> bool:
+        """
+        Assess the equality of the object.
+
+        Parameters
+        ----------
+        other : SequenceFeature
+            A SequenceFeature object to compare with.
+
+        Returns
+        -------
+        bool
+            Whether the object equals to the given object.
+        """
+        return isinstance(other, self.__class__) and \
+               set(self.location) == set(other.location) and \
+               self.direction == other.direction and \
+               self.sequence == other.sequence and \
+               self.qualifiers == other.qualifiers
 
 class SequenceRecord:
     """
@@ -84,6 +183,33 @@ class SequenceFile:
         """
         self.filename = filename
     
+    @staticmethod
+    def extractSequenceByLocations(sequence: str, 
+                                   locationRanges: list[LocationRange]) -> str:
+        """
+        Extract the sequence specified by a location string.
+
+        Parameters
+        ----------
+        sequence : str
+            The complete sequence string.
+        locationRanges: list[LocationRange]
+            A list of LocationRange objects representing the location 
+            ranges of a feature (1-based).
+
+        Returns
+        -------
+        str
+            The extracted sequence.
+        """
+        return ''.join(''.join(SequenceFile.complementDNA[X] 
+                               for X in sequence[X.stop - 1 : 
+                                                 (X.start - 2 if X.start > 1 
+                                                  else None) : -1]) 
+                       if X.complement
+                       else sequence[X.start - 1 : X.stop] 
+                       for X in locationRanges)
+    
     def getFeatureGroupByQualifier(self, startValue: str = '', 
                                    stopValue: str = '', name: str = 'label') \
                                   -> list[SequenceRecord]:
@@ -114,6 +240,27 @@ class SequenceFile:
         """
         raise NotImplementedError(SequenceFile.getFeatureGroupByQualifier)
     
+    def getFeaturesByLocation(self, locus: str, location: LocationRange) \
+                             -> list[SequenceFeature]:
+        """
+        Extract features from a specific record delimited by a linear range.
+
+        Parameters
+        ----------
+        locus : str
+            A string indicating the locus of the record to search.
+        location : LocationRange
+            A LocationRange object indicating the range within which 
+            the features shall be extracted.
+
+        Returns
+        -------
+        list[SequenceRecord]
+            A list of SequenceRecord objects holding the features extracted 
+            from the given record.
+        """
+        raise NotImplementedError(SequenceFile.getFeaturesByLocation)
+     
     def getSequencesByQualifier(self, value: str, name: str = 'label') \
                               -> list[SequenceRecord]:
         """

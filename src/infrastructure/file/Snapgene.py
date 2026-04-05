@@ -8,7 +8,8 @@ Created on Sat Nov 15 12:24:40 2025
 import Bio.SeqFeature
 import Bio.SeqIO.SnapGeneIO
 import Bio.SeqRecord
-from .Sequence import SequenceFeature, SequenceRecord, SequenceFile
+from .Sequence import \
+    LocationRange, SequenceFeature, SequenceRecord, SequenceFile
 
 
 class SnapgeneFile(SequenceFile):
@@ -36,6 +37,17 @@ class SnapgeneFile(SequenceFile):
         SequenceFeature
             The corresponding SequenceFeature object.
         """
+        if feature.strand > 0:
+            direction = '+' 
+        elif feature.strand < 0:
+            direction = '-' 
+        else:
+            direction = ''
+        
+        locationRanges = [LocationRange(int(X.start), int(X.end), X.strand < 0) 
+                          for X in feature.location.parts]
+        sequence = feature.location.extract(sequence)
+        
         # Remove the paired quotes in values if any
         qualifiers = {key: values[0][1 : -1] 
                       if type(values[0]) == str and 
@@ -43,12 +55,31 @@ class SnapgeneFile(SequenceFile):
                          else str(values[0]) 
                       for key, values in feature.qualifiers.items()
                       if len(values) > 0}
-        sequence = feature.location.extract(sequence)
-        return SequenceFeature(feature.type, 
-                               '+' if feature.strand > 0 
-                               else '-' if feature.strand < 0 
-                               else '', 
+        
+        return SequenceFeature(feature.type, locationRanges, direction, 
                                str(sequence), qualifiers)
+    
+    def getFeaturesByLocation(self, locus: str, location: LocationRange) \
+                              -> list[SequenceFeature]:
+        """
+        Overrides SequenceFile.getFeaturesByLocation().
+        """
+        features = []
+        with open(self.filename, 'rb') as file:
+            for record in Bio.SeqIO.parse(file, format = 'snapgene'):
+                if record.name != locus:
+                    continue
+                
+                for feature in record.features:
+                    locationRanges = [LocationRange(int(X.start), int(X.end), 
+                                                    X.strand < 0) 
+                                      for X in feature.location.parts]
+                    if any(location.includes(X) or X.includes(location) 
+                           for X in locationRanges):
+                        features.append(
+                            SnapgeneFile.getFeatureFromRaw(feature,record.seq))
+        
+        return features
     
     def getFeatureGroupByQualifier(self, startValue: str = '', 
                                    stopValue: str = '', name: str = 'label') \
