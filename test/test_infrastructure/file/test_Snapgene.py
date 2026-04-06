@@ -190,6 +190,53 @@ class TestSnapgeneFile(unittest.TestCase):
         self.assertGreater(len(records), 0)
         # The first record should have at least one feature
         self.assertGreater(len(records[0].features), 0)
+    
+    # Tests for SnapgeneFile.getFeaturesByLocation()
+    def test_getFeaturesByLocation_promoter(self):
+        """Test extracting features within a location range."""
+        snap_file = SnapgeneFile(self.sampleFile)
+        # Promoter is at 0..9 (0-based in SnapGene format)
+        from infrastructure.file.Sequence import LocationRange
+        location = LocationRange(0, 9)
+        features = snap_file.getFeaturesByLocation('<unknown name>', location)
+        
+        self.assertGreater(len(features), 1)  # Should find source and promoter
+        
+        # Find the promoter in results
+        keys = [f.key for f in features]
+        self.assertIn('promoter', keys)
+    
+    def test_getFeaturesByLocation_terminator(self):
+        """Test extracting terminator feature."""
+        snap_file = SnapgeneFile(self.sampleFile)
+        # Terminator is at 14..19 (0-based, corresponding to 15..20 1-based)
+        from infrastructure.file.Sequence import LocationRange
+        location = LocationRange(14, 19)
+        features = snap_file.getFeaturesByLocation('<unknown name>', location)
+        
+        self.assertGreater(len(features), 0)
+        keys = [f.key for f in features]
+        self.assertIn('terminator', keys)
+    
+    def test_getFeaturesByLocation_no_features(self):
+        """Test extracting features outside sequence range."""
+        snap_file = SnapgeneFile(self.sampleFile)
+        # Sequence is only 20 bp in the sample file (0..19)
+        from infrastructure.file.Sequence import LocationRange
+        location = LocationRange(100, 110)
+        features = snap_file.getFeaturesByLocation('<unknown name>', location)
+        
+        self.assertEqual(len(features), 0)
+    
+    def test_getFeaturesByLocation_wrong_locus(self):
+        """Test with wrong locus name."""
+        snap_file = SnapgeneFile(self.sampleFile)
+        from infrastructure.file.Sequence import LocationRange
+        location = LocationRange(0, 9)
+        features = snap_file.getFeaturesByLocation('WrongName', location)
+        
+        self.assertEqual(len(features), 0)
+
 
 
 if __name__ == '__main__':

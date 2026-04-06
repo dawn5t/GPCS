@@ -7,7 +7,8 @@ Created on Sun Mar 29 18:34:00 2026
 """
 
 import unittest
-from infrastructure.file.Genbank import GenbankFile, GenbankLocationRange
+from infrastructure.file.Genbank import GenbankFile
+from infrastructure.file.Sequence import LocationRange
 
 
 class TestGenBankFile(unittest.TestCase):
@@ -22,7 +23,7 @@ class TestGenBankFile(unittest.TestCase):
         """Test simple range extraction (e.g., '1..10')."""
         result = GenbankFile.extractLocationRanges('1..10')
         self.assertEqual(len(result), 1)
-        self.assertIsInstance(result[0], GenbankLocationRange)
+        self.assertIsInstance(result[0], LocationRange)
         self.assertEqual(result[0].start, 1)
         self.assertEqual(result[0].stop, 10)
         self.assertFalse(result[0].complement)
@@ -71,7 +72,7 @@ class TestGenBankFile(unittest.TestCase):
     def test_extractSequenceByLocations_simple(self):
         """Test simple sequence extraction."""
         sequence = 'TTTCGTTCCA CTGAGCGTCA'.replace(' ', '')
-        location = GenbankLocationRange(1, 4)
+        location = LocationRange(1, 4)
         result = GenbankFile.extractSequenceByLocations(sequence, [location])
         self.assertEqual(result, 'TTTC')
     
@@ -80,21 +81,21 @@ class TestGenBankFile(unittest.TestCase):
         sequence = 'GCGTATATGC'.replace(' ', '')
         # 1-based position 2 to 6 gives characters at indices 1-5 
         # (Python slice) which is 5 characters: CGTAT
-        location = GenbankLocationRange(2, 6)
+        location = LocationRange(2, 6)
         result = GenbankFile.extractSequenceByLocations(sequence, [location])
         self.assertEqual(result, 'CGTAT')
     
     def test_extractSequenceByLocations_single_position(self):
         """Test single position sequence extraction."""
         sequence = 'GCGTATATGC'
-        location = GenbankLocationRange(3, 3)
+        location = LocationRange(3, 3)
         result = GenbankFile.extractSequenceByLocations(sequence, [location])
         self.assertEqual(result, 'G')
     
     def test_extractSequenceByLocations_complement(self):
         """Test complement sequence extraction."""
         sequence = 'ATGC'
-        location = GenbankLocationRange(1, 4, complement=True)
+        location = LocationRange(1, 4, complement=True)
         result = GenbankFile.extractSequenceByLocations(sequence, [location])
         # Reverse: GCAT, Complement: CGTA
         self.assertEqual(result, 'GCAT')
@@ -102,7 +103,7 @@ class TestGenBankFile(unittest.TestCase):
     def test_extractSequenceByLocations_join(self):
         """Test joined sequence extraction."""
         sequence = 'GCGTATATGC'
-        locations = [GenbankLocationRange(1, 2), GenbankLocationRange(9, 10)]
+        locations = [LocationRange(1, 2), LocationRange(9, 10)]
         result = GenbankFile.extractSequenceByLocations(sequence, locations)
         self.assertEqual(result, 'GCGC')
     
@@ -183,7 +184,53 @@ class TestGenBankFile(unittest.TestCase):
                                                   name = 'label')
         
         self.assertEqual(len(records), 0)
-
+    
+    # Tests for GenbankFile.getFeaturesByLocation()
+    def test_getFeaturesByLocation_promoter(self):
+        """Test extracting features within a location range."""
+        gb_file = GenbankFile(self.sampleFile)
+        # Promoter is at 1..10
+        location = LocationRange(1, 10)
+        features = gb_file.getFeaturesByLocation('Sample', location)
+        
+        self.assertGreater(len(features), 0)
+        self.assertEqual(features[0].key, 'promoter')
+    
+    def test_getFeaturesByLocation_source(self):
+        """Test extracting source feature that covers query range."""
+        gb_file = GenbankFile(self.sampleFile)
+        # Source is at 1..20 (includes the query range, not vice versa)
+        location = LocationRange(5, 8)
+        features = gb_file.getFeaturesByLocation('Sample', location)
+        
+        self.assertEqual(len(features), 0)
+    
+    def test_getFeaturesByLocation_terminator(self):
+        """Test extracting terminator feature."""
+        gb_file = GenbankFile(self.sampleFile)
+        # Terminator is at 15..20
+        location = LocationRange(15, 20)
+        features = gb_file.getFeaturesByLocation('Sample', location)
+        
+        self.assertGreater(len(features), 0)
+        self.assertEqual(features[0].key, 'terminator')
+    
+    def test_getFeaturesByLocation_no_features(self):
+        """Test extracting features outside sequence range."""
+        gb_file = GenbankFile(self.sampleFile)
+        # Sequence is only 20 bp
+        location = LocationRange(100, 110)
+        features = gb_file.getFeaturesByLocation('Sample', location)
+        
+        self.assertEqual(len(features), 0)
+    
+    def test_getFeaturesByLocation_wrong_locus(self):
+        """Test with wrong locus name."""
+        gb_file = GenbankFile(self.sampleFile)
+        location = LocationRange(1, 10)
+        features = gb_file.getFeaturesByLocation('WrongLocus', location)
+        
+        self.assertEqual(len(features), 0)
 
 if __name__ == '__main__':
     unittest.main()
