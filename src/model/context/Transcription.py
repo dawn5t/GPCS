@@ -38,24 +38,3 @@ class TranscriptionalContext(BaseContext):
         None.
         """
         super().__init__(ID, 'transcription', host, name, references, unit)
-    
-    @classmethod
-    def fromDict(ClassType, classData: dict):
-        """
-        Deserialize a dictionary to a TranscriptionalContext object.
-
-        Returns
-        -------
-        TranscriptionalContext
-            A TranscriptionalContext object constructed from the given 
-            dictionary.
-        """
-        newObject = ClassType(classData['ID'], classData['host'], 
-                              TranscriptionUnit.fromDict(classData['unit']))
-        if 'name' in classData:
-            newObject.name = classData['name']
-        if 'references' in classData:
-            newObject.references = \
-                ReferenceList.fromDict(classData['references'])
-        
-        return newObject

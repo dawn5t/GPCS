@@ -69,28 +69,6 @@ class BaseContext:
                self.references == other.references and \
                self.unit == other.unit
     
-    @classmethod
-    def fromDict(ClassType, classData: dict):
-        """
-        Deserialize a dictionary to a BaseContext object.
-
-        Returns
-        -------
-        BaseContext
-            A BaseContext object constructed from the given dictionary.
-        """
-        newObject = ClassType(classData['ID'], classData['contextType'], 
-                              classData['host'])
-        if 'name' in classData:
-            newObject.name = classData['name']
-        if 'references' in classData:
-            newObject.references = \
-                ReferenceList.fromDict(classData['references'])
-        if 'unit' in classData:
-            newObject.unit = BaseUnit.fromDict(classData['unit'])
-       
-        return newObject
-    
     def toDict(self) -> dict:
         """
         Serialize the object to a dictionary.
