@@ -103,4 +103,4 @@ class BaseContext:
         return {'ID': self.ID, 'contextType': self.contextType, 
                 'host': self.host, 'name': self.name, 
                 'references': self.references.toDict(), 
-                'unit': self.unit.toDict()}
+                'unit': None if self.unit is None else self.unit.toDict()}

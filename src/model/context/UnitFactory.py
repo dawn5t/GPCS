@@ -121,7 +121,6 @@ class BaseUnitFactory:
             A string representing the name of the new unit.
             The default is an empty string, i.e. the name shall be 
             automatically determined from its components.
-            The default is None.
         unitType : str or NoneType, optional
             A string representing the type of the new unit, or None if 
             the type shall be automatically determined from its components.
@@ -132,14 +131,21 @@ class BaseUnitFactory:
         BaseUnit
             A new BaseUnit object containing **units** as its children.
         """
-        name = '-'.join(X.name for X in units 
-                        if X is not None and len(X.name) > 0)
-        unitTypes = set(X.unitType for X in units)
+        if any(X is not None for X in units):
+            jointName = '-'.join(X.name for X in units 
+                                 if X is not None and len(X.name) > 0)
+            unitTypes = set(X.unitType for X in units if X is not None)
+        else:
+            jointName = ''
+            unitTypes = set()
+        
+        if len(name) == 0:
+            name = jointName
         if unitType is None:
-            unitType = next(iter(X for X in 
-                                 ('replication','transcription','translation')
+            unitType = next(iter(X for X in BaseUnitFactory.availableUnit() 
                                  if X in unitTypes), '')
-        references = ReferenceList([Y for X in units for Y in X.references])
+        references = ReferenceList([Y for X in units if X is not None 
+                                    for Y in X.references])
         newUnit = BaseUnit(name, 'replication', references)
         newUnit.children = units
         return newUnit
