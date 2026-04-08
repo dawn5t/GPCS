@@ -1,0 +1,18 @@
+LOCUS       TestSeq                 100 bp     DNA     linear   UNK 01-JAN-2026
+DEFINITION  Test sequence.
+ACCESSION   TEST001
+VERSION     TEST001.1
+KEYWORDS    .
+SOURCE      Test Organism
+  ORGANISM  Test Organism
+            Test clade.
+FEATURES             Location/Qualifiers
+     source          1..100
+                     /organism="Test Organism"
+                     /label="test_feature"
+     gene            10..50
+                     /gene="testGene"
+ORIGIN      
+        1 gcgcgcgcgc acacacacac gctgctgctg cagcagcagc agagagagag tctctctctc
+       61 tgtgtgtgtg atatatatat aaaaaaaacc ggccccccgg 
+//

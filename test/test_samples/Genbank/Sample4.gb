@@ -1,0 +1,13 @@
+LOCUS       Seq1                    50 bp      DNA     linear   UNK 01-JAN-2026
+DEFINITION  Sequence 1.
+ACCESSION   SEQ1
+VERSION     SEQ1.1
+SOURCE      Test Organism
+  ORGANISM  Test Organism
+FEATURES             Location/Qualifiers
+     source          1..50
+                     /organism="Test Organism"
+                     /label="seq1_feature"
+ORIGIN      
+        1 gcgcgcgcgc acacacacac gctgctgctg cagcagca ga
+//

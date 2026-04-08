@@ -1,0 +1,13 @@
+LOCUS       Seq2                    60 bp      DNA     linear   UNK 01-JAN-2026
+DEFINITION  Sequence 2.
+ACCESSION   SEQ2
+VERSION     SEQ2.1
+SOURCE      Test Organism
+  ORGANISM  Test Organism
+FEATURES             Location/Qualifiers
+     source          1..60
+                     /organism="Test Organism"
+                     /label="seq2_feature"
+ORIGIN      
+        1 gcgcgcgcgc acacacacac gctgctgctg cagcagcaga gagagataca tatatatata
+//

@@ -1,0 +1,20 @@
+LOCUS       lacZ                    200 bp     DNA     linear   UNK 01-JAN-2026
+DEFINITION  Test sequence.
+ACCESSION   TEST002
+VERSION     TEST002.1
+KEYWORDS    .
+SOURCE      Escherichia coli
+  ORGANISM  Escherichia coli
+            Bacteria; Proteobacteria.
+FEATURES             Location/Qualifiers
+     source          1..200
+                     /organism="Escherichia coli"
+                     /label="promoter_region"
+     gene            1..50
+                     /label="lacZ"
+ORIGIN      
+        1 ataatgttct gaaagcagaa acgtgtaaca gccatcacag aaaccggaaa cccgtactga
+       61 agcaatttcg aaaaaacgcc tcaggatcta gcataccgtt ggcccccgct tccgggataa
+      121 ccgcgttgat aaaacctttc gtaaatttta ccccgccggaa gtcatgggta agcagcaaga
+      181 atcaactcaa ttatcaccca aagaaa aaac cacaccaccc 
+//
