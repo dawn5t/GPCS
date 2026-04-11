@@ -27,6 +27,24 @@ class BaseOperatingStep:
         """
         self.name = name
         self.description = description
+    
+    def __eq__(self, other: "BaseOperatingStep") -> bool:
+        """
+        Assess the equality of the object.
+
+        Parameters
+        ----------
+        other : BaseOperatingStep
+            A BaseOperatingStep object to compare with.
+
+        Returns
+        -------
+        bool
+            Whether the object equals to the given object.
+        """
+        return isinstance(other, self.__class__) and \
+               self.name == other.name and \
+               self.description == other.description
 
 class BaseOperation:
     """
@@ -46,3 +64,20 @@ class BaseOperation:
         None.
         """
         self.steps = steps
+    
+    def __eq__(self, other: "BaseOperation") -> bool:
+        """
+        Assess the equality of the object.
+
+        Parameters
+        ----------
+        other : BaseOperation
+            A BaseOperation object to compare with.
+
+        Returns
+        -------
+        bool
+            Whether the object equals to the given object.
+        """
+        return isinstance(other, self.__class__) and \
+               self.steps == other.steps
