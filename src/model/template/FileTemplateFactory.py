@@ -99,10 +99,10 @@ class FileTemplateFactory:
                         targetFile.write(sourceFile.read())
         
         with open(fileInfoFilename, 'w') as fileInfoFile:
-            json.dumps(fileInfoFile, 
-                       [{'name': X.name, 'suffix': X.suffix, 'size': X.size, 
-                         'description': X.description} 
-                        for X in template.files])
+            fileInfoFile.write(
+                json.dumps([{'name': X.name, 'suffix': X.suffix,
+                             'size': X.size, 'description': X.description} 
+                            for X in template.files]))
         
         if len(localeFilename) > 0:
             localeMap = dict()
