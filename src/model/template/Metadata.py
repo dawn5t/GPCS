@@ -94,21 +94,21 @@ class MetadataList:
         """
         return iter(self.entries)
     
-    def getByID(self, ID: int) -> MetadataEntry:
+    def getByName(self, name: int) -> MetadataEntry:
         """
-        Get an entry in the collection by its identity.
+        Get an entry in the collection by its name.
 
         Parameters
         ----------
-        ID : int
-            The identity of an entry in the collection.
+        name : int
+            The name of an entry in the collection.
 
         Returns
         -------
         MetadataEntry
             The metadata entry of the specified identity.
         """
-        return next(iter(X for X in self.entries if X.ID == ID))
+        return next(iter(X for X in self.entries if X.name == name))
     
     @classmethod
     def fromJSON(ClassType, classData: str) -> "MetadataList":
