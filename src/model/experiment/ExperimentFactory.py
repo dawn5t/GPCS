@@ -13,8 +13,7 @@ from model.environment.Environment import BaseEnvironment
 from model.quantity.Measure import BaseMeasure
 from .Experiment import BaseExperiment
 from .ExperimentException import \
-    ContextIdsNotFoundException, ContextNamesNotFoundException, \
-    PartIdsNotFoundException, PartNamesNotFoundException
+    ContextNamesNotFoundException, PartNamesNotFoundException
 from .Measurement import BaseMeasurement
 from .TabularMeasurementFactory import TabularMeasurementFactory
 
@@ -64,68 +63,6 @@ class BaseExperimentFactory:
         """
         self.partMapper = mapper
     
-    def checkContexts(self, measurements: list[BaseMeasurement]) -> bool:
-        """
-        Check the validity of associated contexts for a list of measurements.
-
-        Parameters
-        ----------
-        measurements : list[BaseMeasurement]
-            A list of BaseMeasurement objects whose associated contexts 
-            are to be checked.
-
-        Raises
-        ------
-        ContextIdsNotFoundException
-            Raised when any associated context cannot be found.
-        
-        Returns
-        -------
-        bool
-            Whether the contexts associated with the given measurements 
-            are valid.
-        """
-        nonexistentIDs = set()
-        for record in measurements:
-            if record.gene is not None and \
-               not self.contextRepository.exists(record.gene.contextID):
-                nonexistentIDs.add(record.gene.contextID)
-        if len(nonexistentIDs) > 0:
-            raise ContextIdsNotFoundException(nonexistentIDs)
-        
-        return True
-    
-    def checkParts(self, measurements: list[BaseMeasurement]) -> bool:
-        """
-        Check the validity of associated parts for a list of measurements.
-
-        Parameters
-        ----------
-        measurements : list[BaseMeasurement]
-            A list of BaseMeasurement objects whose associated parts are to 
-            be checked.
-
-        Raises
-        ------
-        PartIdsNotFoundException
-            Raised when any associated part cannot be found.
-        
-        Returns
-        -------
-        bool
-            Whether the parts associated with the given measurements are valid.
-        """
-        nonexistentIDs = set()
-        for record in measurements:
-            if record.gene is not None:
-                nonexistentIDs.update({X for X in record.gene.partIDs 
-                                       if not 
-                                       self.contextRepository.exists(X)})
-        if len(nonexistentIDs) > 0:
-            raise PartIdsNotFoundException(nonexistentIDs)
-        
-        return True
-    
     def regularizeMeasurements(self, measurements: list[BaseMeasurement]):
         """
         Regularize the identity of associated contexts and parts for a list of 
@@ -156,8 +93,6 @@ class BaseExperimentFactory:
                     nonexistentNames.add(name)
             if len(nonexistentNames) > 0:
                 raise ContextNamesNotFoundException(nonexistentNames)
-        else:
-            self.checkContexts(measurements)
         
         # Check for the validity of associated parts
         if self.partMapper:
@@ -176,8 +111,6 @@ class BaseExperimentFactory:
                     record.gene.partIDs = {X[0] for X in matchedIDs}
             if len(nonexistentNames) > 0:
                 raise PartNamesNotFoundException(nonexistentNames)
-        else:
-            self.checkParts(measurements)
         
         return measurements
     
