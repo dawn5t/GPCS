@@ -92,8 +92,11 @@ class BasePropertyFactory:
                            propertyName)
         measureUnit = next((X.unit for X in measures if len(X.unit) > 0), '')
         
-        background = self.statistic([X for X in backgroundMeasures 
-                                     if X.name == measureName])
+        if backgroundMeasures is None:
+            background = 0
+        else:
+            background = self.statistic([X for X in backgroundMeasures 
+                                         if X.name == measureName])
         value = self.statistic(measures) - background
         
         return BaseProperty(propertyName, 
@@ -201,7 +204,7 @@ class RelativePropertyFactory(BasePropertyFactory):
         
         referenceValue = referenceProperty.value.value
         if referenceValue == 0:
-            raise PropertyValueInvalidException(self.referenceProperty.name, 
+            raise PropertyValueInvalidException(referenceProperty.name, 
                                                 referenceValue)
         
         value = baseProperty.value.value / referenceValue

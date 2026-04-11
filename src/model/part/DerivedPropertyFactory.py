@@ -71,11 +71,14 @@ class BaseStrengthFactory(BasePropertyFactory):
             raise PropertyNormalizationInvalidException(propertyName, 
                                                         normalizingFactor)
         
-        background = self.statistic([X for X in backgroundMeasures 
-                                     if X.name == strengthMeasureName])
-        for measure in strengthMeasures:
-            measure.value -= background
-        value = self.statistic(strengthMeasures) / normalizingFactor
+        if backgroundMeasures is None:
+            background = 0
+        else:
+            background = self.statistic([X for X in backgroundMeasures 
+                                         if X.name == strengthMeasureName])
+        adjustedStrengthMeasures = [BaseMeasure(X.name, X.value - background, X.unit) 
+                                     for X in strengthMeasures]
+        value = self.statistic(adjustedStrengthMeasures) / normalizingFactor
         
         if len(normalizingMeasureUnit) > 0:
             if strengthMeasureUnit != normalizingMeasureUnit:
