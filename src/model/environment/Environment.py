@@ -162,9 +162,11 @@ class BaseEnvironment:
             The corresponding physical quantity.
         """
         value = next(iter((X for X in self.conditions if X.name == name)),None)
-        if value is None:
-            return BaseMeasure(name, None)
-        return value
+        if value is not None:
+            return value
+        if default is not None:
+            return default
+        return BaseMeasure(name, None)
     
     def includes(self, other: "BaseEnvironment") -> bool:
         """
