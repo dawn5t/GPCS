@@ -7,6 +7,7 @@ Created on Sun Mar 29 18:34:00 2026
 """
 
 import unittest
+from infrastructure.file.Sequence import LocationRange
 from infrastructure.file.Snapgene import SnapgeneFile
 
 
@@ -196,7 +197,6 @@ class TestSnapgeneFile(unittest.TestCase):
         """Test extracting features within a location range."""
         snap_file = SnapgeneFile(self.sampleFile)
         # Promoter is at 0..9 (0-based in SnapGene format)
-        from infrastructure.file.Sequence import LocationRange
         location = LocationRange(0, 9)
         features = snap_file.getFeaturesByLocation('<unknown name>', location)
         
@@ -210,7 +210,6 @@ class TestSnapgeneFile(unittest.TestCase):
         """Test extracting terminator feature."""
         snap_file = SnapgeneFile(self.sampleFile)
         # Terminator is at 14..19 (0-based, corresponding to 15..20 1-based)
-        from infrastructure.file.Sequence import LocationRange
         location = LocationRange(14, 19)
         features = snap_file.getFeaturesByLocation('<unknown name>', location)
         
@@ -222,7 +221,6 @@ class TestSnapgeneFile(unittest.TestCase):
         """Test extracting features outside sequence range."""
         snap_file = SnapgeneFile(self.sampleFile)
         # Sequence is only 20 bp in the sample file (0..19)
-        from infrastructure.file.Sequence import LocationRange
         location = LocationRange(100, 110)
         features = snap_file.getFeaturesByLocation('<unknown name>', location)
         
@@ -231,7 +229,6 @@ class TestSnapgeneFile(unittest.TestCase):
     def test_getFeaturesByLocation_wrong_locus(self):
         """Test with wrong locus name."""
         snap_file = SnapgeneFile(self.sampleFile)
-        from infrastructure.file.Sequence import LocationRange
         location = LocationRange(0, 9)
         features = snap_file.getFeaturesByLocation('WrongName', location)
         

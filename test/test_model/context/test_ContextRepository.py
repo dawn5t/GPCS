@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from infrastructure.config.Database import BaseDatabaseConfig
 from infrastructure.database.StaticResource import ContextDB
+from model.context.Context import BaseContext
 from model.context.ContextRepository import BaseContextRepository
 from model.context.ContextException import ContextNotFoundException
 from model.context.Unit import \
@@ -188,7 +189,6 @@ class TestBaseContextRepository(unittest.TestCase):
     
     def test_deposit_without_unit(self):
         """Test deposit of context without unit (minimal context)."""
-        from model.context.Context import BaseContext
         
         context = BaseContext(200, 'replication', 'E. coli')
         context.name = 'Minimal_Context'

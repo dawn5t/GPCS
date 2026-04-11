@@ -10,8 +10,10 @@ import os
 import unittest
 import shutil
 import tempfile
+from infrastructure.file.Sequence import LocationRange, SequenceFeature
+from infrastructure.reference.Reference import InternalReference
 from infrastructure.reference.ReferenceCollection import ReferenceList
-from infrastructure.file.Sequence import SequenceFeature
+from infrastructure.search.Entity import BasePartSearch
 from model.context.Unit import \
     BaseUnit, ReplicationUnit, TranscriptionUnit, TranslationUnit
 from model.context.UnitFactory import BaseUnitFactory
@@ -195,7 +197,6 @@ class TestBaseUnitFactory(unittest.TestCase):
     
     def test_create_from_multiple_units_references_merged(self):
         """Test that references are merged from all units."""
-        from infrastructure.reference.Reference import InternalReference
         
         ref1 = InternalReference('test_ref', 'Internal', 1)
         ref2 = InternalReference('ref2', 'Internal', 2)
@@ -212,7 +213,6 @@ class TestBaseUnitFactory(unittest.TestCase):
     # Tests for BaseUnitFactory.createFromSequenceFeature()
     def test_create_from_sequence_feature_invalid_type(self):
         """Test that invalid feature type returns None."""
-        from infrastructure.file.Sequence import LocationRange
         
         lr = LocationRange(0, 10)
         feature = SequenceFeature('codon_start', [lr], sequence='ATCG', 
@@ -226,7 +226,6 @@ class TestBaseUnitFactory(unittest.TestCase):
     
     def test_create_from_sequence_feature_valid_type(self):
         """Test creating unit from valid feature."""
-        from infrastructure.file.Sequence import LocationRange
         
         lr = LocationRange(0, 10)
         feature = SequenceFeature('promoter', [lr], sequence = 'ATCG', 
@@ -241,7 +240,6 @@ class TestBaseUnitFactory(unittest.TestCase):
     
     def test_create_from_sequence_feature_no_qualifier_key(self):
         """Test creating unit when qualifier key not present."""
-        from infrastructure.file.Sequence import LocationRange
         
         lr = LocationRange(0, 10)
         feature = SequenceFeature('cds', [lr], sequence='ATCG', 
@@ -256,8 +254,6 @@ class TestBaseUnitFactory(unittest.TestCase):
     
     def test_create_from_sequence_feature_with_part_mapper(self):
         """Test creating unit with partMapper creates references."""
-        from infrastructure.file.Sequence import LocationRange
-        from infrastructure.search.Entity import BasePartSearch
         
         lr = LocationRange(0, 8)
         feature = SequenceFeature('cds', [lr], sequence='ATCGATCG', 
@@ -279,7 +275,6 @@ class TestBaseUnitFactory(unittest.TestCase):
     
     def test_create_from_sequence_feature_empty_sequence(self):
         """Test that empty sequence creates unit without references."""
-        from infrastructure.file.Sequence import LocationRange
         
         lr = LocationRange(0, 0)
         feature = SequenceFeature('cds', [lr], sequence='', 
@@ -290,10 +285,9 @@ class TestBaseUnitFactory(unittest.TestCase):
         
         self.assertIsNotNone(result)
     
-    # Tests for createFromSequenceFeatures and createMultipleFromSequenceFeatures
+    # Tests for BaseUnitFactory.createFromSequenceFeatures()
     def test_create_from_sequence_features_translation(self):
         """Test creating translation unit from features."""
-        from infrastructure.file.Sequence import LocationRange
         
         lr_rbs = LocationRange(0, 4)
         lr_cds = LocationRange(4, 12)
@@ -311,7 +305,6 @@ class TestBaseUnitFactory(unittest.TestCase):
     
     def test_create_from_sequence_features_transcription(self):
         """Test creating transcription unit from features."""
-        from infrastructure.file.Sequence import LocationRange
         
         lr_prom = LocationRange(0, 4)
         lr_mrna = LocationRange(4, 12)
@@ -330,9 +323,9 @@ class TestBaseUnitFactory(unittest.TestCase):
         
         self.assertEqual(result.unitType, 'transcription')
     
+    # Tests for BaseUnitFactory.createMultipleFromSequenceFeatures()
     def test_create_multiple_from_sequence_features_translation(self):
         """Test creating multiple translation units."""
-        from infrastructure.file.Sequence import LocationRange
         
         lr_rbs1 = LocationRange(0, 4)
         lr_cds1 = LocationRange(4, 8)
@@ -358,7 +351,6 @@ class TestBaseUnitFactory(unittest.TestCase):
     
     def test_create_multiple_from_sequence_features_transcription(self):
         """Test creating multiple transcription units."""
-        from infrastructure.file.Sequence import LocationRange
         
         lr_prom1 = LocationRange(0, 4)
         lr_mrna1 = LocationRange(4, 8)

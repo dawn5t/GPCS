@@ -7,6 +7,7 @@ Created on Mon Apr  6 20:08:11 2026
 """
 
 import unittest
+from infrastructure.reference.Reference import InternalReference
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from model.context.Unit import \
     BaseUnit, ReplicationUnit, TranscriptionUnit, TranslationUnit, \
@@ -83,7 +84,6 @@ class TestBaseUnit(unittest.TestCase):
     
     def test_equality_different_references(self):
         """Test inequality when references differ."""
-        from infrastructure.reference.Reference import InternalReference
         
         ref1 = InternalReference('test_ref', 'Internal', 1)
         refs1 = ReferenceList([ref1])

@@ -6,6 +6,7 @@ Created on Sun Mar 29 15:29:26 2026
 @author: Qwen3.5-27B
 """
 
+import datetime
 import os
 import shutil
 import tempfile
@@ -127,8 +128,6 @@ class TestStaticResource(unittest.TestCase):
         self.assertTrue(len(timestamp) > 0)
     
     def test_parseTime(self):
-        import datetime
-        
         database = BaseStaticResource(self.config, 'parse_time_test')
         
         # Get current timestamp and parse it back
