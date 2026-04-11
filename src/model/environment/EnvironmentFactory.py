@@ -116,6 +116,8 @@ class BaseEnvironmentFactory:
                                  for X in measureNames) + '\n')
         dataFile.write('\n'.join('\t'.join('{}\t{}'.format(X[Y].value, 
                                                            X[Y].unit) 
+                                           if Y in X.conditionNames() 
+                                           else '\t' 
                                            for Y in measureNames) 
                                 for X in environments))
         dataFile.close()
