@@ -32,8 +32,8 @@ class BasePartFactory:
     
     @staticmethod
     def createFromSequence(functionality: str, name: str, sequence: str, 
-                           start: int = 0, insertStart: int = 0, 
-                           insertStop: int = None, 
+                           note: str = '', start: int = 0, 
+                           insertStart: int = 0, insertStop: int = None, 
                            references: ReferenceList = None) -> BasePart:
         """
         Create a BasePart object from a sequence string.
@@ -46,6 +46,8 @@ class BasePartFactory:
             The name of the part.
         sequence : str
             The sequence of the part.
+        note : str, optional
+            The text note for the part. The default is an empty string.
         start : int, optional
             The conventional start site (+1 position) along the sequence.
             The default is 0, i.e. the first character in the sequence.
@@ -71,7 +73,7 @@ class BasePartFactory:
         
         return BasePart(0, 
                         BaseFunctionalityFactory.createFromName(functionality),
-                        name, 
+                        name, note, 
                         PartSequence(sequence, start, insertStart, insertStop),
                         references)
     

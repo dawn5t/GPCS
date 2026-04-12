@@ -115,8 +115,8 @@ class PartRegistration(BaseRegistration):
         try:
             part = BasePartFactory.createFromSequence(
                                             functionality, name, 
-                                            metadata['note'], 
                                             metadata['sequence'], 
+                                            metadata['note'], 
                                             metadata['startPosition'], 
                                             metadata['insertStartPosition'], 
                                             metadata['insertStopPosition'], 
@@ -201,7 +201,7 @@ class PartRegistration(BaseRegistration):
             referenceIDs = [None] * len(sequences)
         try:
             parts = [BasePartFactory.createFromSequence(functionality, name, 
-                                                        note, sequence, start, 
+                                                        sequence, note, start, 
                                                         insertStart,insertStop,
                                                         references) 
                      for name, note, sequence, start, 
