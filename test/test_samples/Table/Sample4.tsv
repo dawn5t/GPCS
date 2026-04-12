@@ -1,0 +1,3 @@
+temperature	unit(temperature)	pH	unit(pH)	light_intensity	unit(light_intensity)
+37.0	Celsius	7.2	lux	500	
+30.0	Celsius	8.0	lux	1000	
