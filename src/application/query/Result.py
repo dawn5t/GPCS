@@ -5,6 +5,8 @@ Created on Fri Sep 19 12:15:24 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from model.quantity.Measure import BaseMeasure
+
 
 class BaseQueryResult:
     """
@@ -101,6 +103,24 @@ class Measure:
         self.name = name
         self.value = value
         self.unit = unit
+    
+    @classmethod
+    def fromModel(ClassType, measure: BaseMeasure) -> "Measure":
+        """
+        Construct a Measure object from a measure model.
+
+        Parameters
+        ----------
+        measure : BaseMeasure
+            A BaseMeasure object holding the information about a physical 
+            quantity.
+
+        Returns
+        -------
+        Measure
+            A Measure object constructed from the given measure model.
+        """
+        return ClassType(measure.name, measure.value.value, measure.unit)
 
 class Reference:
     """

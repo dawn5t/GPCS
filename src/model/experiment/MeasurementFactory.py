@@ -6,9 +6,10 @@ Created on Mon Aug  4 19:26:47 2025
 """
 
 from infrastructure.file.Table import BaseTabularfile
-from model.environment.Environment import BaseEnvironment
+from model.environment.EnvironmentCollection import EnvironmentList
 from model.quantity.Measure import BaseMeasure
-from .Gene import BaseGene
+from model.quantity.MeasureCollection import MeasureList
+from .GeneCollection import GeneList
 from .Measurement import BaseMeasurement
 
 
@@ -17,8 +18,9 @@ class BaseMeasurementFactory:
     The base class of factories for BaseMeasurement.
     """
     @staticmethod
-    def createFromFile(dataFilename: str, geneMap: dict[int, BaseGene], 
-                       environmentMap: dict[int, BaseEnvironment]) \
+    def createFromFile(dataFilename: str, genes: GeneList, 
+                       environments: EnvironmentList, 
+                       measures: MeasureList = None) \
                       -> list[BaseMeasurement]:
         """
         Create a BaseMeasurement object from a data file.
@@ -28,12 +30,16 @@ class BaseMeasurementFactory:
         dataFilename : str
             A string representing the path to a table (TSV) file containing 
             the measured quantities.
-        geneMap : dict[int, BaseGene]
-            A dictionary of integers pointing to BaseGene objects holding 
-            the genetic materials.
-        environmentMap : dict[int, BaseEnvironment]
-            A dictionary of integers pointing to BaseEnvironment objects 
-            holding the environmental conditions.
+        genes : GeneList
+            A GeneList object holding the ordered genetic materials.
+        environments : EnvironmentList
+            A EnvironmentList object holding the ordered environmental 
+            conditions.
+        measures : MeasureList or NoneType, optional
+            A MeasureList object holding the details about ordered measured 
+            quantities, or None if the measures shall be directly read from 
+            the table file.
+            The default is None.
 
         Returns
         -------
@@ -50,6 +56,10 @@ class BaseMeasurementFactory:
             raise ValueError('missing column "{}" in data file "{}"'.
                              format(', '.join(missingColumnNames), 
                                     dataFilename))
+        if 'measure' in columnNames:
+            measureColumnIndex = columnNames.index('measure')
+        else:
+            measureColumnIndex = None
         nameColumnIndex = columnNames.index('name')
         valueColumnIndex = columnNames.index('value')
         unitColumnIndex = columnNames.index('unit')
@@ -59,18 +69,22 @@ class BaseMeasurementFactory:
         
         measurements = dataFile.getIdentifiableRows('ID')
         return [BaseMeasurement(ID, 
-                                BaseMeasure(values[nameColumnIndex], 
-                                            values[valueColumnIndex], 
-                                            values[unitColumnIndex]), 
+                                measures[values[measureColumnIndex]] 
+                                if measureColumnIndex is not None 
+                                else BaseMeasure(values[nameColumnIndex], 
+                                                 values[valueColumnIndex], 
+                                                 values[unitColumnIndex]), 
                                 str(values[sampleColumnIndex]), 
-                                geneMap.get(values[geneColumnIndex], None), 
-                                environmentMap.get(
-                                    values[environmentColumnIndex], None)) 
+                                None if values[geneColumnIndex] == 'None' 
+                                else genes[values[geneColumnIndex]], 
+                                None if values[environmentColumnIndex]=='None' 
+                                else 
+                                environments[values[environmentColumnIndex]]) 
                 for ID, values in measurements.items()]
     
     @staticmethod
-    def dumpToDataFile(measurements: list[BaseMeasurement], dataFilename: str)\
-                      -> (list[BaseGene], list[BaseEnvironment]):
+    def dumpToFile(measurements: list[BaseMeasurement], dataFilename: str)\
+                      -> (MeasureList, GeneList, EnvironmentList):
         """
         Write experimental results to a data file (TSV).
 
@@ -80,36 +94,38 @@ class BaseMeasurementFactory:
             A list of BaseMeasurement objects.
         dataFilename : str
             Path to write the records.
-        environmentMap : dict[int, BaseEnvironment]
+        environments : dict[int, BaseEnvironment]
             A dictionary of integers pointing to BaseEnvironment objects 
             holding the environmental conditions.
 
         Returns
         -------
-        (list[BaseGene], list[BaseEnvironment])
+        (MeasureList, GeneList, list[BaseEnvironment])
             A tuple of the following items:
-                - A list of BaseGene objects holding the unique and ordered 
-                  genetic materials.
-                - A list of BaseEnvironment objects holding the unique and 
-                ordered environmental conditions.
+                - A MeasureList object holding the unique and ordered measured 
+                  quantities.
+                - A GeneList object holding the unique and ordered genetic 
+                  materials.
+                - A EnvironmentList object holding the unique and ordered 
+                  environmental conditions.
         """
         dataFile = open(dataFilename, 'w')
         
-        genes = [X.gene for X in measurements if X.gene is not None]
-        uniqueGenes = sorted(set(genes), key = lambda X: genes.index(X))
+        measures = MeasureList([X.result for X in measurements])
+        genes = GeneList([X.gene for X in measurements if X.gene is not None])
+        environments = EnvironmentList([X.environment for X in measurements])
         
-        environments = [X.environment for X in measurements]
-        uniqueEnvironments = sorted(set(environments), 
-                                    key = lambda X: environments.index(X))
-        
-        dataFile.write('ID\tname\tvalue\tunit\tsample\tgene\tenvironment\n')
-        dataFile.write('\n'.join('{}\t{}\t{}\t{}\t{}\t{}\t{}'.
-                                 format(X.ID, X.result.name, X.result.value, 
+        dataFile.write('ID\tmeasure\tname\tvalue\tunit\t'
+                       'sample\tgene\tenvironment\n')
+        dataFile.write('\n'.join('{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}'.
+                                 format(X.ID, measures.index(X.result), 
+                                        X.result.name, X.result.value, 
                                         X.result.unit, X.sampleID, 
-                                        None if X.gene is None 
-                                        else uniqueGenes.index(X.gene), 
-                                        uniqueEnvironments.
-                                        index(X.environment))
+                                        'None' if X.gene is None 
+                                        else genes.index(X.gene), 
+                                        'None' if X.environment is None 
+                                        else environments.index(X.environment))
                                 for X in measurements))
         dataFile.close()
-        return (uniqueGenes, uniqueEnvironments)
+        
+        return (measures, genes, environments)

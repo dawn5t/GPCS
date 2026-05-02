@@ -11,11 +11,14 @@ from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.filter.FilteredQuery import BaseFilteredQuery
 from infrastructure.filter.ValueFilter import CompoundValueFilter
 from infrastructure.reference.ReferenceCollection import ReferenceList
+from model.environment.EnvironmentCollectionFactory import \
+    EnvironmentListFactory
 from model.environment.EnvironmentFactory import BaseEnvironmentFactory
+from model.quantity.MeasureCollection import MeasureList
 from .Experiment import BaseExperiment
 from .ExperimentException import ExperimentNotFoundException
 from .ExperimentRepresentation import ExperimentsPreview
-from .GeneFactory import BaseGeneFactory
+from .GeneCollectionFatory import GeneListFactory
 from .MeasurementFactory import BaseMeasurementFactory
 
 
@@ -27,6 +30,7 @@ class BaseExperimentRepository(BaseFilteredQuery):
     geneFilename = 'gene.tsv'
     environmentFilename = 'environment.tsv'
     globalEnvironmentFilename = 'global.tsv'
+    measureFilename = 'measure.json'
     resultFilename = 'result.tsv'
     referenceFilename = 'reference.json'
     filterNames = ['ID', 'name', 'date', 'author', 'recordCount', 
@@ -247,21 +251,28 @@ class BaseExperimentRepository(BaseFilteredQuery):
                                     methodID = 
                                     metaInformation.get('methodID','') or None)
         
+        # Read the details about measured quantities
+        measureFilename = os.path.join(dataDir, self.measureFilename)
+        if os.path.isfile(measureFilename):
+            with open(measureFilename, 'r') as measureFile:
+                measures = MeasureList.fromJSON(measureFile.read())
+        else:
+            measures = None
+        
         # Read the associated genes
         geneFilename = os.path.join(dataDir, self.geneFilename)
-        geneMap = dict(enumerate(BaseGeneFactory.createFromFile(geneFilename)))
+        genes = GeneListFactory.createFromFile(geneFilename)
         
         # Read the associated environmental conditions
         environmentFilename = os.path.join(dataDir, self.environmentFilename)
-        environmentMap = dict(enumerate(BaseEnvironmentFactory.
-                                        createFromWideTableFile(
-                                                environmentFilename)))
+        environments = \
+            EnvironmentListFactory.createFromWideTableFile(environmentFilename)
         
         # Read the meaurement results
         resultFilename = os.path.join(dataDir, self.resultFilename)
         experiment.records = \
-            BaseMeasurementFactory.createFromFile(resultFilename, geneMap, 
-                                                  environmentMap)
+            BaseMeasurementFactory.createFromFile(resultFilename, genes, 
+                                                  environments, measures)
         
         # Read the global environmental conditions
         globalFilename = os.path.join(dataDir, self.globalEnvironmentFilename)
@@ -308,17 +319,22 @@ class BaseExperimentRepository(BaseFilteredQuery):
         
         # Write the meaurement results
         resultFilename = os.path.join(dataDir, self.resultFilename)
-        genes, environments = \
-            BaseMeasurementFactory.dumpToDataFile(experiment.records, 
-                                                  resultFilename)
+        measures, genes, environments = \
+            BaseMeasurementFactory.dumpToFile(experiment.records, 
+                                              resultFilename)
+        
+        # Write the details about measured quantities
+        measureFilename = os.path.join(dataDir, self.measureFilename)
+        with open(measureFilename, 'w') as measureFile:
+            measureFile.write(MeasureList(measures).toJSON())
         
         # Write the associated genes
         geneFilename = os.path.join(dataDir, self.geneFilename)
-        BaseGeneFactory.dumpToDataFile(genes, geneFilename)
+        GeneListFactory.dumpToFile(genes, geneFilename)
         
         # Write the associated environmental conditions
         environmentFilename = os.path.join(dataDir, self.environmentFilename)
-        BaseEnvironmentFactory.dumpToWideTableFile(environments, 
+        EnvironmentListFactory.dumpToWideTableFile(environments, 
                                                    environmentFilename)
         
         # Write the global environmental conditions
@@ -359,8 +375,8 @@ class BaseExperimentRepository(BaseFilteredQuery):
         dataDir = self.database.dataDirectory(ID)
         for filename in \
             (self.metaFilename, self.geneFilename, self.environmentFilename, 
-             self.globalEnvironmentFilename, self.resultFilename, 
-             self.referenceFilename):
+             self.globalEnvironmentFilename, self.measureFilename, 
+             self.resultFilename, self.referenceFilename):
             filename = os.path.join(dataDir, filename)
             if os.path.isfile(filename):
                 os.remove(filename)

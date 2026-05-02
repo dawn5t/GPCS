@@ -74,9 +74,9 @@ class RecordView(BaseQueryResult):
     """
     The class holding the view of a record in an experimental dataset.
     """
-    def __init__(self, ID: str, name: str, value: float, unit: str = '', 
-                 sampleID: str = '', contextID: int = None, 
-                 partIDs: list[int] = None, environment: list[Measure] = None):
+    def __init__(self, ID: str, measure: Measure, sampleID: str = '', 
+                 contextID: int = None, partIDs: list[int] = None, 
+                 environment: list[Measure] = None):
         """
         Initialize a RecordView object.
 
@@ -84,12 +84,8 @@ class RecordView(BaseQueryResult):
         ----------
         ID : str
             The identity of a record in the dataset.
-        name : str
-            The name of a measured quantity.
-        value : float
-            The value of a measured quantity.
-        unit : str, optional
-            The unit of a measured quantity. The default is an empty string.
+        measure: Measure
+            The measured quantity.
         sampleID : str, optional
             The identity of the sample associated with the record.
             The default is an empty string.
@@ -112,9 +108,7 @@ class RecordView(BaseQueryResult):
         None.
         """
         self.ID = ID
-        self.name = name
-        self.value = value
-        self.unit = unit
+        self.measure = measure
         self.sampleID = sampleID
         self.contextID = contextID
         self.partIDs = partIDs
@@ -293,14 +287,12 @@ class ExperimentQuery(BaseQuery):
         Overrides BaseQuery.viewDetail().
         """
         experiment = self.repository.retrieveByID(ID)
-        globalEnvironment = [Measure(X.name, X.value, X.unit) 
+        globalEnvironment = [Measure.fromModel(X) 
                              for X in experiment.globalEnvironment]
-        records = [RecordView(X.ID, X.result.name, X.result.value, 
-                              X.result.unit, X.sampleID, 
+        records = [RecordView(X.ID, Measure.fromModel(X.result), X.sampleID, 
                               None if X.gene is None else X.gene.contextID, 
                               [] if X.gene is None else sorted(X.gene.partIDs),
-                              [Measure(Y.name, Y.value, Y.unit) 
-                               for Y in X.environment]) 
+                              [Measure.fromModel(Y) for Y in X.environment]) 
                    for X in experiment.getRecords()]
         return ExperimentView(True, ID = ID, name = experiment.name, 
                               date = experiment.date, 

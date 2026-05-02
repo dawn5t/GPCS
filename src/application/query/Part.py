@@ -319,11 +319,9 @@ class PartQuery(BaseQuery):
         part = self.repository.retrieveByID(ID)
         properties = [PartPropertyView(name, 
                                        property = 
-                                       Measure(property.value.name, 
-                                               property.value.value, 
-                                               property.value.unit), 
+                                       Measure.fromModel(property.value), 
                                        environment = 
-                                       [Measure(X.name, X.value, X.unit) 
+                                       [Measure.fromModel(X) 
                                         for X in environment.conditions], 
                                        referenceID = property.referenceID 
                                        if isinstance(property,RelativeProperty)

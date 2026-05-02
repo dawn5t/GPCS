@@ -87,20 +87,13 @@ class BasePropertyFactory:
         BaseProperty
             A new property.
         """
-        propertyName = self.mapper.nameFromMeasures(measures)
-        measureName = next((X.name for X in measures if len(X.name) > 0), 
-                           propertyName)
-        measureUnit = next((X.unit for X in measures if len(X.unit) > 0), '')
-        
-        if backgroundMeasures is None:
-            background = 0
-        else:
+        measure = self.statistic(measures)
+        if backgroundMeasures is not None:
             background = self.statistic([X for X in backgroundMeasures 
-                                         if X.name == measureName])
-        value = self.statistic(measures) - background
+                                         if X.name == measure.name])
+            measure -= background
         
-        return BaseProperty(propertyName, 
-                            BaseMeasure(measureName, value, measureUnit), 
+        return BaseProperty(self.mapper.nameFromMeasures(measures), measure, 
                             calibrationID = self.calibrationID)
     
     def updateFromMeasures(self, property: BaseProperty, 
@@ -131,9 +124,8 @@ class BasePropertyFactory:
         
         newProperty = self.createFromMeasures(measures, backgroundMeasures)
         newProperty.calibrationID = self.calibrationID
-        newProperty.value.value = \
-            property.value.value * (1 - self.newDataWeight) + \
-            newProperty.value.value * self.newDataWeight
+        newProperty.value = property.value * (1 - self.newDataWeight) + \
+                            newProperty.value * self.newDataWeight
         
         return newProperty
 
@@ -202,16 +194,16 @@ class RelativePropertyFactory(BasePropertyFactory):
         if referenceProperty is None:
             raise ReferencePropertyUnmatchedException(propertyName,measureName)
         
-        referenceValue = referenceProperty.value.value
-        if referenceValue == 0:
+        referenceMeasure = referenceProperty.value
+        if referenceMeasure == 0:
             raise PropertyValueInvalidException(referenceProperty.name, 
-                                                referenceValue)
+                                                referenceMeasure)
         
-        value = baseProperty.value.value / referenceValue
-        return RelativeProperty(propertyName, 
-                                BaseMeasure(measureName, value, 
-                                            unit = self.measureUnit), 
-                                self.referencePartID, 
+        measure = baseProperty.value / referenceMeasure
+        if len(self.measureUnit) > 0:
+            measure.unit = self.measureUnit
+        
+        return RelativeProperty(propertyName, measure, self.referencePartID, 
                                 calibrationID = self.baseFactory.calibrationID)
     
     def updateFromMeasures(self, property: RelativeProperty, 
@@ -242,9 +234,10 @@ class RelativePropertyFactory(BasePropertyFactory):
         
         newProperty = self.createFromMeasures(measures, backgroundMeasures)
         newProperty.calibrationID = self.baseFactory.calibrationID
-        newProperty.value.value = \
-            property.value.value * (1 - self.newDataWeight) + \
-            newProperty.value.value * self.newDataWeight
         newProperty.referenceID = self.referencePartID
+        newProperty.value = property.value * (1 - self.newDataWeight) + \
+                            newProperty.value * self.newDataWeight
+        if len(self.measureUnit) > 0:
+            newProperty.value.unit = self.measureUnit
         
         return newProperty

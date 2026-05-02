@@ -58,11 +58,7 @@ class BaseStrengthFactory(BasePropertyFactory):
         propertyName = self.mapper.nameFromMeasures(measures)
         strengthMeasureName = self.mapper.strengthMeasureName()
         strengthMeasures = self.mapper.filterStrengthMeasures(measures)
-        strengthMeasureUnit = next((X.unit for X in strengthMeasures 
-                                    if len(X.unit) > 0), '')
         normalizingMeasures = self.mapper.filterNormalizingMeasures(measures)
-        normalizingMeasureUnit = next((X.unit for X in normalizingMeasures 
-                                       if len(X.unit) > 0), '')
         if len(normalizingMeasures) > 0:
             normalizingFactor = self.statistic(normalizingMeasures)
         else:
@@ -76,20 +72,10 @@ class BaseStrengthFactory(BasePropertyFactory):
         else:
             background = self.statistic([X for X in backgroundMeasures 
                                          if X.name == strengthMeasureName])
-        adjustedStrengthMeasures = [BaseMeasure(X.name, X.value - background, X.unit) 
-                                     for X in strengthMeasures]
-        value = self.statistic(adjustedStrengthMeasures) / normalizingFactor
+        measure = self.statistic([X - background for X in strengthMeasures]) /\
+                  normalizingFactor
         
-        if len(normalizingMeasureUnit) > 0:
-            if strengthMeasureUnit != normalizingMeasureUnit:
-                measureUnit = '{}/{}'.format(strengthMeasureUnit or '1', 
-                                             normalizingMeasureUnit)
-            else:
-                measureUnit = ''
-        else:
-            measureUnit = strengthMeasureUnit
-        return BaseProperty(propertyName, 
-                            BaseMeasure(propertyName, value, measureUnit), 
+        return BaseProperty(propertyName, measure, 
                             calibrationID = self.calibrationID) 
 
 class RelativeStrengthFactory(RelativePropertyFactory):

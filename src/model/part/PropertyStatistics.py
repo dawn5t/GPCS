@@ -49,5 +49,5 @@ class PropertyStatisticalFunction:
             raise ValueError('No property for statistics')
         
         newProperty = samples[0].clone()
-        newProperty.value.value = self.statistic([X.value for X in samples])
+        newProperty.value = self.statistic([X.value for X in samples])
         return newProperty

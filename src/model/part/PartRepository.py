@@ -12,6 +12,7 @@ from infrastructure.filter.FilteredQuery import BaseFilteredQuery
 from infrastructure.filter.ValueFilter import CompoundValueFilter
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from infrastructure.search.Entity import BasePartSearch
+from model.quantity.MeasureCollection import MeasureList
 from .FunctionalityFactory import BaseFunctionalityFactory
 from .SequenceFactory import PartSequenceFactory
 from .Part import BasePart
@@ -25,6 +26,7 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
     """
     metaFilename = 'meta.txt'
     functionalityFilename = 'functionality.tsv'
+    measureFilename = 'measure.json'
     sequenceFilename = 'sequence.json'
     referenceFilename = 'reference.json'
     filterNames = ['ID', 'name', 'note', 'functionality', 'sequence']
@@ -175,7 +177,7 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
             if any(X not in propertyNames for X in filterNames):
                 continue
             
-            propertyValues = [[X.value.value for X in 
+            propertyValues = [[X.value.value.value for X in 
                                item.functionality.properties[X].getAll()] 
                               for X in propertyNames]
             matched = propertyFilter.matchAny(propertyNames, propertyValues)
@@ -226,10 +228,16 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
         # Read the part functionality
         functionalityFilename = os.path.join(dataDir, 
                                              self.functionalityFilename)
+        measureFilename = os.path.join(dataDir, self.measureFilename)
+        if os.path.isfile(measureFilename):
+            with open(measureFilename, 'r') as measureFile:
+                measures = MeasureList.fromJSON(measureFile.read())
+        else:
+            measures = None
         functionality = \
             BaseFunctionalityFactory.createFromFile(
-                                            functionalityFilename, 
-                                            metaInformation['functionality'])
+                                            metaInformation['functionality'], 
+                                            functionalityFilename, measures)
         
         # Read the part sequence
         sequenceFilename = os.path.join(dataDir, self.sequenceFilename)
@@ -279,8 +287,12 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
         # Write the part functionality
         functionalityFilename = os.path.join(dataDir, 
                                              self.functionalityFilename)
-        BaseFunctionalityFactory.dumpToDataFile(part.functionality, 
+        measureFilename = os.path.join(dataDir, self.measureFilename)
+        measures = \
+            BaseFunctionalityFactory.dumpToFile(part.functionality, 
                                                 functionalityFilename)
+        with open(measureFilename, 'w') as measureFile:
+            measureFile.write(measures.toJSON())
         
         # Write the part sequence
         sequenceFilename = os.path.join(dataDir, self.sequenceFilename)
@@ -316,7 +328,8 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
         
         dataDir = self.database.dataDirectory(ID)
         for filename in (self.metaFilename, self.functionalityFilename, 
-                         self.sequenceFilename, self.referenceFilename):
+                         self.measureFilename, self.sequenceFilename, 
+                         self.referenceFilename):
             filename = os.path.join(dataDir, filename)
             if os.path.isfile(filename):
                 os.remove(filename)

@@ -8,16 +8,17 @@ Created on Mon Sep 15 12:00:28 2025
 import json
 from infrastructure.file.Table import BaseTabularfile
 from .Gene import BaseGene
+from .GeneCollection import GeneList
 
 
-class BaseGeneFactory:
+class GeneListFactory:
     """
-    The base class of factories for BaseGene.
+    The factory class for GeneList classes.
     """
     @staticmethod
-    def createFromFile(dataFilename: str) -> list[BaseGene]:
+    def createFromFile(dataFilename: str) -> GeneList:
         """
-        Create a BaseGene object from a data file.
+        Create a GeneList object from a data file.
 
         Parameters
         ----------
@@ -27,8 +28,8 @@ class BaseGeneFactory:
 
         Returns
         -------
-        list[BaseGene]
-            A list of new BaseGene objects.
+        GeneList
+            A new GeneList object.
         """
         dataFile = BaseTabularfile(dataFilename)
         columnNames = dataFile.columnNames()
@@ -41,18 +42,18 @@ class BaseGeneFactory:
         
         contextIdColumnIndex = columnNames.index('contextID')
         partIDsColumnIndex = columnNames.index('partIDs')
-        return [BaseGene(int(X[contextIdColumnIndex]), 
-                         set(json.loads(X[partIDsColumnIndex]))) 
-                for X in dataFile.getByRow(1)]
+        return GeneList([BaseGene(int(X[contextIdColumnIndex]), 
+                                  set(json.loads(X[partIDsColumnIndex]))) 
+                         for X in dataFile.getByRow(1)])
     
     @staticmethod
-    def dumpToDataFile(genes: list[BaseGene], dataFilename: str):
+    def dumpToFile(genes: GeneList, dataFilename: str):
         """
         Write genes to a data file (TSV).
 
         Parameters
         ----------
-        genes: genes: list[BaseGene]
+        genes: GeneList
             A list of genetic materials to write to file.
         dataFilename : str
             Path to write the records.
