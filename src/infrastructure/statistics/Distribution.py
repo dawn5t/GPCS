@@ -30,6 +30,22 @@ class DiscreteDistribution:
         else:
             self.densityMap = {X: values.count(X) for X in set(values)}
     
+    def __call__(self, value: object) -> int:
+        """
+        Get the probability density (mass) for a specific value.
+
+        Parameters
+        ----------
+        value : object
+            An object indicating a sample from the distribution.
+
+        Returns
+        -------
+        int
+            The probability density for the given value.
+        """
+        return self.densityMap.get(value, 0)
+    
     def __eq__(self, other: "DiscreteDistribution") -> bool:
         """
         Assess the equality of the object.
@@ -325,6 +341,18 @@ class DiscreteDistribution:
         if any(X != 1 for X in self.densityMap.values()):
             result['densities'] = [self.densityMap[X] for X in values]
         return result
+    
+    def values(self) -> list[object]:
+        """
+        Get unique samples (support) from the distribution.
+
+        Returns
+        -------
+        list[object]
+            A list of objects representing all the unique samples in 
+            the distribution.
+        """
+        return sorted(self.densityMap.keys())
     
     def samples(self) -> list[object]:
         """

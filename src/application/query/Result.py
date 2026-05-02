@@ -82,11 +82,38 @@ class BaseQueryResult:
         """
         self.message = message
 
+class Distribution:
+    """
+    The container class holding the probablistic distribution of 
+    a physical quantity.
+    """
+    def __init__(self, values: list, densities: list):
+        """
+        Initialize a Distribution object.
+
+        Parameters
+        ----------
+        values : list
+            A list of object indicating the sample values taken from 
+            the distribution.
+        densities : list
+            A list of numeric values representing the probability density for 
+            each value in **values**. The length of the list equals to 
+            the length  of **values**.
+
+        Returns
+        -------
+        None.
+        """
+        self.values = values
+        self.densities = densities
+
 class Measure:
     """
     The container class holding the measured value of a physical quantity.
     """
-    def __init__(self, name: str, value: object, unit: str = ''):
+    def __init__(self, name: str, value: object, unit: str = '', 
+                 distribution: Distribution = None):
         """
         Initialize a BaseMeasure object.
 
@@ -99,10 +126,15 @@ class Measure:
         unit : str, optional
             The unit of the corresponding physical quantity.
             The default is an empty string, i.e. no unit.
+        distribution : Distribution or NoneType, optional
+            The probablistic distribution of the numeric part of the physical 
+            quantity, or None if no known distribution.
+            The default is None.
         """
         self.name = name
         self.value = value
         self.unit = unit
+        self.distribution = distribution
     
     @classmethod
     def fromModel(ClassType, measure: BaseMeasure) -> "Measure":
@@ -120,7 +152,14 @@ class Measure:
         Measure
             A Measure object constructed from the given measure model.
         """
-        return ClassType(measure.name, measure.value.value, measure.unit)
+        if measure.value.distribution is None:
+            distribution = None
+        else:
+            values = measure.value.distribution.values()
+            densities = [measure.value.distribution(X) for X in values]
+            distribution = Distribution(values, densities)
+        return ClassType(measure.name, measure.value.value, measure.unit,
+                         distribution)
 
 class Reference:
     """
