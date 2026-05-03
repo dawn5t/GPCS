@@ -453,7 +453,7 @@ class BaseMeasure:
                     for X in set(units) if len(X) > 0}
         numerator = '*'.join(X if Y == 1 else '{}^{}'.format(X, Y) 
                              for X, Y in powerMap.items() if Y > 0)
-        denominator = '/'.join(X if Y == 1 else '{}^{}'.format(X, Y) 
+        denominator = '/'.join(X if Y == -1 else '{}^{}'.format(X, -Y) 
                                for X, Y in powerMap.items() if Y < 0)
         if len(denominator) == 0:
             return numerator
