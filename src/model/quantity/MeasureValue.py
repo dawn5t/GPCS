@@ -195,7 +195,10 @@ class MeasureValue:
             else:
                 distribution = other.distribution + self.value
         else:
-            distribution = self.distribution + other.distribution
+            if other.distribution is None:
+                distribution = self.distribution + other.value
+            else:
+                distribution = self.distribution + other.distribution
         return MeasureValue(self.value + other.value, distribution)
     
     def __sub__(self, other: "MeasureValue") -> "MeasureValue":
@@ -216,9 +219,12 @@ class MeasureValue:
             if other.distribution is None:
                 distribution = None
             else:
-                distribution = other.distribution - self.value
+                distribution = -other.distribution + self.value
         else:
-            distribution = self.distribution - other.distribution
+            if other.distribution is None:
+                distribution = self.distribution - other.value
+            else:
+                distribution = self.distribution - other.distribution
         return MeasureValue(self.value - other.value, distribution)
     
     def __mul__(self, other: object) -> "MeasureValue":
@@ -246,7 +252,10 @@ class MeasureValue:
             else:
                 distribution = other.distribution * self.value
         else:
-            distribution = self.distribution * other.distribution
+            if other.distribution is None:
+                distribution = self.distribution * other.value
+            else:
+                distribution = self.distribution * other.distribution
         return MeasureValue(self.value * other.value, distribution)
     
     def __truediv__(self, other: object) -> "MeasureValue":
@@ -272,9 +281,12 @@ class MeasureValue:
             if other.distribution is None:
                 distribution = None
             else:
-                distribution = other.distribution / self.value
+                distribution = other.distribution ** (-1) * self.value
         else:
-            distribution = self.distribution / other.distribution
+            if other.distribution is None:
+                distribution = self.distribution / other.value
+            else:
+                distribution = self.distribution / other.distribution
         return MeasureValue(self.value / other.value, distribution)
     
     def __floordiv__(self, other: object) -> "MeasureValue":
@@ -300,9 +312,13 @@ class MeasureValue:
             if other.distribution is None:
                 distribution = None
             else:
-                distribution = other.distribution // self.value
+                distribution = \
+                    DiscreteDistribution([self.value]) // other.distribution
         else:
-            distribution = self.distribution // other.distribution
+            if other.distribution is None:
+                distribution = self.distribution // other.value
+            else:
+                distribution = self.distribution // other.distribution
         return MeasureValue(self.value // other.value, distribution)
     
     def __mod__(self, other: object) -> "MeasureValue":
