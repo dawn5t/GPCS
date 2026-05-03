@@ -85,9 +85,9 @@ class DiscreteDistribution:
             A new DiscreteDistribution object with transformed sampled values.
         """
         newObject = DiscreteDistribution()
-        newObject.densityMap = {abs(X): self.densityMap[X] + 
-                                        self.densityMap.get(-X, 0) 
-                                for X in self.densityMap.keys() if X >= 0}
+        values = set(abs(X) for X in self.densityMap.keys())
+        newObject.densityMap = {X: self.densityMap.get(X, 0) + 
+                                   self.densityMap.get(-X, 0) for X in values}
         return newObject
     
     def __neg__(self) -> "DiscreteDistribution":
