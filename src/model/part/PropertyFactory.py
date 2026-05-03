@@ -195,7 +195,7 @@ class RelativePropertyFactory(BasePropertyFactory):
             raise ReferencePropertyUnmatchedException(propertyName,measureName)
         
         referenceMeasure = referenceProperty.value
-        if referenceMeasure == 0:
+        if referenceMeasure.value == 0:
             raise PropertyValueInvalidException(referenceProperty.name, 
                                                 referenceMeasure)
         
