@@ -73,5 +73,7 @@ class EnvironmentListFactory:
                                            if Y in X.conditionNames() 
                                            else '\t' 
                                            for Y in measureNames) 
-                                for X in environments))
+                                 if len(measureNames) > 0
+                                 else '\t'
+                                 for X in environments))
         dataFile.close()
