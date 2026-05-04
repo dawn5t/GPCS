@@ -133,7 +133,7 @@ class TestBaseStrengthFactory(unittest.TestCase):
         factory = BaseStrengthFactory()
         existing_prop = BaseProperty(
             'strength', 
-            BaseMeasure('strength', 100.0, '')
+            BaseMeasure('strength', 100.0, 'RFU')
         )
 
         result = factory.updateFromMeasures(existing_prop, 

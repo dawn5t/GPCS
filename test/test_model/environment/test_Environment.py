@@ -229,7 +229,7 @@ class TestBaseEnvironment(unittest.TestCase):
         result = env.getCondition('temperature')
         
         self.assertEqual(result.name, 'temperature')
-        self.assertIsNone(result.value)
+        self.assertIsNone(result.value.value)
     
     def test_get_condition_with_default(self):
         """Test getCondition with custom default value."""

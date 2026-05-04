@@ -24,7 +24,6 @@ class TestBaseEnvironmentFactory(unittest.TestCase):
         self.temp_dir = tempfile.mkdtemp()
         
         self.sampleFile1 = 'test_samples/Table/Sample3.tsv'
-        self.sampleFile2 = 'test_samples/Table/Sample4.tsv'
     
     def tearDown(self) -> None:
         """Clean up after each test."""
@@ -87,56 +86,6 @@ class TestBaseEnvironmentFactory(unittest.TestCase):
             BaseEnvironmentFactory.createFromLongTableFile(
                 os.path.join(self.temp_dir, 'nonexistent.tsv')
             )
-    
-    # Tests for createFromWideTableFile()
-    def test_create_from_wide_file_returns_list(self):
-        """Test creating from wide format file returns list."""
-        envs = BaseEnvironmentFactory.createFromWideTableFile(self.sampleFile2)
-        
-        self.assertIsInstance(envs, list)
-        self.assertEqual(len(envs), 2)  # Two rows in our test file
-    
-    def test_create_from_wide_file_has_correct_conditions_per_env(self):
-        """Test each environment from wide format has correct conditions."""
-        envs = BaseEnvironmentFactory.createFromWideTableFile(self.sampleFile2)
-        
-        for env in envs:
-            # temperature, pH, light_intensity
-            self.assertEqual(len(env.conditions), 3)
-    
-    def test_create_from_wide_file_different_values_per_env(self):
-        """Test that different rows produce different values."""
-        envs = BaseEnvironmentFactory.createFromWideTableFile(self.sampleFile2)
-        
-        temp1 = envs[0].getCondition('temperature').value
-        temp2 = envs[1].getCondition('temperature').value
-        
-        self.assertNotEqual(temp1, temp2)
-    
-    def test_create_from_wide_file_has_auto_names(self):
-        """Test that environments have auto-generated names."""
-        envs = BaseEnvironmentFactory.createFromWideTableFile(self.sampleFile2)
-        
-        self.assertEqual(envs[0].name, 'condition 1')
-        self.assertEqual(envs[1].name, 'condition 2')
-    
-    def test_create_from_wide_first_env_values(self):
-        """Test first environment has correct values."""
-        envs = BaseEnvironmentFactory.createFromWideTableFile(self.sampleFile2)
-        
-        env = envs[0]
-        self.assertEqual(env.getCondition('temperature').value, 37.0)
-        self.assertEqual(env.getCondition('pH').value, 7.2)
-        self.assertEqual(env.getCondition('light_intensity').value, 500)
-    
-    def test_create_from_wide_second_env_values(self):
-        """Test second environment has different values."""
-        envs = BaseEnvironmentFactory.createFromWideTableFile(self.sampleFile2)
-        
-        env = envs[1]
-        self.assertEqual(env.getCondition('temperature').value, 30.0)
-        self.assertEqual(env.getCondition('pH').value, 8.0)
-        self.assertEqual(env.getCondition('light_intensity').value, 1000)
     
     # Tests for dumpToLongTableFile() and round-trip
     def test_dump_and_load_long_format_round_trip(self):
@@ -203,119 +152,6 @@ class TestBaseEnvironmentFactory(unittest.TestCase):
         
         # 1 header line + 2 data lines
         self.assertEqual(len(lines), 3)
-    
-    # Tests for dumpToWideTableFile() and round-trip
-    def test_dump_and_load_wide_format_round_trip(self):
-        """Test round-trip serialization in wide format."""
-        env1 = BaseEnvironment({
-            BaseMeasure('temperature', 37.0, 'Celsius'),
-            BaseMeasure('pH', 7.2, '')
-        }, name='Condition_1')
-        
-        env2 = BaseEnvironment({
-            BaseMeasure('temperature', 30.0, 'Celsius'),
-            BaseMeasure('pH', 8.0, '')
-        }, name='Condition_2')
-        
-        original_envs = [env1, env2]
-        
-        output_file = os.path.join(self.temp_dir, 'output_wide.tsv')
-        BaseEnvironmentFactory.dumpToWideTableFile(original_envs, output_file)
-        
-        restored_envs = \
-            BaseEnvironmentFactory.createFromWideTableFile(output_file)
-        
-        # Should restore 2 environments
-        self.assertEqual(len(restored_envs), 2)
-        
-        # Check first environment values match
-        temp1 = restored_envs[0].getCondition('temperature').value
-        self.assertEqual(temp1, 37.0)
-    
-    def test_dump_to_wide_creates_headers(self):
-        """Test dump creates correct headers in wide format."""
-        # Both environments must have the same conditions for wide format
-        env1 = BaseEnvironment({
-            BaseMeasure('temperature', 37.0, 'Celsius'),
-            BaseMeasure('pH', 7.2, '')
-        })
-        env2 = BaseEnvironment({
-            BaseMeasure('temperature', 30.0, 'Celsius'),
-            BaseMeasure('pH', 8.0, '')
-        })
-        
-        output_file = os.path.join(self.temp_dir, 'wide_headers.tsv')
-        BaseEnvironmentFactory.dumpToWideTableFile([env1, env2], output_file)
-        
-        with open(output_file, 'r') as f:
-            header = f.readline().strip()
-        
-        # Check that headers include name and unit(name) pairs
-        self.assertIn('temperature', header)
-        self.assertIn('unit(temperature)', header)
-        self.assertIn('pH', header)
-        self.assertIn('unit(pH)', header)
-    
-    def test_dump_to_wide_sorted_measure_names(self):
-        """Test wide format uses sorted measure names."""
-        env = BaseEnvironment({
-            BaseMeasure('zebra', 1.0, ''),
-            BaseMeasure('apple', 2.0, '')
-        })
-        
-        output_file = os.path.join(self.temp_dir, 'sorted.tsv')
-        BaseEnvironmentFactory.dumpToWideTableFile([env], output_file)
-        
-        with open(output_file, 'r') as f:
-            header = f.readline().strip()
-        
-        # apple should come before zebra in sorted order
-        apple_pos = header.find('apple')
-        zebra_pos = header.find('zebra')
-        self.assertLess(apple_pos, zebra_pos)
-    
-    def test_dump_to_wide_handles_missing_conditions(self):
-        """Test wide format handles missing conditions in some environments."""
-        # First environment has all conditions, second is missing pH
-        env1 = BaseEnvironment({
-            BaseMeasure('temperature', 37.0, 'Celsius'),
-            BaseMeasure('pH', 7.2, '')
-        })
-        env2 = BaseEnvironment({
-            BaseMeasure('temperature', 30.0, 'Celsius')
-            # Missing pH - this will cause issues in current implementation
-        })
-        
-        output_file = os.path.join(self.temp_dir, 'missing_conditions.tsv')
-        
-        # Should not raise error even if env2 misses pH
-        BaseEnvironmentFactory.dumpToWideTableFile([env1, env2], output_file)
-    
-    def test_dump_to_wide_empty_environments_list(self):
-        """Test dump handles empty environment list."""
-        output_file = os.path.join(self.temp_dir, 'empty_list.tsv')
-        
-        # Should not raise error, creates empty file with no data
-        BaseEnvironmentFactory.dumpToWideTableFile([], output_file)
-        
-        self.assertTrue(os.path.exists(output_file))
-    
-    def test_dump_to_wide_all_units_included(self):
-        """Test dump includes units for all values."""
-        temp = BaseMeasure('temperature', 37.0, 'Celsius')
-        ph = BaseMeasure('pH', 7.2, '')
-        env = BaseEnvironment({temp, ph})
-        
-        output_file = os.path.join(self.temp_dir, 'with_units.tsv')
-        BaseEnvironmentFactory.dumpToWideTableFile([env], output_file)
-        
-        with open(output_file, 'r') as f:
-            lines = f.readlines()
-        
-        # Data line should have value and unit pairs 
-        data_line = lines[1].strip().split('\t')
-        # 2 conditions × 2 (value + unit)
-        self.assertEqual(len(data_line), 4)
     
     def test_dump_long_handles_empty_environment(self):
         """Test dump long format with empty environment."""

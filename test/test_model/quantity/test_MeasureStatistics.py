@@ -41,7 +41,7 @@ class TestMeasureStatisticalFunction(unittest.TestCase):
         
         result = func(samples)
         
-        self.assertEqual(result, 100.0)
+        self.assertEqual(result.value, 100.0)
     
     def test_call_with_multiple_samples_same_unit(self):
         """Test calling with multiple samples with same unit."""
@@ -54,7 +54,7 @@ class TestMeasureStatisticalFunction(unittest.TestCase):
         
         result = func(samples)
         
-        self.assertEqual(result, 200.0)
+        self.assertEqual(result.value, 200.0)
     
     def test_call_with_median(self):
         """Test calling with median statistical function."""
@@ -67,7 +67,7 @@ class TestMeasureStatisticalFunction(unittest.TestCase):
         
         result = func(samples)
         
-        self.assertEqual(result, 20)
+        self.assertEqual(result.value, 20)
     
     def test_call_with_even_samples_median(self):
         """Test median with even number of samples."""
@@ -81,7 +81,7 @@ class TestMeasureStatisticalFunction(unittest.TestCase):
         
         result = func(samples)
         
-        self.assertEqual(result, 25.0)
+        self.assertEqual(result.value, 25.0)
     
     def test_call_with_float_values(self):
         """Test calling with float values."""
@@ -94,7 +94,7 @@ class TestMeasureStatisticalFunction(unittest.TestCase):
         
         result = func(samples)
         
-        self.assertAlmostEqual(result, 7.3, places = 10)
+        self.assertAlmostEqual(result.value.value, 7.3, places = 10)
     
     def test_call_with_empty_unit(self):
         """Test calling with samples having empty unit."""
@@ -107,7 +107,7 @@ class TestMeasureStatisticalFunction(unittest.TestCase):
         
         result = func(samples)
         
-        self.assertEqual(result, 2.0)
+        self.assertEqual(result.value, 2.0)
     
     def test_call_preserves_unit_information(self):
         """Test that unit consistency is checked but values are returned."""
@@ -120,7 +120,7 @@ class TestMeasureStatisticalFunction(unittest.TestCase):
         result = func(samples)
         
         # The unit is validated but not part of the return value
-        self.assertEqual(result, 31.0)
+        self.assertEqual(result.value, 31.0)
     
     def test_call_with_negative_values(self):
         """Test calling with negative values."""
@@ -133,7 +133,7 @@ class TestMeasureStatisticalFunction(unittest.TestCase):
         
         result = func(samples)
         
-        self.assertEqual(result, 0.0)
+        self.assertEqual(result.value, 0.0)
     
     # Tests for __call__() - error handling
     def test_call_with_inconsistent_units_raises_exception(self):
@@ -238,7 +238,7 @@ class TestMeasureStatisticalFunction(unittest.TestCase):
         result = func(samples)
         
         # Mean of 1-100 is 50.5
-        self.assertEqual(result, 50.5)
+        self.assertEqual(result.value, 50.5)
     
     def test_call_with_large_values(self):
         """Test calling with very large values."""
@@ -251,7 +251,7 @@ class TestMeasureStatisticalFunction(unittest.TestCase):
         
         result = func(samples)
         
-        self.assertEqual(result, 2e6)
+        self.assertEqual(result.value, 2e6)
     
     def test_call_with_decimal_values(self):
         """Test calling with decimal values."""
@@ -265,7 +265,7 @@ class TestMeasureStatisticalFunction(unittest.TestCase):
         result = func(samples)
         expected = (0.123 + 0.456 + 0.789) / 3
         
-        self.assertAlmostEqual(result, expected, places = 10)
+        self.assertAlmostEqual(result.value.value, expected, places = 10)
     
     def test_call_different_stats_same_input(self):
         """Test different statistical functions on same input."""
@@ -281,8 +281,8 @@ class TestMeasureStatisticalFunction(unittest.TestCase):
         mean_result = mean_func(samples)
         median_result = median_func(samples)
         
-        self.assertEqual(mean_result, 10.0)
-        self.assertEqual(median_result, 10)
+        self.assertEqual(mean_result.value, 10.0)
+        self.assertEqual(median_result.value, 10)
     
     def test_call_with_duplicate_values(self):
         """Test calling with duplicate values."""
@@ -295,7 +295,7 @@ class TestMeasureStatisticalFunction(unittest.TestCase):
         
         result = func(samples)
         
-        self.assertEqual(result, 5.0)
+        self.assertEqual(result.value, 5.0)
     
     def test_call_with_zero_values(self):
         """Test calling with zero values only."""
@@ -307,7 +307,7 @@ class TestMeasureStatisticalFunction(unittest.TestCase):
         
         result = func(samples)
         
-        self.assertEqual(result, 0.0)
+        self.assertEqual(result.value, 0.0)
 
 
 if __name__ == '__main__':

@@ -308,7 +308,7 @@ class TestBaseExperiment(unittest.TestCase):
         conditions = experiment.getConditions('nonexistent')
         
         self.assertEqual(len(conditions), 1)
-        self.assertIsNone(list(conditions)[0].value)
+        self.assertIsNone(list(conditions)[0].value.value)
     
     def test_get_conditions_from_global_only(self):
         """Test getting conditions from global environment only."""

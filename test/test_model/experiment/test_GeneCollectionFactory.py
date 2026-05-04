@@ -11,12 +11,12 @@ import shutil
 import tempfile
 import unittest
 from model.experiment.Gene import BaseGene
-from model.experiment.GeneFactory import BaseGeneFactory
+from model.experiment.GeneCollectionFatory import GeneListFactory
 
 
-class TestBaseGeneFactory(unittest.TestCase):
+class TestGeneListFactory(unittest.TestCase):
     """
-    The test cases for BaseGeneFactory.
+    The test cases for GeneListFactory.
     """
     def setUp(self) -> None:
         self.temp_dir = tempfile.mkdtemp()
@@ -32,7 +32,7 @@ class TestBaseGeneFactory(unittest.TestCase):
             f.write('contextID\tpartIDs\n')
             f.write('1\t[10, 20]\n')
         
-        genes = BaseGeneFactory.createFromFile(tsv_file)
+        genes = GeneListFactory.createFromFile(tsv_file)
         
         self.assertEqual(len(genes), 1)
         self.assertEqual(genes[0].contextID, 1)
@@ -47,7 +47,7 @@ class TestBaseGeneFactory(unittest.TestCase):
             f.write('2\t[30]\n')
             f.write('3\t[40, 50, 60]\n')
         
-        genes = BaseGeneFactory.createFromFile(tsv_file)
+        genes = GeneListFactory.createFromFile(tsv_file)
         
         self.assertEqual(len(genes), 3)
         self.assertEqual(genes[0].contextID, 1)
@@ -64,7 +64,7 @@ class TestBaseGeneFactory(unittest.TestCase):
             f.write('contextID\tpartIDs\textra_col\n')
             f.write('1\t[10]\tignored_data\n')
         
-        genes = BaseGeneFactory.createFromFile(tsv_file)
+        genes = GeneListFactory.createFromFile(tsv_file)
         
         self.assertEqual(len(genes), 1)
         self.assertEqual(genes[0].contextID, 1)
@@ -76,7 +76,7 @@ class TestBaseGeneFactory(unittest.TestCase):
             f.write('contextID\tpartIDs\n')
             f.write('1\t[]\n')
         
-        genes = BaseGeneFactory.createFromFile(tsv_file)
+        genes = GeneListFactory.createFromFile(tsv_file)
         
         self.assertEqual(len(genes), 1)
         self.assertEqual(genes[0].partIDs, set())
@@ -90,7 +90,7 @@ class TestBaseGeneFactory(unittest.TestCase):
             f.write('[10]\tdata\n')
         
         with self.assertRaises(ValueError) as context:
-            BaseGeneFactory.createFromFile(tsv_file)
+            GeneListFactory.createFromFile(tsv_file)
         
         self.assertIn('contextID', str(context.exception))
     
@@ -102,7 +102,7 @@ class TestBaseGeneFactory(unittest.TestCase):
             f.write('1\tdata\n')
         
         with self.assertRaises(ValueError) as context:
-            BaseGeneFactory.createFromFile(tsv_file)
+            GeneListFactory.createFromFile(tsv_file)
         
         self.assertIn('partIDs', str(context.exception))
     
@@ -114,7 +114,7 @@ class TestBaseGeneFactory(unittest.TestCase):
             f.write('data\tmore_data\n')
         
         with self.assertRaises(ValueError) as context:
-            BaseGeneFactory.createFromFile(tsv_file)
+            GeneListFactory.createFromFile(tsv_file)
         
         error_msg = str(context.exception)
         self.assertIn('contextID', error_msg)
@@ -123,7 +123,7 @@ class TestBaseGeneFactory(unittest.TestCase):
     def test_create_from_file_nonexistent(self):
         """Test that nonexistent file raises FileNotFoundError."""
         with self.assertRaises(FileNotFoundError):
-            BaseGeneFactory.createFromFile(
+            GeneListFactory.createFromFile(
                 os.path.join(self.temp_dir, 'nonexistent.tsv'))
     
     def test_create_from_file_invalid_json_in_partIDs(self):
@@ -134,7 +134,7 @@ class TestBaseGeneFactory(unittest.TestCase):
             f.write('1\tinvalid_json\n')
         
         with self.assertRaises(Exception):
-            BaseGeneFactory.createFromFile(tsv_file)
+            GeneListFactory.createFromFile(tsv_file)
     
     def test_create_from_file_invalid_contextID(self):
         """Test that invalid contextID raises error."""
@@ -144,7 +144,7 @@ class TestBaseGeneFactory(unittest.TestCase):
             f.write('not_a_number\t[10]\n')
         
         with self.assertRaises(Exception):
-            BaseGeneFactory.createFromFile(tsv_file)
+            GeneListFactory.createFromFile(tsv_file)
     
     def test_create_from_file_empty_data(self):
         """Test creating from file with only header."""
@@ -152,11 +152,11 @@ class TestBaseGeneFactory(unittest.TestCase):
         with open(tsv_file, 'w') as f:
             f.write('contextID\tpartIDs\n')
         
-        genes = BaseGeneFactory.createFromFile(tsv_file)
+        genes = GeneListFactory.createFromFile(tsv_file)
         
         self.assertEqual(len(genes), 0)
     
-    # Tests for dumpToDataFile()
+    # Tests for dumpToFile()
     def test_dump_to_data_file_creates_valid_tsv(self):
         """Test that dump creates valid TSV file."""
         genes = [
@@ -166,7 +166,7 @@ class TestBaseGeneFactory(unittest.TestCase):
         ]
         
         tsv_file = os.path.join(self.temp_dir, 'output.tsv')
-        BaseGeneFactory.dumpToDataFile(genes, tsv_file)
+        GeneListFactory.dumpToFile(genes, tsv_file)
         
         self.assertTrue(os.path.exists(tsv_file))
         
@@ -185,7 +185,7 @@ class TestBaseGeneFactory(unittest.TestCase):
         ]
         
         tsv_file = os.path.join(self.temp_dir, 'output.tsv')
-        BaseGeneFactory.dumpToDataFile(genes, tsv_file)
+        GeneListFactory.dumpToFile(genes, tsv_file)
         
         with open(tsv_file, 'r') as f:
             lines = f.read().strip().split('\n')
@@ -201,7 +201,7 @@ class TestBaseGeneFactory(unittest.TestCase):
             f.write('old_header\n1\t[32, 99]\n')
         
         genes = [BaseGene(1, {10, 20})]
-        BaseGeneFactory.dumpToDataFile(genes, tsv_file)
+        GeneListFactory.dumpToFile(genes, tsv_file)
         
         with open(tsv_file, 'r') as f:
             content = f.read()
@@ -214,7 +214,7 @@ class TestBaseGeneFactory(unittest.TestCase):
         genes = []
         
         tsv_file = os.path.join(self.temp_dir, 'output.tsv')
-        BaseGeneFactory.dumpToDataFile(genes, tsv_file)
+        GeneListFactory.dumpToFile(genes, tsv_file)
         
         with open(tsv_file, 'r') as f:
             content = f.read().strip()
@@ -231,8 +231,8 @@ class TestBaseGeneFactory(unittest.TestCase):
         ]
         
         tsv_file = os.path.join(self.temp_dir, 'roundtrip.tsv')
-        BaseGeneFactory.dumpToDataFile(original_genes, tsv_file)
-        loaded_genes = BaseGeneFactory.createFromFile(tsv_file)
+        GeneListFactory.dumpToFile(original_genes, tsv_file)
+        loaded_genes = GeneListFactory.createFromFile(tsv_file)
         
         self.assertEqual(len(loaded_genes), len(original_genes))
         for i, gene in enumerate(original_genes):
@@ -244,8 +244,8 @@ class TestBaseGeneFactory(unittest.TestCase):
         original_genes = [BaseGene(1, set())]
         
         tsv_file = os.path.join(self.temp_dir, 'empty_parts.tsv')
-        BaseGeneFactory.dumpToDataFile(original_genes, tsv_file)
-        loaded_genes = BaseGeneFactory.createFromFile(tsv_file)
+        GeneListFactory.dumpToFile(original_genes, tsv_file)
+        loaded_genes = GeneListFactory.createFromFile(tsv_file)
         
         self.assertEqual(len(loaded_genes), 1)
         self.assertEqual(loaded_genes[0].partIDs, set())
