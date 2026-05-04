@@ -38,6 +38,18 @@ class PartRegistration(BaseRegistration):
         self.repository = \
             BasePartRepository(PartDB(self.config.staticResource))
     
+    def availableFunctionality(self) -> list[str]:
+        """
+        Get the name of available part functionalities.
+
+        Returns
+        -------
+        list[str]
+            A list of strings representing the name of part functionalities 
+            that can be associated to registered parts.
+        """
+        return BasePartFactory.availableFunctionality()
+    
     def metadataSpecification(self, formatName: str) -> list[MetadataEntry]:
         """
         Overrides BaseRegistration.metadataSpecification()
@@ -145,8 +157,7 @@ class PartRegistration(BaseRegistration):
         Parameters
         ----------
         functionality : str
-            A string of either 'promoter', 'RBS' or 'terminator' indicating 
-            the functionality of the parts to register.
+            A string of indicating the functionality of the parts to register.
         names : list[str]
             A list of strings representing the name of each part.
         notes : list[str] or NoneType, optional

@@ -12,7 +12,8 @@ from model.quantity.Measure import BaseMeasure
 from model.quantity.MeasureCollection import MeasureList
 from .Functionality import \
     BaseFunctionality, PromoterFunctionality, \
-    RbsFunctionality, TerminatorFunctionality
+    RbsFunctionality, TerminatorFunctionality, CdsFunctionality, \
+    EnzymeFunctionality, TranscriptionFactorFunctionality
 from .DerivedPropertyFactory import \
     BaseStrengthFactory, RelativeStrengthFactory, \
     RelativePromoterStrengthFactory, RelativeRbsStrengthFactory, \
@@ -38,7 +39,7 @@ class BaseFunctionalityFactory:
         list[str]
             A list of string representing the supported functionalities.
         """
-        return ['promoter', 'RBS', 'CDS', 'terminator']
+        return ['promoter', 'RBS', 'CDS', 'terminator', 'enzyme', 'TF']
     
     @staticmethod
     def createFromName(name: str) -> BaseFunctionality:
@@ -60,10 +61,14 @@ class BaseFunctionalityFactory:
             return PromoterFunctionality()
         elif simplifiedName == 'rbs':
             return RbsFunctionality()
-        elif simplifiedName == 'cds':
-            return BaseFunctionality('CDS')
         elif simplifiedName == 'terminator':
             return TerminatorFunctionality()
+        elif simplifiedName == 'enzyme':
+            return EnzymeFunctionality()
+        elif simplifiedName == 'tf':
+            return TranscriptionFactorFunctionality()
+        elif simplifiedName == 'cds':
+            return CdsFunctionality()
         else:
             return BaseFunctionality(name)
     

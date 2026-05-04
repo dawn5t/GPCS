@@ -29,6 +29,7 @@ class BaseFunctionality:
         None.
         """
         self.name = name
+        self.names: list[str] = list()
         self.properties: dict[str, ConditionalProperty] = dict()
 
 class PromoterFunctionality(BaseFunctionality):
@@ -49,6 +50,7 @@ class PromoterFunctionality(BaseFunctionality):
         None.
         """
         super().__init__(name)
+        self.names.append('Promoter')
         self.properties['strength'] = ConditionalProperty('strength', dict())
     
     def strength(self, environment: BaseEnvironment = None) \
@@ -89,6 +91,7 @@ class RbsFunctionality(BaseFunctionality):
         None.
         """
         super().__init__(name)
+        self.names.append('RBS')
         self.properties['strength'] = ConditionalProperty('strength', dict())
     
     def strength(self, environment: BaseEnvironment = None) \
@@ -128,6 +131,7 @@ class TerminatorFunctionality(BaseFunctionality):
         None.
         """
         super().__init__(name)
+        self.names.append('Terminator')
         self.properties['strength'] = ConditionalProperty('strength', dict())
     
     def strength(self, environment: BaseEnvironment = None) \
@@ -148,3 +152,64 @@ class TerminatorFunctionality(BaseFunctionality):
             presented in various measures.
         """
         return self.properties['strength'].getProperties(environment)
+
+class CdsFunctionality(BaseFunctionality):
+    """
+    The functionality class for coding sequences (CDS).
+    """
+    def __init__(self, name: str = 'CDS'):
+        """
+        Initialize a CdsFunctionality object.
+
+        Parameters
+        ----------
+        name : str, optional
+            The name of the functionality. The default is 'CDS'.
+
+        Returns
+        -------
+        None.
+        """
+        super().__init__(name)
+        self.names.append('CDS')
+
+class EnzymeFunctionality(CdsFunctionality):
+    """
+    The functionality class for enzymes.
+    """
+    def __init__(self, name: str = 'Enzyme'):
+        """
+        Initialize an EnzymeFunctionality object.
+
+        Parameters
+        ----------
+        name : str, optional
+            The name of the functionality. The default is 'Enzyme'.
+
+        Returns
+        -------
+        None.
+        """
+        super().__init__(name)
+        self.names.append('Enzyme')
+        self.properties['efficiency'] = ConditionalProperty('efficiency', 
+                                                            dict())
+class TranscriptionFactorFunctionality(CdsFunctionality):
+    """
+    The functionality class for transcription factors (TF).
+    """
+    def __init__(self, name: str = 'TF'):
+        """
+        Initialize a TranscriptionFactorFunctionality object.
+
+        Parameters
+        ----------
+        name : str, optional
+            The name of the functionality. The default is 'TF'.
+
+        Returns
+        -------
+        None.
+        """
+        super().__init__(name)
+        self.names.append('TF')

@@ -122,7 +122,7 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
             else:
                 matched = filter.evaluate(self.filterNames, 
                                           (item.ID, item.name, item.note, 
-                                           item.functionality.name, 
+                                           ','.join(item.functionality.names), 
                                            item.sequence.insert()))
             if matched:
                 if matchedCount >= startIndex:
@@ -185,7 +185,8 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
             if matched and basicfilter is not None:
                 matched &= basicfilter.evaluate(self.filterNames, 
                                                 (item.ID, item.name, item.note,
-                                                 item.functionality.name, 
+                                                 ';'.join(item.functionality.
+                                                          names), 
                                                  item.sequence.insert()))
             
             if matched:
