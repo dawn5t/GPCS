@@ -57,6 +57,6 @@ class BaseEnvironmentFactory:
         """
         dataFile = open(dataFilename, 'w')
         dataFile.write('name\tvalue\tunit\n')
-        dataFile.write('\n'.join('\t'.join((X.name, str(X.value), X.unit)) 
+        dataFile.write('\n'.join('\t'.join((X.name, str(X.value), str(X.unit)))
                                  for X in environment.conditions))
         dataFile.close()

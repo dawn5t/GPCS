@@ -5,15 +5,18 @@ Created on Thu Jul 10 15:38:15 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from contextlib import contextmanager
 from .MeasureException import MeasureUnitInconsistentException
-from .MeasureValue import MeasureValue
+from .MeasureUnit import BaseMeasureUnit, CompoundMeasureUnit
+from .MeasureValue import MeasureValue, independentDistribution
 
 
 class BaseMeasure:
     """
     The base class of measures.
     """
-    def __init__(self, name: str, value: object = None, unit: str = ''):
+    def __init__(self, name: str, value: object = None, 
+                 unit: BaseMeasureUnit | str = ''):
         """
         Initialize a BaseMeasure object.
 
@@ -25,8 +28,8 @@ class BaseMeasure:
             The unitless part of the corresponding physical quantity, 
             or NoneType if the value is not determined.
             The default is None.
-        unit : str, optional
-            The unit of the corresponding physical quantity.
+        unit : BaseMeasureUnit or str, optional
+            A The unit of the corresponding physical quantity.
             The default is an empty string, i.e. no unit.
         """
         self.name = name
@@ -34,7 +37,10 @@ class BaseMeasure:
             self.value = value
         else:
             self.value = MeasureValue(value)
-        self.unit = unit
+        if isinstance(unit, BaseMeasureUnit):
+            self.unit = unit
+        else:
+            self.unit = CompoundMeasureUnit.fromString(unit)
 
     def __eq__(self, other: "BaseMeasure") -> bool:
         """
@@ -64,7 +70,7 @@ class BaseMeasure:
         int
             The hash value for the current state of the object.
         """
-        return hash((self.name, hash(self.value), self.unit))
+        return hash((self.name, hash(self.value), hash(self.unit)))
     
     def __gt__(self, other: object) -> bool:
         """
@@ -82,7 +88,13 @@ class BaseMeasure:
         """
         if other == 0:
             return self.value > 0
-        return self.value > other.value
+        if isinstance(other, BaseMeasure):
+            if self.unit != other.unit:
+                raise MeasureUnitInconsistentException([self.unit, other.unit])
+            return self.value > other.value
+        if self.unit.similarTo(1):
+            return self.value > other
+        raise MeasureUnitInconsistentException([str(self.unit), ''])
     
     def __lt__(self, other: object) -> bool:
         """
@@ -100,7 +112,13 @@ class BaseMeasure:
         """
         if other == 0:
             return self.value < 0
-        return self.value < other.value
+        if isinstance(other, BaseMeasure):
+            if self.unit != other.unit:
+                raise MeasureUnitInconsistentException([self.unit, other.unit])
+            return self.value < other.value
+        if self.unit.similarTo(1):
+            return self.value < other
+        raise MeasureUnitInconsistentException([self.unit, ''])
     
     def __ge__(self, other: object) -> bool:
         """
@@ -118,7 +136,13 @@ class BaseMeasure:
         """
         if other == 0:
             return self.value >= 0
-        return self.value >= other.value
+        if isinstance(other, BaseMeasure):
+            if self.unit != other.unit:
+                raise MeasureUnitInconsistentException([self.unit, other.unit])
+            return self.value >= other.value
+        if self.unit.similarTo(1):
+            return self.value >= other
+        raise MeasureUnitInconsistentException([self.unit, ''])
     
     def __le__(self, other: object) -> bool:
         """
@@ -136,7 +160,13 @@ class BaseMeasure:
         """
         if other == 0:
             return self.value <= 0
-        return self.value <= other.value
+        if isinstance(other, BaseMeasure):
+            if self.unit != other.unit:
+                raise MeasureUnitInconsistentException([self.unit, other.unit])
+            return self.value <= other.value
+        if self.unit.similarTo(1):
+            return self.value <= other
+        raise MeasureUnitInconsistentException([self.unit, ''])
     
     def __abs__(self) -> "BaseMeasure":
         """
@@ -197,6 +227,8 @@ class BaseMeasure:
             raise MeasureUnitInconsistentException([self.unit, other.unit])
         return BaseMeasure(self.name, self.value + other.value, self.unit)
     
+    __radd__ = __add__
+    
     def __sub__(self, other: "BaseMeasure") -> "BaseMeasure":
         """
         Perform the subtraction on the measure.
@@ -217,6 +249,22 @@ class BaseMeasure:
             raise MeasureUnitInconsistentException([self.unit, other.unit])
         return BaseMeasure(self.name, self.value - other.value, self.unit)
     
+    def __rsub__(self, other: "BaseMeasure") -> "BaseMeasure":
+        """
+        Perform the reflected subtraction on the measure.
+
+        Parameters
+        ----------
+        other : BaseMeasure
+            A BaseMeasure object from which the measure is to be subtracted.
+
+        Returns
+        -------
+        BaseMeasure
+            The result of subtraction.
+        """
+        return (-self) + other
+    
     def __mul__(self, other: object) -> "BaseMeasure":
         """
         Perform the multiplication on the measure.
@@ -233,8 +281,11 @@ class BaseMeasure:
         """
         if isinstance(other, BaseMeasure):
             return BaseMeasure(self.name, self.value * other.value, 
-                               self.combineUnits([self.unit, other.unit]))
+                               CompoundMeasureUnit([self.unit, other.unit]).
+                               simplify())
         return BaseMeasure(self.name, self.value * other, self.unit)
+    
+    __rmul__ = __mul__
     
     def __truediv__(self, other: object) -> "BaseMeasure":
         """
@@ -252,9 +303,25 @@ class BaseMeasure:
         """
         if isinstance(other, BaseMeasure):
             return BaseMeasure(self.name, self.value / other.value, 
-                               self.combineUnits([self.unit, other.unit], 
-                                                 [1, -1]))
+                               CompoundMeasureUnit([self.unit, 1/other.unit]).
+                               simplify())
         return BaseMeasure(self.name, self.value / other, self.unit)
+    
+    def __rtruediv__(self, other: object) -> "BaseMeasure":
+        """
+        Perform the reversed true division on the measure.
+
+        Parameters
+        ----------
+        other : object
+            A numeric value that the measure shall divide.
+
+        Returns
+        -------
+        BaseMeasure
+            The result of reversed true division.
+        """
+        return BaseMeasure(self.name, other / self.value, 1 / self.unit)
     
     def __floordiv__(self, other: object) -> "BaseMeasure":
         """
@@ -273,8 +340,8 @@ class BaseMeasure:
         """
         if isinstance(other, BaseMeasure):
             return BaseMeasure(self.name, self.value // other.value, 
-                               self.combineUnits([self.unit, other.unit], 
-                                                 [1, -1]))
+                               CompoundMeasureUnit([self.unit, 1/other.unit]).
+                               simplify())
         return BaseMeasure(self.name, self.value // other, self.unit)
     
     def __mod__(self, other: object) -> "BaseMeasure":
@@ -309,9 +376,7 @@ class BaseMeasure:
         """
         if other == 0:
             return BaseMeasure(self.name, 1)
-        return BaseMeasure(self.name, self.value ** other, 
-                           self.unit if other == 1 
-                           else '{}^{}'.format(self.unit, other))
+        return BaseMeasure(self.name, self.value ** other, self.unit ** other)
     
     def __and__(self, other: "BaseMeasure") -> "BaseMeasure":
         """
@@ -370,9 +435,10 @@ class BaseMeasure:
         str
             A string representing the single-point value.
         """
+        unitString = str(self.unit)
         return '{}={}'.format(self.name, 
-                              self.value if len(self.unit) == 0
-                              else '{} {}'.format(self.value, self.unit))
+                              self.value if len(unitString) == 0 
+                              else '{} {}'.format(self.value, unitString))
     
     def clone(self) -> 'BaseMeasure':
         """
@@ -387,7 +453,7 @@ class BaseMeasure:
             value = None
         else:
             value = self.value.clone()
-        return BaseMeasure(self.name, value, self.unit)
+        return BaseMeasure(self.name, value, self.unit.clone())
 
     @classmethod
     def fromDict(ClassType, classData: dict):
@@ -410,7 +476,13 @@ class BaseMeasure:
                 value = MeasureValue.fromDict(value)
         else:
             value = None
-        return ClassType(classData['name'], value, classData.get('unit', ''))
+        
+        if 'unit' in classData:
+            unit = CompoundMeasureUnit.fromString(classData['unit'])
+        else:
+            unit = ''
+        
+        return ClassType(classData['name'], value, unit)
 
     def toDict(self) -> dict:
         """
@@ -421,40 +493,46 @@ class BaseMeasure:
         dict
             A dictionary containing the class data.
         """
-        return {'name': self.name, 'unit': self.unit, 
+        return {'name': self.name, 'unit': str(self.unit), 
                 'value': None if self.value is None 
                          else self.value.value if self.value.isSingleValue()
                          else self.value.toDict()}
     
+    @contextmanager
     @staticmethod
-    def combineUnits(units: list[str], powers: list = None) -> str:
+    def independentDistribution(independent: bool = True):
         """
-        Calculate a compound unit from a collection of units.
+        Create a context for operating measures with independent distributions 
+        of value.
 
         Parameters
         ----------
-        units : list[str]
-            A list of strings representing the units to combine.
-        powers : list or NoneType, optional
-            A list of numeric values representing the power for each unit, 
-            or None if all unit have the power of 1.
-            The default is None.
+        independent : bool, optional
+            Whether the distribution of all measure values within the context 
+            shall be considered as independent.
+            The default is True.
 
         Returns
         -------
-        str
-            The combined unit.
+        None.
         """
-        if powers is None:
-            powers = [1] * len(units)
-        
-        # Cancel the units that appear both in numerator and in denominator
-        powerMap = {X: sum(Z for Y, Z in zip(units, powers) if Y == X) 
-                    for X in set(units) if len(X) > 0}
-        numerator = '*'.join(X if Y == 1 else '{}^{}'.format(X, Y) 
-                             for X, Y in powerMap.items() if Y > 0)
-        denominator = '/'.join(X if Y == -1 else '{}^{}'.format(X, -Y) 
-                               for X, Y in powerMap.items() if Y < 0)
-        if len(denominator) == 0:
-            return numerator
-        return '{}/{}'.format(numerator, denominator)
+        token = independentDistribution.set(independent)
+        try:
+            yield
+        finally:
+            independentDistribution.reset(token)
+    
+    def setUnit(self, unit: str):
+        """
+        Specify the unit for the measure.
+
+        Parameters
+        ----------
+        unit : str
+            A string representing the unit of the physical quantity.
+
+        Returns
+        -------
+        None.
+        """
+        self.unit = CompoundMeasureUnit.fromString(unit)

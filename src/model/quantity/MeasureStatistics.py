@@ -50,7 +50,8 @@ class MeasureStatisticalFunction:
         """
         units = set(X.unit for X in samples)
         if len(units) > 1:
-            raise MeasureUnitInconsistentException(sorted(units))
+            raise MeasureUnitInconsistentException(sorted(units, 
+                                                          key=lambda X:X.name))
         
         values = [X.value.value for X in samples]
         return BaseMeasure(next(iter(X.name for X in samples 

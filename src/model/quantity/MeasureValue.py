@@ -5,8 +5,12 @@ Created on Mon Apr 13 17:42:55 2026
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from contextvars import ContextVar  
 from infrastructure.statistics.Distribution import DiscreteDistribution
 
+
+independentDistribution = \
+    ContextVar('MeasureValue.distribution.independent', default = False)
 
 class MeasureValue:
     """
@@ -195,7 +199,7 @@ class MeasureValue:
             else:
                 distribution = other.distribution + self.value
         else:
-            if other.distribution is None:
+            if other.distribution is None or not independentDistribution.get():
                 distribution = self.distribution + other.value
             else:
                 distribution = self.distribution + other.distribution
@@ -221,7 +225,7 @@ class MeasureValue:
             else:
                 distribution = -other.distribution + self.value
         else:
-            if other.distribution is None:
+            if other.distribution is None or not independentDistribution.get():
                 distribution = self.distribution - other.value
             else:
                 distribution = self.distribution - other.distribution
@@ -252,7 +256,7 @@ class MeasureValue:
             else:
                 distribution = other.distribution * self.value
         else:
-            if other.distribution is None:
+            if other.distribution is None or not independentDistribution.get():
                 distribution = self.distribution * other.value
             else:
                 distribution = self.distribution * other.distribution
@@ -283,11 +287,29 @@ class MeasureValue:
             else:
                 distribution = other.distribution ** (-1) * self.value
         else:
-            if other.distribution is None:
+            if other.distribution is None or not independentDistribution.get():
                 distribution = self.distribution / other.value
             else:
                 distribution = self.distribution / other.distribution
         return MeasureValue(self.value / other.value, distribution)
+    
+    def __rtruediv__(self, other: object) -> "MeasureValue":
+        """
+        Perform the reversed true division on the measure value.
+
+        Parameters
+        ----------
+        other : object
+            A numeric value that the measure value shall divide.
+
+        Returns
+        -------
+        MeasureValue
+            The result of reversed true division.
+        """
+        return MeasureValue(other / self.value, 
+                            None if self.distribution is None 
+                            else self.distribution ** (-1) * other)
     
     def __floordiv__(self, other: object) -> "MeasureValue":
         """
@@ -315,7 +337,7 @@ class MeasureValue:
                 distribution = \
                     DiscreteDistribution([self.value]) // other.distribution
         else:
-            if other.distribution is None:
+            if other.distribution is None or not independentDistribution.get():
                 distribution = self.distribution // other.value
             else:
                 distribution = self.distribution // other.distribution

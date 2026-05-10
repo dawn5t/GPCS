@@ -6,6 +6,7 @@ Created on Thu Jul 24 14:42:17 2025
 """
 
 from infrastructure.statistics.Function import BaseStatisticalFunction, Mean
+from infrastructure.statistics.Filter import BaseStatisticalFilter, CvFilter
 from model.quantity.Measure import BaseMeasure
 from model.quantity.MeasureStatistics import MeasureStatisticalFunction
 from .Property import BaseProperty, RelativeProperty
@@ -13,6 +14,7 @@ from .PropertyCollection import PropertyList
 from .PropertyException import \
     PropertyValueInvalidException, ReferencePropertyUnmatchedException
 from .PropertyMapper import BasePropertyMapper
+from .PropertyStatistics import PropertyStatisticalFunction
 
 
 class BasePropertyFactory:
@@ -20,6 +22,7 @@ class BasePropertyFactory:
     The base class of factories for BaseProperty.
     """
     def __init__(self, mapper: BasePropertyMapper = None, 
+                 measureFilter: BaseStatisticalFilter = None, 
                  statistic: BaseStatisticalFunction = None, 
                  newDataWeight: float = 1.0):
         """
@@ -30,6 +33,11 @@ class BasePropertyFactory:
         mapper : BasePropertyMapper or NoneType, optional
             A BasePropertyMapper object used to map measures to properties, 
             or NoneType if the default mapper shall be used.
+            The default is None.
+        measureFilter : BaseStatisticalFilter or NoneType, optional
+            A BaseStatisticalFilter object used to filter measures before 
+            calculating the statistic on them, or None if the default filter 
+            for the property to create shall be applied.
             The default is None.
         statistic : BaseStatisticalFunction or NoneType, optional
             A BaseStatisticalFunction object used to calculate a statistic on 
@@ -47,6 +55,9 @@ class BasePropertyFactory:
         """
         self.calibrationID = None
         self.mapper = mapper or BasePropertyMapper()
+        if measureFilter is None:
+            measureFilter = CvFilter(0.3, minSamples = 2)
+        self.measureFilter = measureFilter
         self.statistic = MeasureStatisticalFunction(statistic or Mean())
         self.newDataWeight = newDataWeight
     
@@ -57,7 +68,7 @@ class BasePropertyFactory:
         Parameters
         ----------
         calibrationID : int
-            An integer indicating the identity of the calibration to associate   
+            An integer indicating the identity of the calibration to associate 
             with the property, or None if no associated calibration.
             The default is None.
 
@@ -87,10 +98,14 @@ class BasePropertyFactory:
         BaseProperty
             A new property.
         """
-        measure = self.statistic(measures)
+        with BaseMeasure.independentDistribution():
+            measure = self.statistic(self.measureFilter(measures))
+        
         if backgroundMeasures is not None:
-            background = self.statistic([X for X in backgroundMeasures 
-                                         if X.name == measure.name])
+            backgroundMeasures = self.measureFilter(backgroundMeasures)
+            with BaseMeasure.independentDistribution():
+                background = self.statistic([X for X in backgroundMeasures 
+                                             if X.name == measure.name])
             measure -= background
         
         return BaseProperty(self.mapper.nameFromMeasures(measures), measure, 
@@ -128,6 +143,27 @@ class BasePropertyFactory:
                             newProperty.value * self.newDataWeight
         
         return newProperty
+    
+    def createFromProperties(self, properties: list[BaseProperty]) \
+                            -> BaseProperty:
+        """
+        Construct a part property from a list of relevant properties.
+
+        Parameters
+        ----------
+        properties : list[BaseProperty]
+            A list of BaseProperty objects based on which a new property 
+            shall be created.
+
+        Returns
+        -------
+        BaseProperty
+            A new property.
+        """
+        validIndexes = self.measureFilter.filterIndex([X.value 
+                                                       for X in properties])
+        statistic = PropertyStatisticalFunction(self.statistic)
+        return statistic([properties[i] for i in validIndexes])
 
 class RelativePropertyFactory(BasePropertyFactory):
     """
@@ -158,11 +194,13 @@ class RelativePropertyFactory(BasePropertyFactory):
         -------
         None.
         """
-        super().__init__(baseFactory.mapper, baseFactory.statistic, 
-                         baseFactory.newDataWeight)
+        super().__init__(mapper = baseFactory.mapper, 
+                         measureFilter = baseFactory.measureFilter, 
+                         newDataWeight = baseFactory.newDataWeight)
         self.baseFactory = baseFactory
         self.referenceProperties = referenceProperties
         self.referencePartID = referencePartID
+        self.statistic = baseFactory.statistic
         self.measureUnit = measureUnit
     
     def createFromMeasures(self, measures: list[BaseMeasure], 
@@ -199,9 +237,10 @@ class RelativePropertyFactory(BasePropertyFactory):
             raise PropertyValueInvalidException(referenceProperty.name, 
                                                 referenceMeasure)
         
-        measure = baseProperty.value / referenceMeasure
+        with BaseMeasure.independentDistribution():
+            measure = baseProperty.value / referenceMeasure
         if len(self.measureUnit) > 0:
-            measure.unit = self.measureUnit
+            measure.setUnit(self.measureUnit)
         
         return RelativeProperty(propertyName, measure, self.referencePartID, 
                                 calibrationID = self.baseFactory.calibrationID)
@@ -238,6 +277,30 @@ class RelativePropertyFactory(BasePropertyFactory):
         newProperty.value = property.value * (1 - self.newDataWeight) + \
                             newProperty.value * self.newDataWeight
         if len(self.measureUnit) > 0:
-            newProperty.value.unit = self.measureUnit
+            newProperty.value.setUnit(self.measureUnit)
         
         return newProperty
+    
+    def createFromProperties(self, properties: list[BaseProperty]) \
+                            -> BaseProperty:
+        """
+        Construct a part property from a list of relevant properties.
+
+        Parameters
+        ----------
+        properties : list[BaseProperty]
+            A list of BaseProperty objects based on which a new property 
+            shall be created.
+
+        Returns
+        -------
+        BaseProperty
+            A new property.
+        """
+        measureName = next(iter(X.value.name for X in properties), '')
+        measureFilter = CvFilter(0.3, minSamples = 2, 
+                                 meanThreshold = BaseMeasure(measureName, 0.01,
+                                                             self.measureUnit))
+        validIndexes = measureFilter.filterIndex([X.value for X in properties])
+        statistic = PropertyStatisticalFunction(self.statistic)
+        return statistic([properties[i] for i in validIndexes])

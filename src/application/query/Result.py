@@ -158,7 +158,7 @@ class Measure:
             values = measure.value.distribution.values()
             densities = [measure.value.distribution(X) for X in values]
             distribution = Distribution(values, densities)
-        return ClassType(measure.name, measure.value.value, measure.unit,
+        return ClassType(measure.name, measure.value.value, str(measure.unit), 
                          distribution)
 
 class Reference:

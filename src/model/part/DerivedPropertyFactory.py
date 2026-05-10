@@ -5,6 +5,7 @@ Created on Mon Mar  9 12:14:47 2026
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from infrastructure.statistics.Filter import BaseStatisticalFilter
 from infrastructure.statistics.Function import BaseStatisticalFunction
 from model.quantity.Measure import BaseMeasure
 from .Property import BaseProperty
@@ -19,6 +20,7 @@ class BaseStrengthFactory(BasePropertyFactory):
     The base class for factories of strength properties.
     """
     def __init__(self, mapper: StrengthMapper = None, 
+                 measureFilter: BaseStatisticalFilter = None, 
                  statistic: BaseStatisticalFunction = None, 
                  newDataWeight: float = 1.0):
         """
@@ -29,6 +31,10 @@ class BaseStrengthFactory(BasePropertyFactory):
         mapper : StrengthMapper or NoneType, optional
             A StrengthMapper object used to map measures to strengths, 
             or NoneType if the default mapper shall be used.
+            The default is None.
+        measureFilter : BaseStatisticalFilter or NoneType, optional
+            A BaseStatisticalFilter object used to filter measures before 
+            calculating the statistic on them, or None if no filter to apply.
             The default is None.
         statistic : BaseStatisticalFunction or NoneType, optional
             A BaseStatisticalFunction object used to calculate a statistic on 
@@ -46,8 +52,8 @@ class BaseStrengthFactory(BasePropertyFactory):
         """
         if mapper is None:
             mapper = StrengthMapper()
-        super().__init__(mapper, statistic = statistic, 
-                         newDataWeight = newDataWeight)
+        super().__init__(mapper = mapper, measureFilter = measureFilter, 
+                         statistic = statistic, newDataWeight = newDataWeight)
     
     def createFromMeasures(self, measures: list[BaseMeasure], 
                            backgroundMeasures: list[BaseMeasure] = None) \
@@ -57,10 +63,14 @@ class BaseStrengthFactory(BasePropertyFactory):
         """
         propertyName = self.mapper.nameFromMeasures(measures)
         strengthMeasureName = self.mapper.strengthMeasureName()
-        strengthMeasures = self.mapper.filterStrengthMeasures(measures)
-        normalizingMeasures = self.mapper.filterNormalizingMeasures(measures)
+        strengthMeasures = \
+            self.measureFilter(self.mapper.filterStrengthMeasures(measures))
+        
+        normalizingMeasures = \
+            self.measureFilter(self.mapper.filterNormalizingMeasures(measures))
         if len(normalizingMeasures) > 0:
-            normalizingFactor = self.statistic(normalizingMeasures)
+            with BaseMeasure.independentDistribution():
+                normalizingFactor = self.statistic(normalizingMeasures)
         else:
             normalizingFactor = 1
         if normalizingFactor <= 0:
@@ -70,10 +80,16 @@ class BaseStrengthFactory(BasePropertyFactory):
         if backgroundMeasures is None:
             background = 0
         else:
-            background = self.statistic([X for X in backgroundMeasures 
-                                         if X.name == strengthMeasureName])
-        measure = self.statistic([X - background for X in strengthMeasures]) /\
-                  normalizingFactor
+            backgroundMeasures = [X for X in backgroundMeasures 
+                                  if X.name == strengthMeasureName]
+            with BaseMeasure.independentDistribution():
+                background = \
+                    self.statistic(self.measureFilter(backgroundMeasures))
+        
+        with BaseMeasure.independentDistribution():
+            measure = self.statistic([X - background 
+                                      for X in strengthMeasures]) /\
+                      normalizingFactor
         
         return BaseProperty(propertyName, measure, 
                             calibrationID = self.calibrationID) 

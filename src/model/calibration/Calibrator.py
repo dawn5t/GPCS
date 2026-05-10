@@ -11,7 +11,6 @@ from model.part.FunctionalityFactory import BaseFunctionalityFactory
 from model.part.Part import BasePart
 from model.part.PropertyFactory import BasePropertyFactory
 from model.part.PropertyCollection import ConditionalProperty, PropertyList
-from model.part.PropertyStatistics import PropertyStatisticalFunction
 from .Calibration import BaseCalibration
 from .Sampler import PropertySampler
 
@@ -169,7 +168,6 @@ class BaseCalibrator:
         factory = self.propertyFactory
         if calibration is not None:
             factory.setCalibrationID(calibration.ID)
-        statistic = PropertyStatisticalFunction(factory.statistic)
         
         # Calibrate the property one-by-one
         updated = False
@@ -181,7 +179,7 @@ class BaseCalibrator:
                     self.filterBackgroundByPart(experiments, part, 
                                                 measurementSubgroup)
                 newProperties = self.createProperties(measurementSubgroup, 
-                                                      mapper,factory,statistic, 
+                                                      mapper, factory, 
                                                       backgroundMeasurements)
                 if len(newProperties) > 0:
                     propertyMap[environment] = newProperties
@@ -242,7 +240,6 @@ class BaseCalibrator:
         
         # Determine the factory and statistic for calibration
         factory = self.propertyFactory
-        statistic = PropertyStatisticalFunction(factory.statistic)
         subfactoryClass = \
             BaseFunctionalityFactory.getRelativePropertyFactory(factory, 
                                                                 part.
@@ -269,7 +266,7 @@ class BaseCalibrator:
                     self.filterBackgroundByPart(experiments, part, 
                                                 measurementSubgroup)
                 newProperties = self.createProperties(measurementSubgroup, 
-                                                      mapper,factory,statistic, 
+                                                      mapper, factory, 
                                                       backgroundMeasurements)
                 if len(newProperties) > 0:
                     propertyMap[environment] = newProperties
@@ -297,7 +294,6 @@ class BaseCalibrator:
     @staticmethod
     def createProperties(measurements: list[BaseMeasurement], 
                          mapper: PropertySampler, factory: BasePropertyFactory,
-                         statistic: PropertyStatisticalFunction, 
                          backgroundMeasurements: list[BaseMeasurement] = None)\
                         -> PropertyList:
         """
@@ -313,9 +309,6 @@ class BaseCalibrator:
         factory : BasePropertyFactory
             A BasePropertyFactory object used to create specific types of 
             properties.
-        statistic : PropertyStatisticalFunction or NoneType, optional
-            A PropertyStatisticalFunction object used to calculate a statistic 
-            on a collection of properties.
         backgroundMeasurements : list[BaseMeasurement] or NoneType, optional
             A list of BaseMeasurement object representing the background 
             for **measurements**, or None if no background.
@@ -329,9 +322,10 @@ class BaseCalibrator:
         """
         measurementGroups = mapper.group(measurements).values()
         measureGroups = [[Y.result for Y in X] for X in measurementGroups]
+        if len(measureGroups) == 0:
+            return PropertyList()
+        
         backgroundMeasures = [X.result for X in backgroundMeasurements]
         properties = [factory.createFromMeasures(X, backgroundMeasures) 
                       for X in measureGroups]
-        if len(properties) > 0:
-            return PropertyList({statistic(properties)})
-        return PropertyList()
+        return PropertyList({factory.createFromProperties(properties)})
