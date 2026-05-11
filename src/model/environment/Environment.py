@@ -153,20 +153,32 @@ class BaseEnvironment:
         default : object, optional
             The default value to return when the specified condition does not 
             exist. 
-            The default is None, i.e. a BaseMeasure object initialized with 
-            the specified **name**, a NoneType **value** and empty **unit**.
+            The default is None.
 
         Returns
         -------
         BaseMeasure
-            The corresponding physical quantity.
+            The corresponding physical quantity, or type(default) if 
+            no condition of given name can be found.
         """
-        value = next(iter((X for X in self.conditions if X.name == name)),None)
-        if value is not None:
-            return value
-        if default is not None:
-            return default
-        return BaseMeasure(name, None)
+        return next(iter((X for X in self.conditions if X.name == name)), 
+                    default)
+    
+    def hasCondition(self, name: str) -> bool:
+        """
+        Check if the environment includes a condition of specific name.
+        
+        Parameters
+        ----------
+        name : str
+            The name of an environmental condition to search.
+
+        Returns
+        -------
+        bool
+            Whether the current environment includes a condition of given name.
+        """
+        return any(X.name == name for X in self.conditions)
     
     def includes(self, other: "BaseEnvironment") -> bool:
         """
