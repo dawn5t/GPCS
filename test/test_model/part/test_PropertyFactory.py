@@ -7,7 +7,8 @@ Created on Fri Apr 10 23:08:11 2026
 """
 
 import unittest
-from model.part.PropertyFactory import BasePropertyFactory, RelativePropertyFactory
+from model.part.PropertyFactory import \
+    BasePropertyFactory, RelativePropertyFactory
 from model.part.Property import BaseProperty, RelativeProperty
 from model.part.PropertyCollection import PropertyList
 from model.part.PropertyException import \
@@ -15,6 +16,7 @@ from model.part.PropertyException import \
 from model.part.PropertyMapper import BasePropertyMapper
 from model.quantity.Measure import BaseMeasure
 from infrastructure.statistics.Function import Mean
+from infrastructure.statistics.Filter import BaseStatisticalFilter, CvFilter
 
 
 class TestBasePropertyFactory(unittest.TestCase):
@@ -26,6 +28,7 @@ class TestBasePropertyFactory(unittest.TestCase):
         self.measure1 = BaseMeasure('strength', 100, 'a.u.')
         self.measure2 = BaseMeasure('strength', 200, 'a.u.')
         self.measure3 = BaseMeasure('background', 10, 'a.u.')
+        self.noFilter = BaseStatisticalFilter()
 
     def test_initialization_with_defaults(self):
         """Test factory initialization with default parameters."""
@@ -35,6 +38,9 @@ class TestBasePropertyFactory(unittest.TestCase):
         self.assertIsNotNone(factory.mapper)
         self.assertIsNotNone(factory.statistic)
         self.assertEqual(factory.newDataWeight, 1.0)
+        self.assertIsInstance(factory.measureFilter, CvFilter)
+        self.assertEqual(factory.measureFilter.maxCV, 0.3)
+        self.assertEqual(factory.measureFilter.minSamples, 2)
 
     def test_initialization_with_custom_mapper(self):
         """Test factory initialization with custom mapper."""
@@ -65,7 +71,7 @@ class TestBasePropertyFactory(unittest.TestCase):
 
     def test_create_from_measures_basic(self):
         """Test creating property from measures."""
-        factory = BasePropertyFactory()
+        factory = BasePropertyFactory(measureFilter=self.noFilter)
         measures = [self.measure1, self.measure2]
 
         result = factory.createFromMeasures(measures)
@@ -76,7 +82,7 @@ class TestBasePropertyFactory(unittest.TestCase):
 
     def test_create_from_measures_with_background(self):
         """Test creating property with background subtraction."""
-        factory = BasePropertyFactory()
+        factory = BasePropertyFactory(measureFilter=self.noFilter)
         measures = [self.measure1]
         backgrounds = [BaseMeasure('strength', 10, 'a.u.')]
 
@@ -86,7 +92,7 @@ class TestBasePropertyFactory(unittest.TestCase):
 
     def test_create_from_measures_sets_calibration_id(self):
         """Test that calibration ID is set on created property."""
-        factory = BasePropertyFactory()
+        factory = BasePropertyFactory(measureFilter=self.noFilter)
         factory.setCalibrationID(1)
 
         result = factory.createFromMeasures([self.measure1])
@@ -95,7 +101,7 @@ class TestBasePropertyFactory(unittest.TestCase):
 
     def test_update_from_measures_basic(self):
         """Test updating property with new measures."""
-        factory = BasePropertyFactory()
+        factory = BasePropertyFactory(measureFilter=self.noFilter)
         existing_prop = BaseProperty(
             'strength', 
             BaseMeasure('strength', 100, 'a.u.')
@@ -107,7 +113,8 @@ class TestBasePropertyFactory(unittest.TestCase):
 
     def test_update_from_measures_with_weight(self):
         """Test updating property with custom data weight."""
-        factory = BasePropertyFactory(newDataWeight=0.5)
+        factory = BasePropertyFactory(newDataWeight=0.5, 
+                                      measureFilter=self.noFilter)
         existing_prop = BaseProperty(
             'strength', 
             BaseMeasure('strength', 100, 'a.u.')
@@ -119,7 +126,7 @@ class TestBasePropertyFactory(unittest.TestCase):
 
     def test_update_from_measures_empty_list(self):
         """Test updating property with empty measure list."""
-        factory = BasePropertyFactory()
+        factory = BasePropertyFactory(measureFilter=self.noFilter)
         existing_prop = BaseProperty(
             'strength', 
             BaseMeasure('strength', 100, 'a.u.')
@@ -128,6 +135,19 @@ class TestBasePropertyFactory(unittest.TestCase):
         result = factory.updateFromMeasures(existing_prop, [])
 
         self.assertEqual(result.value.value, 100.0)  # No change
+
+    def test_create_from_measures_with_cv_filter(self):
+        """Test that CvFilter removes outliers before calculation."""
+        factory = BasePropertyFactory()
+        measures = [BaseMeasure('strength', 100, 'a.u.'),
+                    BaseMeasure('strength', 105, 'a.u.'),
+                    BaseMeasure('strength', 95, 'a.u.')]
+
+        result = factory.createFromMeasures(measures)
+
+        self.assertIsInstance(result, BaseProperty)
+        self.assertEqual(result.name, 'strength')
+        self.assertEqual(result.value.value, 100.0)  # Mean of filtered values
 
 
 class TestRelativePropertyFactory(unittest.TestCase):
@@ -144,6 +164,7 @@ class TestRelativePropertyFactory(unittest.TestCase):
         )
         self.reference_props = PropertyList({self.reference_prop})
         self.reference_part_id = 99
+        self.noFilter = BaseStatisticalFilter()
 
     def test_initialization_with_base_factory(self):
         """Test RelativePropertyFactory initialization."""
@@ -158,6 +179,7 @@ class TestRelativePropertyFactory(unittest.TestCase):
         self.assertEqual(factory.referenceProperties, self.reference_props)
         self.assertEqual(factory.referencePartID, self.reference_part_id)
         self.assertEqual(factory.measureUnit, '')
+        self.assertEqual(factory.measureFilter, base_factory.measureFilter)
 
     def test_initialization_with_custom_unit(self):
         """Test RelativePropertyFactory initialization with custom unit."""
@@ -186,7 +208,7 @@ class TestRelativePropertyFactory(unittest.TestCase):
 
     def test_create_from_measures_basic(self):
         """Test creating relative property from measures."""
-        base_factory = BasePropertyFactory()
+        base_factory = BasePropertyFactory(measureFilter=self.noFilter)
         factory = RelativePropertyFactory(
             base_factory, 
             self.reference_props, 
@@ -201,7 +223,7 @@ class TestRelativePropertyFactory(unittest.TestCase):
 
     def test_create_from_measures_preserves_reference_id(self):
         """Test that reference part ID is set on created property."""
-        base_factory = BasePropertyFactory()
+        base_factory = BasePropertyFactory(measureFilter=self.noFilter)
         factory = RelativePropertyFactory(
             base_factory, 
             self.reference_props, 
@@ -214,7 +236,7 @@ class TestRelativePropertyFactory(unittest.TestCase):
 
     def test_create_from_measures_with_calibration_id(self):
         """Test that calibration ID is set on created relative property."""
-        base_factory = BasePropertyFactory()
+        base_factory = BasePropertyFactory(measureFilter=self.noFilter)
         base_factory.setCalibrationID(1)
         factory = RelativePropertyFactory(
             base_factory, 
@@ -228,7 +250,7 @@ class TestRelativePropertyFactory(unittest.TestCase):
 
     def test_create_from_measures_with_custom_unit(self):
         """Test that custom unit is applied to created property."""
-        base_factory = BasePropertyFactory()
+        base_factory = BasePropertyFactory(measureFilter=self.noFilter)
         factory = RelativePropertyFactory(
             base_factory, 
             self.reference_props, 
@@ -238,11 +260,11 @@ class TestRelativePropertyFactory(unittest.TestCase):
 
         result = factory.createFromMeasures([self.measure1])
 
-        self.assertEqual(result.value.unit, 'fold')
+        self.assertEqual(str(result.value.unit), 'fold')
 
     def test_create_from_measures_raises_unmatched_reference(self):
         """Test that unmatched reference raises exception."""
-        base_factory = BasePropertyFactory()
+        base_factory = BasePropertyFactory(measureFilter=self.noFilter)
         different_ref = BaseProperty('other', BaseMeasure('other', 50))
         factory = RelativePropertyFactory(
             base_factory, 
@@ -256,7 +278,7 @@ class TestRelativePropertyFactory(unittest.TestCase):
     def test_create_from_measures_raises_zero_reference(self):
         """Test that zero reference value raises exception."""
         zero_ref = BaseProperty('strength', BaseMeasure('strength', 0))
-        base_factory = BasePropertyFactory()
+        base_factory = BasePropertyFactory(measureFilter=self.noFilter)
         factory = RelativePropertyFactory(
             base_factory, 
             PropertyList({zero_ref}), 
@@ -273,7 +295,7 @@ class TestRelativePropertyFactory(unittest.TestCase):
             BaseMeasure('strength', 2.0, ''),
             referenceID=99
         )
-        base_factory = BasePropertyFactory()
+        base_factory = BasePropertyFactory(measureFilter=self.noFilter)
         factory = RelativePropertyFactory(
             base_factory, 
             self.reference_props, 
@@ -292,7 +314,8 @@ class TestRelativePropertyFactory(unittest.TestCase):
             BaseMeasure('strength', 2.0, ''),
             referenceID=99
         )
-        base_factory = BasePropertyFactory(newDataWeight=0.5)
+        base_factory = BasePropertyFactory(newDataWeight=0.5, 
+                                           measureFilter=self.noFilter)
         factory = RelativePropertyFactory(
             base_factory, 
             self.reference_props, 
@@ -310,7 +333,7 @@ class TestRelativePropertyFactory(unittest.TestCase):
             BaseMeasure('strength', 2.0, ''),
             referenceID=99
         )
-        base_factory = BasePropertyFactory()
+        base_factory = BasePropertyFactory(measureFilter=self.noFilter)
         factory = RelativePropertyFactory(
             base_factory, 
             self.reference_props, 

@@ -21,9 +21,9 @@ class TestPropertyStatisticalFunction(unittest.TestCase):
     """
     def setUp(self) -> None:
         """Set up test fixtures."""
-        self.measure1 = BaseMeasure('strength', 100, 'a.u.')
-        self.measure2 = BaseMeasure('strength', 200, 'a.u.')
-        self.measure3 = BaseMeasure('strength', 150, 'a.u.')
+        self.measure1 = BaseMeasure('strength', 100, 'AU')
+        self.measure2 = BaseMeasure('strength', 200, 'AU')
+        self.measure3 = BaseMeasure('strength', 150, 'AU')
         
         self.prop1 = BaseProperty('strength', self.measure1)
         self.prop2 = BaseProperty('strength', self.measure2)
@@ -84,7 +84,7 @@ class TestPropertyStatisticalFunction(unittest.TestCase):
 
         result = func([self.prop1, self.prop2])
 
-        self.assertEqual(result.value.unit, 'a.u.')
+        self.assertEqual(result.value.unit.name, 'AU')
 
     def test_call_creates_new_object(self):
         """Test that result is a new property object."""
@@ -119,7 +119,7 @@ class TestPropertyStatisticalFunction(unittest.TestCase):
         mean calculation.
         """
         prop2 = BaseProperty('strength_copy', 
-                             BaseMeasure('strength', 50, 'a.u.'))
+                             BaseMeasure('strength', 50, 'AU'))
         func = PropertyStatisticalFunction(self.mean_statistic)
 
         result = func([prop2])
@@ -130,7 +130,7 @@ class TestPropertyStatisticalFunction(unittest.TestCase):
     def test_call_with_different_units_raises(self):
         """Test that properties with different units raise exception."""
         # Different units should cause MeasureStatisticalFunction to fail
-        prop1 = BaseProperty('prop', BaseMeasure('prop', 100, 'a.u.'))
+        prop1 = BaseProperty('prop', BaseMeasure('prop', 100, 'AU'))
         prop2 = BaseProperty('prop', BaseMeasure('prop', 200, 'mM'))
         func = PropertyStatisticalFunction(self.mean_statistic)
 

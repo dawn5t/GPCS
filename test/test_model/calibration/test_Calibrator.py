@@ -18,7 +18,6 @@ from model.part.Part import BasePart
 from model.part.Property import BaseProperty
 from model.part.PropertyCollection import ConditionalProperty, PropertyList
 from model.part.PropertyFactory import BasePropertyFactory
-from model.part.PropertyStatistics import PropertyStatisticalFunction
 from model.quantity.Measure import BaseMeasure
 
 
@@ -238,10 +237,8 @@ class TestBaseCalibrator(unittest.TestCase):
         mapper = PropertySampler()
         factory = BasePropertyFactory()
 
-        statistic = PropertyStatisticalFunction(factory.statistic)
-
-        result = BaseCalibrator.createProperties(
-            [measurement], mapper, factory, statistic, [bg_measurement])
+        result = BaseCalibrator.createProperties([measurement], mapper, 
+                                                 factory, [bg_measurement])
 
         self.assertIsInstance(result, PropertyList)
         self.assertEqual(len(result), 1)
@@ -268,12 +265,10 @@ class TestBaseCalibrator(unittest.TestCase):
         mapper = PropertySampler()
         factory = BasePropertyFactory()
 
-        statistic = PropertyStatisticalFunction(factory.statistic)
-
         # Provide matching background measure for subtraction
-        result = BaseCalibrator.createProperties(
-            [measurement1, measurement2], mapper, factory, statistic,
-            [bg_measurement])
+        result = BaseCalibrator.createProperties([measurement1, measurement2], 
+                                                 mapper, factory, 
+                                                 [bg_measurement])
 
         self.assertIsInstance(result, PropertyList)
         self.assertEqual(len(result), 1)

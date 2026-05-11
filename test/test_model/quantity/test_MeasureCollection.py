@@ -191,7 +191,7 @@ class TestMeasureList(unittest.TestCase):
 
         self.assertEqual(len(ml), 1)
         self.assertEqual(ml[0].name, 'temp')
-        self.assertEqual(ml[0].unit, 'C')
+        self.assertEqual(ml[0].unit.name, 'C')
 
     def test_from_json_multiple_measures(self):
         """Test deserialization with multiple measures."""

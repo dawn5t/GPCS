@@ -52,7 +52,7 @@ class TestBaseEnvironmentFactory(unittest.TestCase):
         # Check specific condition
         temp = env.getCondition('temperature')
         self.assertEqual(temp.value, 37.0)
-        self.assertEqual(temp.unit, 'Celsius')
+        self.assertEqual(temp.unit.name, 'Celsius')
     
     def test_create_from_long_file_missing_unit(self):
         """Test handling of conditions without units in long format."""
@@ -60,7 +60,7 @@ class TestBaseEnvironmentFactory(unittest.TestCase):
         
         # pH has no unit (empty string)
         ph = env.getCondition('pH')
-        self.assertEqual(ph.unit, '')
+        self.assertEqual(ph.unit.name, '')
     
     def test_create_from_long_file_includes_all_columns(self):
         """Test that all conditions from file are included."""
@@ -78,7 +78,7 @@ class TestBaseEnvironmentFactory(unittest.TestCase):
         
         # oxygen_level has empty unit in file
         oxygen = env.getCondition('oxygen_level')
-        self.assertEqual(oxygen.unit, '')
+        self.assertEqual(oxygen.unit.name, '')
     
     def test_create_from_long_file_empty_file_raises_error(self):
         """Test creating from empty/nonexistent file raises error."""
@@ -106,7 +106,7 @@ class TestBaseEnvironmentFactory(unittest.TestCase):
         # Verify values
         temp_restored = restored_env.getCondition('temperature')
         self.assertEqual(temp_restored.value, 37.0)
-        self.assertEqual(temp_restored.unit, 'Celsius')
+        self.assertEqual(temp_restored.unit.name, 'Celsius')
     
     def test_dump_to_long_creates_header(self):
         """Test dump creates correct header in long format."""

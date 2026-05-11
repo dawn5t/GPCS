@@ -33,7 +33,7 @@ class TestBaseEnvironment(unittest.TestCase):
     def test_init_with_conditions(self):
         """Test initialization with conditions set."""
         temp = BaseMeasure('temperature', 37.0, 'Celsius')
-        ph = BaseMeasure('pH', 7.2, None)
+        ph = BaseMeasure('pH', 7.2)
         env = BaseEnvironment({temp, ph}, name='Growth_Conditions')
         
         self.assertEqual(env.name, 'Growth_Conditions')
@@ -67,7 +67,7 @@ class TestBaseEnvironment(unittest.TestCase):
     def test_equals_different_numbers(self):
         """Test inequality with different number of conditions."""
         temp = BaseMeasure('temperature', 37.0, 'Celsius')
-        ph = BaseMeasure('pH', 7.2, None)
+        ph = BaseMeasure('pH', 7.2)
         env1 = BaseEnvironment({temp})
         env2 = BaseEnvironment({temp, ph})
         
@@ -93,7 +93,7 @@ class TestBaseEnvironment(unittest.TestCase):
     def test_iteration_returns_conditions(self):
         """Test iteration over environment yields conditions."""
         temp = BaseMeasure('temperature', 37.0, 'Celsius')
-        ph = BaseMeasure('pH', 7.2, None)
+        ph = BaseMeasure('pH', 7.2)
         env = BaseEnvironment({temp, ph})
         
         conditions = list(env)
@@ -132,7 +132,7 @@ class TestBaseEnvironment(unittest.TestCase):
     def test_to_dict_and_from_dict_round_trip(self):
         """Test serialization/deserialization round-trip."""
         temp = BaseMeasure('temperature', 37.0, 'Celsius')
-        ph = BaseMeasure('pH', 7.2, None)
+        ph = BaseMeasure('pH', 7.2)
         env = BaseEnvironment({temp, ph}, name='Test_Env')
         
         dict_data = env.toDict()
@@ -185,7 +185,7 @@ class TestBaseEnvironment(unittest.TestCase):
     def test_condition_names_returns_all_names(self):
         """Test that conditionNames returns all condition names."""
         temp = BaseMeasure('temperature', 37.0, 'Celsius')
-        ph = BaseMeasure('pH', 7.2, None)
+        ph = BaseMeasure('pH', 7.2)
         env = BaseEnvironment({temp, ph})
         
         names = env.conditionNames()
@@ -197,7 +197,7 @@ class TestBaseEnvironment(unittest.TestCase):
     def test_condition_names_sorted(self):
         """Test that conditionNames returns sorted names."""
         temp = BaseMeasure('temperature', 37.0, 'Celsius')
-        ph = BaseMeasure('pH', 7.2, None)
+        ph = BaseMeasure('pH', 7.2)
         env = BaseEnvironment({temp, ph})
         
         names = env.conditionNames()
@@ -244,7 +244,7 @@ class TestBaseEnvironment(unittest.TestCase):
     def test_includes_true(self):
         """Test includes returns True when environment contains other."""
         temp = BaseMeasure('temperature', 37.0, 'Celsius')
-        ph = BaseMeasure('pH', 7.2, None)
+        ph = BaseMeasure('pH', 7.2)
         env1 = BaseEnvironment({temp, ph})
         env2 = BaseEnvironment({temp})
         
@@ -255,7 +255,7 @@ class TestBaseEnvironment(unittest.TestCase):
     def test_includes_false(self):
         """Test includes returns False when not fully contained."""
         temp = BaseMeasure('temperature', 37.0, 'Celsius')
-        ph = BaseMeasure('pH', 7.2, None)
+        ph = BaseMeasure('pH', 7.2)
         env1 = BaseEnvironment({temp})
         env2 = BaseEnvironment({temp, ph})
         
@@ -287,7 +287,7 @@ class TestBaseEnvironment(unittest.TestCase):
     def test_intersection_common_conditions(self):
         """Test intersection returns common conditions."""
         temp = BaseMeasure('temperature', 37.0, 'Celsius')
-        ph = BaseMeasure('pH', 7.2, None)
+        ph = BaseMeasure('pH', 7.2)
         env1 = BaseEnvironment({temp, ph})
         env2 = BaseEnvironment({temp})
         
@@ -299,7 +299,7 @@ class TestBaseEnvironment(unittest.TestCase):
     def test_intersection_no_common(self):
         """Test intersection with no common conditions."""
         temp = BaseMeasure('temperature', 37.0, 'Celsius')
-        ph = BaseMeasure('pH', 7.2, None)
+        ph = BaseMeasure('pH', 7.2)
         env1 = BaseEnvironment({temp})
         env2 = BaseEnvironment({ph})
         
@@ -311,7 +311,7 @@ class TestBaseEnvironment(unittest.TestCase):
     def test_remove_condition_removes_it(self):
         """Test removeCondition removes specified condition."""
         temp = BaseMeasure('temperature', 37.0, 'Celsius')
-        ph = BaseMeasure('pH', 7.2, None)
+        ph = BaseMeasure('pH', 7.2)
         env = BaseEnvironment({temp, ph})
         
         result = env.removeCondition('temperature')
@@ -342,7 +342,7 @@ class TestBaseEnvironment(unittest.TestCase):
     def test_update_adds_new_conditions(self):
         """Test update adds new conditions from other environment."""
         temp = BaseMeasure('temperature', 37.0, 'Celsius')
-        ph = BaseMeasure('pH', 7.2, None)
+        ph = BaseMeasure('pH', 7.2)
         env1 = BaseEnvironment({temp})
         env2 = BaseEnvironment({ph})
         

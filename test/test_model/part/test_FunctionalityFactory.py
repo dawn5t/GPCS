@@ -33,12 +33,8 @@ class TestBaseFunctionalityFactory(unittest.TestCase):
         self.assertIn('RBS', result)
         self.assertIn('CDS', result)
         self.assertIn('terminator', result)
-
-    def test_available_functionality_has_four_types(self):
-        """Test that exactly four functionality types are available."""
-        result = BaseFunctionalityFactory.availableFunctionality()
-
-        self.assertEqual(len(result), 4)
+        self.assertIn('enzyme', result)
+        self.assertIn('TF', result)
 
     # Tests for createFromName()
     def test_create_promoter_by_name(self):

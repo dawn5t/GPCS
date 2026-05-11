@@ -9,6 +9,7 @@ Created on Fri Apr 10 09:30:19 2026
 import unittest
 from model.quantity.Measure import BaseMeasure
 from model.quantity.MeasureValue import MeasureValue
+from model.quantity.MeasureUnit import BaseMeasureUnit, CompoundMeasureUnit
 
 
 class TestBaseMeasure(unittest.TestCase):
@@ -22,7 +23,8 @@ class TestBaseMeasure(unittest.TestCase):
 
         self.assertEqual(measure.name, 'temperature')
         self.assertEqual(measure.value, MeasureValue(37))
-        self.assertEqual(measure.unit, 'C')
+        self.assertIsInstance(measure.unit, BaseMeasureUnit)
+        self.assertEqual(str(measure.unit), 'C')
 
     def test_initialization_without_unit(self):
         """Test creating a measure with default unit."""
@@ -30,7 +32,8 @@ class TestBaseMeasure(unittest.TestCase):
 
         self.assertEqual(measure.name, 'count')
         self.assertEqual(measure.value, MeasureValue(100))
-        self.assertEqual(measure.unit, '')
+        self.assertIsInstance(measure.unit, BaseMeasureUnit)
+        self.assertEqual(str(measure.unit), '')
 
     def test_initialization_with_string_value(self):
         """Test creating a measure with string value."""
@@ -38,7 +41,8 @@ class TestBaseMeasure(unittest.TestCase):
 
         self.assertEqual(measure.name, 'strain')
         self.assertEqual(measure.value, MeasureValue('E.coli K12'))
-        self.assertEqual(measure.unit, '')
+        self.assertIsInstance(measure.unit, BaseMeasureUnit)
+        self.assertEqual(str(measure.unit), '')
 
     def test_initialization_with_float_value(self):
         """Test creating a measure with float value."""
@@ -46,7 +50,17 @@ class TestBaseMeasure(unittest.TestCase):
 
         self.assertEqual(measure.name, 'concentration')
         self.assertEqual(measure.value, MeasureValue(0.5))
-        self.assertEqual(measure.unit, 'mM')
+        self.assertIsInstance(measure.unit, BaseMeasureUnit)
+        self.assertEqual(str(measure.unit), 'mM')
+
+    def test_initialization_with_unit_object(self):
+        """Test creating a measure with BaseMeasureUnit object."""
+        unit = BaseMeasureUnit('V', 1, None)
+        measure = BaseMeasure('voltage', MeasureValue(5.0), unit)
+
+        self.assertEqual(measure.name, 'voltage')
+        self.assertEqual(measure.value, MeasureValue(5.0))
+        self.assertIsInstance(measure.unit, BaseMeasureUnit)
 
     def test_initialization_with_none_value(self):
         """Test creating a measure with None value."""
@@ -106,6 +120,8 @@ class TestBaseMeasure(unittest.TestCase):
         m2 = BaseMeasure('count', MeasureValue(100), '')
 
         self.assertEqual(m1, m2)
+        self.assertIsInstance(m1.unit, BaseMeasureUnit)
+        self.assertIsInstance(m2.unit, BaseMeasureUnit)
 
     # Tests for __hash__()
     def test_hash_consistent(self):
@@ -164,7 +180,8 @@ class TestBaseMeasure(unittest.TestCase):
 
         self.assertEqual(original.name, cloned.name)
         self.assertEqual(original.value, cloned.value)
-        self.assertEqual(original.unit, cloned.unit)
+        self.assertIsInstance(cloned.unit, BaseMeasureUnit)
+        self.assertEqual(str(original.unit), str(cloned.unit))
 
     def test_clone_equals_original(self):
         """Test that cloned object equals original."""
@@ -204,7 +221,8 @@ class TestBaseMeasure(unittest.TestCase):
 
         self.assertEqual(measure.name, 'temperature')
         self.assertEqual(measure.value, MeasureValue(37))
-        self.assertEqual(measure.unit, 'C')
+        self.assertIsInstance(measure.unit, BaseMeasureUnit)
+        self.assertEqual(str(measure.unit), 'C')
 
     def test_from_dict_without_unit(self):
         """Test deserialization without unit field."""
@@ -214,7 +232,8 @@ class TestBaseMeasure(unittest.TestCase):
 
         self.assertEqual(measure.name, 'count')
         self.assertEqual(measure.value, MeasureValue(100))
-        self.assertEqual(measure.unit, '')
+        self.assertIsInstance(measure.unit, BaseMeasureUnit)
+        self.assertEqual(str(measure.unit), '')
 
     def test_from_dict_without_value(self):
         """Test deserialization without value field."""
@@ -225,7 +244,8 @@ class TestBaseMeasure(unittest.TestCase):
         self.assertEqual(measure.name, 'missing')
         if measure.value is not None:
             self.assertIsNone(measure.value.value)
-        self.assertEqual(measure.unit, '')
+        self.assertIsInstance(measure.unit, BaseMeasureUnit)
+        self.assertEqual(str(measure.unit), '')
 
     def test_from_dict_empty(self):
         """Test deserialization with minimal data."""
@@ -236,7 +256,8 @@ class TestBaseMeasure(unittest.TestCase):
         self.assertEqual(measure.name, '')
         if measure.value is not None:
             self.assertIsNone(measure.value.value)
-        self.assertEqual(measure.unit, '')
+        self.assertIsInstance(measure.unit, BaseMeasureUnit)
+        self.assertEqual(str(measure.unit), '')
 
     # Tests for toDict()
     def test_to_dict_with_all_fields(self):
@@ -247,6 +268,7 @@ class TestBaseMeasure(unittest.TestCase):
 
         self.assertEqual(data['name'], 'temp')
         self.assertEqual(data['value'], 37)
+        self.assertIsInstance(data['unit'], str)
         self.assertEqual(data['unit'], 'C')
 
     def test_to_dict_without_unit(self):
@@ -257,6 +279,7 @@ class TestBaseMeasure(unittest.TestCase):
 
         self.assertEqual(data['name'], 'count')
         self.assertEqual(data['value'], 100)
+        self.assertIsInstance(data['unit'], str)
         self.assertEqual(data['unit'], '')
 
     def test_to_dict_with_float(self):
@@ -322,7 +345,45 @@ class TestBaseMeasure(unittest.TestCase):
         """Test accessing unit attribute."""
         measure = BaseMeasure('time', MeasureValue(60), 's')
 
-        self.assertEqual(measure.unit, 's')
+        self.assertIsInstance(measure.unit, BaseMeasureUnit)
+        self.assertEqual(str(measure.unit), 's')
+
+    # Tests for unit handling with CompoundMeasureUnit
+    def test_unit_with_compound_string(self):
+        """Test creating a measure with compound unit string."""
+        measure = BaseMeasure('velocity', MeasureValue(10), 'm/s')
+        
+        self.assertIsInstance(measure.unit, CompoundMeasureUnit)
+        self.assertEqual(str(measure.unit), 'm/s')
+
+    def test_unit_with_prefix(self):
+        """Test creating a measure with prefixed unit."""
+        measure = BaseMeasure('distance', MeasureValue(1000), 'km')
+        
+        self.assertIsInstance(measure.unit, BaseMeasureUnit)
+        self.assertEqual(str(measure.unit), 'km')
+
+    def test_unit_with_power(self):
+        """Test creating a measure with unit having power."""
+        measure = BaseMeasure('area', MeasureValue(100), 'm^2')
+        
+        self.assertIsInstance(measure.unit, BaseMeasureUnit)
+        self.assertEqual(str(measure.unit), 'm^2')
+
+    def test_equality_with_same_unit(self):
+        """Test equality with same unit string representation."""
+        m1 = BaseMeasure('mass', MeasureValue(50), 'g')
+        m2 = BaseMeasure('mass', MeasureValue(50), 'g')
+        
+        self.assertEqual(m1, m2)
+        self.assertEqual(str(m1.unit), str(m2.unit))
+
+    def test_hash_consistency_with_unit(self):
+        """Test hash consistency for measures with same unit."""
+        m1 = BaseMeasure('length', MeasureValue(10), 'cm')
+        m2 = BaseMeasure('length', MeasureValue(10), 'cm')
+        
+        self.assertEqual(hash(m1), hash(m2))
 
 
 if __name__ == '__main__':

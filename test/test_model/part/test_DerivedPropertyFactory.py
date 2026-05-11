@@ -8,6 +8,7 @@ Created on Sat Apr 11 10:28:16 2026
 
 import unittest
 from infrastructure.statistics.Function import Mean
+from infrastructure.statistics.Filter import BaseStatisticalFilter, CvFilter
 from model.part.DerivedPropertyFactory import \
     BaseStrengthFactory, RelativeStrengthFactory, \
     RelativePromoterStrengthFactory, RelativeRbsStrengthFactory, \
@@ -29,6 +30,7 @@ class TestBaseStrengthFactory(unittest.TestCase):
         self.strength_measure = BaseMeasure('strength', 100, 'RFU')
         self.normalizing_measure = BaseMeasure('concentration', 50, 'RFU')
         self.background_measure = BaseMeasure('strength', 10, 'RFU')
+        self.noFilter = BaseStatisticalFilter()
 
     def test_initialization_with_defaults(self):
         """Test factory initialization with default parameters."""
@@ -38,6 +40,7 @@ class TestBaseStrengthFactory(unittest.TestCase):
         self.assertIsNotNone(factory.statistic)
         self.assertEqual(factory.newDataWeight, 1.0)
         self.assertIsNone(factory.calibrationID)
+        self.assertIsInstance(factory.measureFilter, CvFilter)
 
     def test_initialization_with_custom_mapper(self):
         """Test factory initialization with custom mapper."""
@@ -68,7 +71,7 @@ class TestBaseStrengthFactory(unittest.TestCase):
 
     def test_create_from_measures_basic(self):
         """Test creating strength from measures without normalization."""
-        factory = BaseStrengthFactory()
+        factory = BaseStrengthFactory(measureFilter=self.noFilter)
         measures = [self.strength_measure]
 
         result = factory.createFromMeasures(measures)
@@ -78,7 +81,7 @@ class TestBaseStrengthFactory(unittest.TestCase):
 
     def test_create_from_measures_with_background(self):
         """Test creating strength with background subtraction."""
-        factory = BaseStrengthFactory()
+        factory = BaseStrengthFactory(measureFilter=self.noFilter)
         measures = [self.strength_measure]
         backgrounds = [self.background_measure]
 
@@ -88,17 +91,17 @@ class TestBaseStrengthFactory(unittest.TestCase):
 
     def test_create_from_measures_with_normalization(self):
         """Test creating strength with normalization."""
-        factory = BaseStrengthFactory()
+        factory = BaseStrengthFactory(measureFilter=self.noFilter)
         measures = [self.strength_measure, self.normalizing_measure]
 
         result = factory.createFromMeasures(measures)
 
         self.assertEqual(result.value.value, 2.0)  # 100 / 50
-        self.assertEqual(result.value.unit, '')  # Same units cancel out
+        self.assertEqual(str(result.value.unit), '')  # Same units cancel out
 
     def test_create_from_measures_with_different_units(self):
         """Test creating strength with different units cancels."""
-        factory = BaseStrengthFactory()
+        factory = BaseStrengthFactory(measureFilter=self.noFilter)
         measures = [
             BaseMeasure('strength', 100, 'RFU'),
             BaseMeasure('concentration', 50, 'cell')
@@ -106,11 +109,11 @@ class TestBaseStrengthFactory(unittest.TestCase):
 
         result = factory.createFromMeasures(measures)
 
-        self.assertEqual(result.value.unit, 'RFU/cell')
+        self.assertEqual(str(result.value.unit), 'RFU/cell')
 
     def test_create_from_measures_with_calibration_id(self):
         """Test that calibration ID is set on created property."""
-        factory = BaseStrengthFactory()
+        factory = BaseStrengthFactory(measureFilter=self.noFilter)
         factory.setCalibrationID(1)
 
         result = factory.createFromMeasures([self.strength_measure])
@@ -119,7 +122,7 @@ class TestBaseStrengthFactory(unittest.TestCase):
 
     def test_create_from_measures_raises_invalid_normalization(self):
         """Test that zero normalizing factor raises exception."""
-        factory = BaseStrengthFactory()
+        factory = BaseStrengthFactory(measureFilter=self.noFilter)
         measures = [
             BaseMeasure('strength', 100, 'RFU'),
             BaseMeasure('concentration', 0, 'RFU')
@@ -130,7 +133,7 @@ class TestBaseStrengthFactory(unittest.TestCase):
 
     def test_update_from_measures_basic(self):
         """Test updating strength property with new measures."""
-        factory = BaseStrengthFactory()
+        factory = BaseStrengthFactory(measureFilter=self.noFilter)
         existing_prop = BaseProperty(
             'strength', 
             BaseMeasure('strength', 100.0, 'RFU')
@@ -143,7 +146,7 @@ class TestBaseStrengthFactory(unittest.TestCase):
 
     def test_update_from_measures_with_weight(self):
         """Test updating strength property with custom data weight."""
-        factory = BaseStrengthFactory(newDataWeight=0.5)
+        factory = BaseStrengthFactory(newDataWeight=0.5, measureFilter=self.noFilter)
         existing_prop = BaseProperty(
             'strength', 
             BaseMeasure('strength', 100.0, '')
@@ -167,10 +170,11 @@ class TestRelativeStrengthFactory(unittest.TestCase):
         )
         self.reference_props = PropertyList({self.reference_prop})
         self.reference_part_id = 99
+        self.noFilter = BaseStatisticalFilter()
 
     def test_initialization_with_base_factory(self):
         """Test RelativeStrengthFactory initialization."""
-        base_factory = BaseStrengthFactory()
+        base_factory = BaseStrengthFactory(measureFilter=self.noFilter)
         factory = RelativeStrengthFactory(
             base_factory, 
             self.reference_props, 
@@ -184,7 +188,7 @@ class TestRelativeStrengthFactory(unittest.TestCase):
 
     def test_initialization_with_custom_unit(self):
         """Test RelativeStrengthFactory initialization with custom unit."""
-        base_factory = BaseStrengthFactory()
+        base_factory = BaseStrengthFactory(measureFilter=self.noFilter)
         factory = RelativeStrengthFactory(
             base_factory, 
             self.reference_props, 
@@ -198,7 +202,7 @@ class TestRelativeStrengthFactory(unittest.TestCase):
         """
         Test that RelativeStrengthFactory inherits from RelativePropertyFactory
         """
-        base_factory = BaseStrengthFactory()
+        base_factory = BaseStrengthFactory(measureFilter=self.noFilter)
         factory = RelativeStrengthFactory(
             base_factory, 
             self.reference_props, 
@@ -209,7 +213,7 @@ class TestRelativeStrengthFactory(unittest.TestCase):
 
     def test_create_from_measures_basic(self):
         """Test creating relative strength from measures."""
-        base_factory = BaseStrengthFactory()
+        base_factory = BaseStrengthFactory(measureFilter=self.noFilter)
         factory = RelativeStrengthFactory(
             base_factory, 
             self.reference_props, 
@@ -223,7 +227,7 @@ class TestRelativeStrengthFactory(unittest.TestCase):
 
     def test_create_from_measures_preserves_reference_id(self):
         """Test that reference part ID is set on created property."""
-        base_factory = BaseStrengthFactory()
+        base_factory = BaseStrengthFactory(measureFilter=self.noFilter)
         factory = RelativeStrengthFactory(
             base_factory, 
             self.reference_props, 
@@ -236,7 +240,7 @@ class TestRelativeStrengthFactory(unittest.TestCase):
 
     def test_create_from_measures_with_custom_unit(self):
         """Test that custom unit is applied to created property."""
-        base_factory = BaseStrengthFactory()
+        base_factory = BaseStrengthFactory(measureFilter=self.noFilter)
         factory = RelativeStrengthFactory(
             base_factory, 
             self.reference_props, 
@@ -246,7 +250,7 @@ class TestRelativeStrengthFactory(unittest.TestCase):
 
         result = factory.createFromMeasures([self.strength_measure])
 
-        self.assertEqual(result.value.unit, 'fold')
+        self.assertEqual(str(result.value.unit), 'fold')
 
     def test_update_from_measures_basic(self):
         """Test updating relative strength property."""
@@ -255,7 +259,7 @@ class TestRelativeStrengthFactory(unittest.TestCase):
             BaseMeasure('strength', 2.0, ''),
             referenceID=99
         )
-        base_factory = BaseStrengthFactory()
+        base_factory = BaseStrengthFactory(measureFilter=self.noFilter)
         factory = RelativeStrengthFactory(
             base_factory, 
             self.reference_props, 
@@ -280,10 +284,11 @@ class TestRelativePromoterStrengthFactory(unittest.TestCase):
         )
         self.reference_props = PropertyList({self.reference_prop})
         self.reference_part_id = 99
+        self.noFilter = BaseStatisticalFilter()
 
     def test_initialization_sets_rpu_unit(self):
         """Test that RelativePromoterStrengthFactory sets RPU unit."""
-        base_factory = BaseStrengthFactory()
+        base_factory = BaseStrengthFactory(measureFilter=self.noFilter)
         factory = RelativePromoterStrengthFactory(
             base_factory, 
             self.reference_props, 
@@ -294,7 +299,7 @@ class TestRelativePromoterStrengthFactory(unittest.TestCase):
 
     def test_create_from_measures_has_rpu_unit(self):
         """Test that created property has RPU unit."""
-        base_factory = BaseStrengthFactory()
+        base_factory = BaseStrengthFactory(measureFilter=self.noFilter)
         factory = RelativePromoterStrengthFactory(
             base_factory, 
             self.reference_props, 
@@ -303,7 +308,7 @@ class TestRelativePromoterStrengthFactory(unittest.TestCase):
 
         result = factory.createFromMeasures([self.strength_measure])
 
-        self.assertEqual(result.value.unit, 'RPU')
+        self.assertEqual(str(result.value.unit), 'RPU')
 
 
 class TestRelativeRbsStrengthFactory(unittest.TestCase):
@@ -319,10 +324,11 @@ class TestRelativeRbsStrengthFactory(unittest.TestCase):
         )
         self.reference_props = PropertyList({self.reference_prop})
         self.reference_part_id = 99
+        self.noFilter = BaseStatisticalFilter()
 
     def test_initialization_sets_rru_unit(self):
         """Test that RelativeRbsStrengthFactory sets RRU unit."""
-        base_factory = BaseStrengthFactory()
+        base_factory = BaseStrengthFactory(measureFilter=self.noFilter)
         factory = RelativeRbsStrengthFactory(
             base_factory, 
             self.reference_props, 
@@ -333,7 +339,7 @@ class TestRelativeRbsStrengthFactory(unittest.TestCase):
 
     def test_create_from_measures_has_rru_unit(self):
         """Test that created property has RRU unit."""
-        base_factory = BaseStrengthFactory()
+        base_factory = BaseStrengthFactory(measureFilter=self.noFilter)
         factory = RelativeRbsStrengthFactory(
             base_factory, 
             self.reference_props, 
@@ -342,7 +348,7 @@ class TestRelativeRbsStrengthFactory(unittest.TestCase):
 
         result = factory.createFromMeasures([self.strength_measure])
 
-        self.assertEqual(result.value.unit, 'RRU')
+        self.assertEqual(str(result.value.unit), 'RRU')
 
 
 class TestRelativeTerminatorStrengthFactory(unittest.TestCase):
@@ -357,10 +363,11 @@ class TestRelativeTerminatorStrengthFactory(unittest.TestCase):
         )
         self.reference_props = PropertyList({self.reference_prop})
         self.reference_part_id = 99
+        self.noFilter = BaseStatisticalFilter()
 
     def test_initialization_sets_rts_unit(self):
         """Test that RelativeTerminatorStrengthFactory sets RTS unit."""
-        base_factory = BaseStrengthFactory()
+        base_factory = BaseStrengthFactory(measureFilter=self.noFilter)
         factory = RelativeTerminatorStrengthFactory(
             base_factory, 
             self.reference_props, 
@@ -371,7 +378,7 @@ class TestRelativeTerminatorStrengthFactory(unittest.TestCase):
 
     def test_create_from_measures_has_rts_unit(self):
         """Test that created property has RTS unit."""
-        base_factory = BaseStrengthFactory()
+        base_factory = BaseStrengthFactory(measureFilter=self.noFilter)
         factory = RelativeTerminatorStrengthFactory(
             base_factory, 
             self.reference_props, 
@@ -380,7 +387,7 @@ class TestRelativeTerminatorStrengthFactory(unittest.TestCase):
 
         result = factory.createFromMeasures([self.strength_measure])
 
-        self.assertEqual(result.value.unit, 'RTS')
+        self.assertEqual(str(result.value.unit), 'RTS')
 
 
 if __name__ == '__main__':
