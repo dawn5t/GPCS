@@ -236,10 +236,12 @@ class BaseCalibrator:
         measurementMap = mapper.groupByProperty(measurements)
         
         # Calibrate the properties of the reference part
-        self.calibrate(referencePart, experiments, calibration)
+        self.calibrate(referencePart, experiments)
         
         # Determine the factory and statistic for calibration
         factory = self.propertyFactory
+        if calibration is not None:
+            factory.setCalibrationID(calibration.ID)
         subfactoryClass = \
             BaseFunctionalityFactory.getRelativePropertyFactory(factory, 
                                                                 part.
