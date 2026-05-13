@@ -212,7 +212,9 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
         if contextIdTable is not None:
             cells = [Y for X in contextIdTable.values for Y in X]
             for i, cell in enumerate(cells):
-                contextMap[sampleIDs[i]] = cell.value
+                contextID = cell.raw.strip()
+                if len(contextID) > 0:
+                    contextMap[sampleIDs[i]] = contextID
         
         # Gather part identities
         partsMap: dict[str, set[object]] = {}
@@ -222,12 +224,14 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
                 for i, cell in enumerate(cells):
                     if sampleIDs[i] not in partsMap:
                         partsMap[sampleIDs[i]] = set()
-                    partsMap[sampleIDs[i]].add(cell.value)
+                    partID = cell.raw.strip()
+                    if len(partID) > 0:
+                        partsMap[sampleIDs[i]].add(partID)
         
         # Associate measured quantities with parts and experimental conditions
         for measurement in measurements:
             sampleID = sampleIdMap[measurement.ID]
-            if sampleID in contextMap and contextMap[sampleID] is not None:
+            if sampleID in contextMap:
                 partIDs = partsMap.get(sampleID, set())
                 measurement.gene = BaseGene(contextMap[sampleID], partIDs)
             measurement.environment = BaseEnvironment(conditionMap[sampleID])
