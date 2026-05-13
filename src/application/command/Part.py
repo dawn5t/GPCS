@@ -53,6 +53,8 @@ class PartCommand(BaseCommand):
         for metadataEntry in metadata:
             if metadataEntry.argumentName == 'name':
                 metadataEntry.defaultValue = part.name
+            elif metadataEntry.argumentName == 'note':
+                metadataEntry.defaultValue = part.note
             elif metadataEntry.argumentName == 'functionality':
                 metadataEntry.defaultValue = part.functionality.name
             elif metadataEntry.argumentName == 'sequence':
