@@ -140,7 +140,7 @@ class BaseMeasurementSampler(BaseSampler):
                matchedSamples.append(sample)
         
         # Additional filtering for consistency if required
-        if consistent:
+        if consistent and len(matchedSamples) > 0:
             similarities = [len(commonEnvironment.intersection(X.environment).
                                 conditionNames()) for X in matchedSamples]
             maxSimilarity = max(similarities)
@@ -194,7 +194,7 @@ class BaseMeasurementSampler(BaseSampler):
                                  for Y in X.gene.partIDs)]
         
         # Additional filtering for consistency if required
-        if consistent:
+        if consistent and len(matchedSamples) > 0:
             partIDs = set(Y for X in references for Y in X.gene.partIDs)
             similarities = [0 if X.gene is None 
                             else len(X.gene.partIDs.intersection(partIDs)) 
