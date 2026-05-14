@@ -222,14 +222,13 @@ class TestBaseEnvironment(unittest.TestCase):
         
         self.assertEqual(result.value, 37.0)
     
-    def test_get_condition_not_exists_returns_none_value(self):
-        """Test getCondition returns measure with None value when not found."""
+    def test_get_condition_not_exists_returns_none(self):
+        """Test getCondition returns None when not found."""
         env = BaseEnvironment()
         
         result = env.getCondition('temperature')
         
-        self.assertEqual(result.name, 'temperature')
-        self.assertIsNone(result.value.value)
+        self.assertIsNone(result)
     
     def test_get_condition_with_default(self):
         """Test getCondition with custom default value."""

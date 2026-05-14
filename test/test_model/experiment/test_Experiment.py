@@ -307,8 +307,7 @@ class TestBaseExperiment(unittest.TestCase):
         experiment = BaseExperiment(20)
         conditions = experiment.getConditions('nonexistent')
         
-        self.assertEqual(len(conditions), 1)
-        self.assertIsNone(list(conditions)[0].value.value)
+        self.assertEqual(len(conditions), 0)
     
     def test_get_conditions_from_global_only(self):
         """Test getting conditions from global environment only."""
@@ -336,7 +335,7 @@ class TestBaseExperiment(unittest.TestCase):
         experiment.addRecord(m2)
         
         conditions = experiment.getConditions('conc')
-        self.assertEqual(len(conditions), 3)
+        self.assertEqual(len(conditions), 2)
     
     def test_get_conditions_merged(self):
         """Test getting conditions from both global and records."""
@@ -352,8 +351,8 @@ class TestBaseExperiment(unittest.TestCase):
         strain_conditions = experiment.getConditions('strain')
         temp_conditions = experiment.getConditions('temp')
         
-        self.assertEqual(len(strain_conditions), 2)
-        self.assertEqual(len(temp_conditions), 2)
+        self.assertEqual(len(strain_conditions), 1)
+        self.assertEqual(len(temp_conditions), 1)
     
     def test_get_conditions_deduplicated(self):
         """Test that identical conditions are deduplicated."""
@@ -393,7 +392,9 @@ class TestBaseExperiment(unittest.TestCase):
         self.assertEqual(records[0], measurement)
     
     def test_get_records_with_global_environment(self):
-        """Test that global env is merged when attachingGlobalEnvironment=True."""
+        """
+        Test that global env is merged when attachingGlobalEnvironment=True.
+        """
         global_env = BaseEnvironment({BaseMeasure('global_temp', 37, 'C')})
         record_env = BaseEnvironment({BaseMeasure('record_temp', 25, 'C')})
         
