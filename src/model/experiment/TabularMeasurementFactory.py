@@ -74,7 +74,7 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
             recordIDs = recordIdColumn
         
         # Gather sample idenetities
-        if sampleIdColumn is None or len(set(sampleIdColumn)) < recordCount:
+        if sampleIdColumn is None or len(recordIdColumn) < recordCount:
             # Invalid sample IDs provided; use integer IDs instead
             sampleIDs = [str(i) for i in range(1, recordCount + 1)]
         else:
