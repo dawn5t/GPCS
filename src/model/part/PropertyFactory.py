@@ -239,6 +239,7 @@ class RelativePropertyFactory(BasePropertyFactory):
         
         with BaseMeasure.independentDistribution():
             measure = baseProperty.value / referenceMeasure
+            measure.name = propertyName
         if len(self.measureUnit) > 0:
             measure.setUnit(self.measureUnit)
         

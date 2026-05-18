@@ -88,8 +88,10 @@ class BaseStrengthFactory(BasePropertyFactory):
         
         with BaseMeasure.independentDistribution():
             measure = self.statistic([X - background 
-                                      for X in strengthMeasures]) /\
-                      normalizingFactor
+                                      for X in strengthMeasures])
+        if normalizingFactor != 1:
+            measure /= normalizingFactor
+            measure.name = propertyName
         
         return BaseProperty(propertyName, measure, 
                             calibrationID = self.calibrationID) 
