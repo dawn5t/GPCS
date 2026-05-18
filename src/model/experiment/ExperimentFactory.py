@@ -122,7 +122,8 @@ class BaseExperimentFactory:
                           contextColumnName: str = None, 
                           recordIdColumnName: str = None, 
                           sampleIdColumnName: str = None, 
-                          references: ReferenceList = None) -> BaseExperiment:
+                          references: ReferenceList = None, 
+                          encodings: list[str] = None) -> BaseExperiment:
         """
         Create a BaseExperiment object from an XTSV file.
 
@@ -152,7 +153,13 @@ class BaseExperimentFactory:
             The name of the column containing the identity of each sample.
             The default is None, i.e. no sample information is available.
         references : ReferenceList or NoneType, optional
-            A list of references to the part, or None if no known reference.
+            A list of references to the experiment, or None if no known 
+            reference.
+            The default is None.
+        encodings : list[str] or NoneType, optional
+            A list of strings representing the possible encoding formats to  
+            try when parsing the XTSV file, or None if the default encoding 
+            shall be used.
             The default is None.
 
         Returns
@@ -161,7 +168,8 @@ class BaseExperimentFactory:
             A BaseExperiment object holding the experimental records parsed 
             from the XTSV file.
         """
-        file = MeasuredTableFile(csvFilename, delimiter = ',')
+        file = MeasuredTableFile(csvFilename, delimiter = ',', 
+                                 encodings = encodings)
         columnNames = file.columnNames()
         rows = file.getByRow(1)
         
@@ -224,7 +232,8 @@ class BaseExperimentFactory:
                            partTableNames: list[str] = None, 
                            contextTableName: str = None, 
                            sampleIdTableName: str = None, 
-                           references: ReferenceList = None) -> BaseExperiment:
+                           references: ReferenceList = None, 
+                           encodings: list[str] = None) -> BaseExperiment:
         """
         Create a BaseExperiment object from an XTSV file.
 
@@ -251,7 +260,13 @@ class BaseExperimentFactory:
             samples.  
             The default is None, i.e. no sample information is available.
         references : ReferenceList or NoneType, optional
-            A list of references to the part, or None if no known reference.
+            A list of references to the experiment, or None if no known 
+            reference.
+            The default is None.
+        encodings : list[str] or NoneType, optional
+            A list of strings representing the possible encoding formats to  
+            try when parsing the XTSV file, or None if the default encoding 
+            shall be used.
             The default is None.
 
         Returns
@@ -260,7 +275,7 @@ class BaseExperimentFactory:
             A BaseExperiment object holding the experimental records parsed 
             from the XTSV file.
         """
-        file = XtsvFile(xtsvFilename)
+        file = XtsvFile(xtsvFilename, encodings = encodings)
         sections = file.parse()
         
         # Parse global environmental conditions

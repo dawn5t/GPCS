@@ -6,6 +6,7 @@ Created on Mon Aug  4 20:15:03 2025
 """
 
 import csv
+from .Encoding import FileEncodingContextManager
 
 
 class BaseTabularfile:
@@ -22,10 +23,6 @@ class BaseTabularfile:
             The name of the tabular file.
         delimiter : str, optional
             The delimiter of values in a row. The default is TAB.
-        unit : bool, optional
-            Whether to parse the non-numeric part after a numeral in a table 
-            cell as a unit.
-            The default is True.
 
         Returns
         -------
@@ -178,6 +175,30 @@ class MeasuredTableFile(BaseTabularfile):
     """
     The class for parsing tabular files containing values with units.
     """
+    def __init__(self, filename: str, delimiter = '\t', 
+                 encodings: list[str] = None):
+        """
+        Initialize a MeasuredTableFile object.
+
+        Parameters
+        ----------
+        filename : str
+            The name of the tabular file.
+        delimiter : str, optional
+            The delimiter of values in a row. The default is TAB.
+        encodings : list[str] or NoneType, optional
+            A list of strings representing the possible encoding formats to  
+            try when reading texts from the file, or None if the default 
+            encoding shall be used.
+            The default is None.
+
+        Returns
+        -------
+        None.
+        """
+        super().__init__(filename, delimiter)
+        self.encodings = encodings or [None]
+    
     @staticmethod
     def parseValueWithUnit(value: str, 
                            noneValues: list[str] = ['None', 'none']) -> \
@@ -203,7 +224,7 @@ class MeasuredTableFile(BaseTabularfile):
             return MeasuredValue(None, '')
         
         nonNumericPosition = next(iter(i for i, X in enumerate(value) 
-                                       if not (X.isnumeric() or 
+                                       if not (X.isdecimal() or 
                                                i == 0 and 
                                                X in ('.', '+', '-') or 
                                                i > 0 and 
@@ -219,8 +240,8 @@ class MeasuredTableFile(BaseTabularfile):
         """
         Overrides BaseTabularfile.getByRow().
         """
-        with open(self.filename, 'r') as dataFile:
-            data = csv.reader(dataFile, delimiter = self.delimiter)
+        with FileEncodingContextManager(self.filename, self.encodings) as file:
+            data = csv.reader(file, delimiter = self.delimiter)
             while startingRowIndex > 0:
                 next(data)
                 startingRowIndex -= 1
@@ -233,8 +254,8 @@ class MeasuredTableFile(BaseTabularfile):
         """
         columnNames = tuple()
         valuesList = []
-        with open(self.filename, 'r') as dataFile:
-            data = csv.reader(dataFile, delimiter = self.delimiter)
+        with FileEncodingContextManager(self.filename, self.encodings) as file:
+            data = csv.reader(file, delimiter = self.delimiter)
             columnNames = next(data)
             valuesList = list(data)
             if idColumnName in columnNames:

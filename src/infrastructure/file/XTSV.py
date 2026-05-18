@@ -5,6 +5,8 @@ Created on Sat Aug 16 20:37:49 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from .Encoding import FileEncodingContextManager
+
 
 class XtsvCell:
     """
@@ -171,7 +173,8 @@ class XtsvFile:
     """
     The class for parsing eXtended Tab Separated Value (XTSV) files.
     """
-    def __init__(self, filename: str, delimiter: str = '\t'):
+    def __init__(self, filename: str, delimiter: str = '\t', 
+                 encodings: list[str] = None):
         """
         Initialize an XtsvFile object.
 
@@ -181,6 +184,11 @@ class XtsvFile:
             The name of the tabular file.
         delimiter : str, optional
             The delimiter of values in a row. The default is TAB.
+        encodings : list[str] or NoneType, optional
+            A list of strings representing the possible encoding formats to  
+            try when reading texts from the file, or None if the default 
+            encoding shall be used.
+            The default is None.
 
         Returns
         -------
@@ -188,6 +196,7 @@ class XtsvFile:
         """
         self.filename = filename
         self.delimiter = delimiter
+        self.encodings = encodings or [None]
     
     @staticmethod
     def detectNumeral(value: str) -> object:
@@ -248,7 +257,7 @@ class XtsvFile:
             return XtsvCell(XtsvFile.detectNumeral(value.strip()), raw = value)
         
         nonNumericPosition = next(iter(i for i, X in enumerate(value) 
-                                       if not (X.isnumeric() or 
+                                       if not (X.isdecimal() or 
                                                i == 0 and 
                                                X in ('.', '+', '-') or 
                                                i > 0 and 
@@ -285,7 +294,7 @@ class XtsvFile:
         """
         sections = {}
         
-        with open(self.filename, 'r') as file:
+        with FileEncodingContextManager(self.filename, self.encodings) as file:
             inSection = False
             section = None
             table = None

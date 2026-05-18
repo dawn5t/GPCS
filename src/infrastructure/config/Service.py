@@ -7,6 +7,7 @@ Created on Sat Jul 19 22:28:07 2025
 
 import tempfile
 from .Database import BaseDatabaseConfig
+from .File import BaseFileConfig
 from .Localization import BaseLocalizationConfig
 from .Reference import BaseReferenceConfig
 
@@ -19,6 +20,7 @@ class BaseServiceConfig:
                  temporaryResourcePath = '', subprocessCommandPrefix = '', 
                  locale: str = '', localePath: str = '../locale', 
                  databaseReferenceBaseUrlMap: dict[str, str] = None, 
+                 externalTextEncodings: list[str] = None, 
                  debugOutput = False):
         """
         Initialize a BaseServiceConfig object.
@@ -48,6 +50,10 @@ class BaseServiceConfig:
             to external databases holding the references for entities managed 
             by the system, or None if no reference database.
             The default None.
+        externalTextEncodings : list[str] or NoneType, optional
+            A list of strings representing the possible encodings for parsing 
+            external text files, or None if the default encoding shall be used.
+            The default None.
         debugOutput : bool, optional
             Whether to print debug information to the standard output.
             The default is False.
@@ -66,5 +72,7 @@ class BaseServiceConfig:
                                                          localeDir=localePath)
         
         self.referenceOption = BaseReferenceConfig(databaseReferenceBaseUrlMap)
+        
+        self.fileOption = BaseFileConfig(externalTextEncodings)
         
         self.debugOutput = debugOutput

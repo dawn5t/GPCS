@@ -189,6 +189,7 @@ class ExperimentFileRegistration(FileRegistration):
             factory.setPartMapper(self.partRepository)
         if metadata['contextIdByName']:
             factory.setContextMapper(self.contextRepository)
+        fileEncodings = self.config.fileOption.externalEncodings
         try:
             if fileFormat == 'CSV':
                 experiment = \
@@ -200,7 +201,8 @@ class ExperimentFileRegistration(FileRegistration):
                                               metadata['contextIdColumn'], 
                                               metadata['recordIdColumn'], 
                                               metadata['sampleIdColumn'], 
-                                              references)
+                                              references = references, 
+                                              encodings = fileEncodings)
             else:
                 experiment = \
                     factory.createFromXtsvFile(filename, 
@@ -210,8 +212,9 @@ class ExperimentFileRegistration(FileRegistration):
                                                metadata['partIdSections'], 
                                                metadata['contextIdSection'], 
                                                metadata['sampleIdSection'], 
-                                               references)
-                
+                                               references = references, 
+                                               encodings = fileEncodings)
+        
         except Exception as e:
             result.message = _('experiment creation failed: {}').format(e)
             return result
