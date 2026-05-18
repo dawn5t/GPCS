@@ -9,6 +9,8 @@ from model.experiment.Experiment import BaseExperiment
 from model.experiment.Measurement import BaseMeasurement
 from model.part.FunctionalityFactory import BaseFunctionalityFactory
 from model.part.Part import BasePart
+from model.part.PropertyException import \
+    PropertyInsufficientForStatisticException
 from model.part.PropertyFactory import BasePropertyFactory
 from model.part.PropertyCollection import ConditionalProperty, PropertyList
 from .Calibration import BaseCalibration
@@ -328,6 +330,9 @@ class BaseCalibrator:
             return PropertyList()
         
         backgroundMeasures = [X.result for X in backgroundMeasurements]
-        properties = [factory.createFromMeasures(X, backgroundMeasures) 
-                      for X in measureGroups]
-        return PropertyList({factory.createFromProperties(properties)})
+        try:
+            properties = [factory.createFromMeasures(X, backgroundMeasures) 
+                          for X in measureGroups]
+            return PropertyList({factory.createFromProperties(properties)})
+        except PropertyInsufficientForStatisticException:
+            return PropertyList()

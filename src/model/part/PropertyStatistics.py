@@ -5,8 +5,11 @@ Created on Tue Mar 10 21:10:23 2026
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from infrastructure.statistics.FunctionException import \
+    InsufficientSampleCountException
 from model.quantity.MeasureStatistics import MeasureStatisticalFunction
 from .Property import BaseProperty
+from .PropertyException import PropertyInsufficientForStatisticException
 
 
 class PropertyStatisticalFunction:
@@ -45,9 +48,11 @@ class PropertyStatisticalFunction:
             A BaseProperty holding a measure with statistic calculated on 
             the given properties.
         """
-        if len(samples) == 0:
-            raise ValueError('No property for statistics')
-        
+        try:
+            measure = self.statistic([X.value for X in samples])
+        except InsufficientSampleCountException as e:
+            raise PropertyInsufficientForStatisticException(e.functionName, 
+                                                            len(samples))
         newProperty = samples[0].clone()
-        newProperty.value = self.statistic([X.value for X in samples])
+        newProperty.value = measure
         return newProperty

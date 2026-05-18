@@ -41,6 +41,16 @@ class PropertyNormalizationInvalidException(Exception):
         return 'The property "{}" has an invalid normalizing factor "{}"'.\
                format(self.name, self.value)
 
+class PropertyInsufficientForStatisticException(Exception):
+    def __init__(self, statisticName: str, propertyCount: int):
+        self.statisticName = statisticName
+        self.propertyCount = propertyCount
+    
+    def __str__(self) -> str:
+        return 'The number of provided properties ({}) is insufficient for '\
+               'calculating the statistic "{}"'.\
+               format(self.propertyCount, self.statisticName)
+
 class ReferencePropertyUnmatchedException(Exception):
     def __init__(self, propertyName: str, measureName: str):
         self.propertyName = propertyName
