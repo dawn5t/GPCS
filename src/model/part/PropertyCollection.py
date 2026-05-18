@@ -13,20 +13,25 @@ class PropertyList:
     """
     The container class for a collection of unique properties.
     """
-    def __init__(self, properties: set[BaseProperty]):
+    def __init__(self, properties: set[BaseProperty] = None):
         """
         Initialize a PropertyList object.
 
         Parameters
         ----------
-        properties : set[BaseProperty]
-            A set of BaseProperty objects to include in the collection.
+        properties : set[BaseProperty] or NoneType, optional
+            A set of BaseProperty objects to include in the collection, 
+            or NoneType if no property to include.
+            The default is None.
 
         Returns
         -------
         None.
         """
-        self.properties = set(properties)
+        if properties is not None:
+            self.properties = properties.copy()
+        else:
+            self.properties = set()
     
     def __eq__(self, other: object) -> bool:
         """
