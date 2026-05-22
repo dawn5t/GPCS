@@ -11,6 +11,8 @@ from model.part.PropertyStatistics import PropertyStatisticalFunction
 from model.quantity.MeasureException import MeasureUnitInconsistentException
 from model.quantity.MeasureStatistics import MeasureStatisticalFunction
 from model.part.Property import BaseProperty
+from model.part.PropertyException import \
+    PropertyInsufficientForStatisticException
 from model.quantity.Measure import BaseMeasure
 from infrastructure.statistics.Function import Mean
 
@@ -107,10 +109,12 @@ class TestPropertyStatisticalFunction(unittest.TestCase):
 
     # Tests for __call__() - error handling
     def test_call_empty_list_raises(self):
-        """Test that empty list raises ValueError."""
+        """
+        Test that empty list raises PropertyInsufficientForStatisticException.
+        """
         func = PropertyStatisticalFunction(self.mean_statistic)
 
-        with self.assertRaises(ValueError):
+        with self.assertRaises(PropertyInsufficientForStatisticException):
             func([])
 
     def test_call_with_same_units_different_names(self):

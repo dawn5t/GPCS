@@ -297,12 +297,15 @@ class TestConditionalProperty(unittest.TestCase):
         self.assertEqual(len(result), 1)
         self.assertIn(self.prop1, result.properties)
 
-    def test_get_properties_raises_key_error_for_missing_env(self):
-        """Test that getProperties raises KeyError for missing environment."""
+    def test_get_properties_return_empty_list_for_missing_env(self):
+        """
+        Test that getProperties return an empty PropertyList for 
+        missing environment.
+        """
         cond_prop = ConditionalProperty('test', {})
 
-        with self.assertRaises(KeyError):
-            cond_prop.getProperties(BaseEnvironment())
+        result = cond_prop.getProperties(BaseEnvironment())
+        self.assertEqual(len(result), 0)
 
     # Tests for setProperties()
     def test_set_properties(self):

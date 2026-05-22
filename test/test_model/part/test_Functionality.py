@@ -11,6 +11,7 @@ from model.part.Functionality import \
     BaseFunctionality, PromoterFunctionality, RbsFunctionality, \
     TerminatorFunctionality
 from model.part.PropertyCollection import ConditionalProperty
+from model.part.PropertyModel import BasePropertyModel
 
 
 class TestBaseFunctionality(unittest.TestCase):
@@ -23,15 +24,15 @@ class TestBaseFunctionality(unittest.TestCase):
         func = BaseFunctionality()
 
         self.assertEqual(func.name, '')
-        self.assertIsInstance(func.properties, dict)
-        self.assertEqual(len(func.properties), 0)
+        self.assertIsInstance(func.models, list)
+        self.assertEqual(len(func.models), 0)
 
     def test_initialization_with_custom_name(self):
         """Test creating a functionality with custom name."""
         func = BaseFunctionality('CustomFunctionality')
 
         self.assertEqual(func.name, 'CustomFunctionality')
-        self.assertIsInstance(func.properties, dict)
+        self.assertIsInstance(func.models, list)
 
 class TestPromoterFunctionality(unittest.TestCase):
     """Unit tests for PromoterFunctionality class."""
@@ -41,29 +42,40 @@ class TestPromoterFunctionality(unittest.TestCase):
         func = PromoterFunctionality()
 
         self.assertEqual(func.name, 'Promoter')
-        self.assertIn('strength', func.properties)
-        self.assertIsInstance(func.properties['strength'], ConditionalProperty)
+        self.assertIsInstance(func.models, list)
+        self.assertEqual(len(func.models), 1)
+        model = func.models[0]
+        self.assertIsInstance(model, BasePropertyModel)
+        self.assertTrue(any(p.name == 'strength' for p in model.properties))
+        strength_property = model.getProperty('strength')
+        self.assertIsInstance(strength_property, ConditionalProperty)
 
     def test_promoter_functionality_custom_name(self):
         """Test creating a PromoterFunctionality with custom name."""
         func = PromoterFunctionality('CustomPromoter')
 
         self.assertEqual(func.name, 'CustomPromoter')
-        self.assertIn('strength', func.properties)
+        model = func.models[0]
+        self.assertTrue(any(p.name == 'strength' for p in model.properties))
     
     # Tests for inheritance
     def test_promoter_is_base_functionality(self):
-        """Test that PromoterFunctionality is a subclass of BaseFunctionality."""
+        """
+        Test that PromoterFunctionality is a subclass of BaseFunctionality.
+        """
         func = PromoterFunctionality()
         self.assertIsInstance(func, BaseFunctionality)
 
     # Test properties structure consistency
     def test_promoter_properties_structure(self):
-        """Test that PromoterFunctionality has correct properties structure."""
+        """
+        Test that PromoterFunctionality has correct properties structure.
+        """
         func = PromoterFunctionality()
         
-        self.assertEqual(len(func.properties), 1)
-        self.assertEqual(func.properties['strength'].name, 'strength')
+        model = func.models[0]
+        self.assertEqual(len(model.properties), 1)
+        self.assertEqual(model.getProperty('strength').name, 'strength')
 
 class TestRbsFunctionality(unittest.TestCase):
     """Unit tests for RbsFunctionality class."""
@@ -73,15 +85,18 @@ class TestRbsFunctionality(unittest.TestCase):
         func = RbsFunctionality()
 
         self.assertEqual(func.name, 'RBS')
-        self.assertIn('strength', func.properties)
-        self.assertIsInstance(func.properties['strength'], ConditionalProperty)
+        model = func.models[0]
+        self.assertTrue(any(p.name == 'strength' for p in model.properties))
+        strength_property = model.getProperty('strength')
+        self.assertIsInstance(strength_property, ConditionalProperty)
 
     def test_rbs_functionality_custom_name(self):
         """Test creating an RbsFunctionality with custom name."""
         func = RbsFunctionality('5UTR')
 
         self.assertEqual(func.name, '5UTR')
-        self.assertIn('strength', func.properties)
+        model = func.models[0]
+        self.assertTrue(any(p.name == 'strength' for p in model.properties))
     
     def test_rbs_is_base_functionality(self):
         """Test that RbsFunctionality is a subclass of BaseFunctionality."""
@@ -92,8 +107,9 @@ class TestRbsFunctionality(unittest.TestCase):
         """Test that RbsFunctionality has correct properties structure."""
         func = RbsFunctionality()
         
-        self.assertEqual(len(func.properties), 1)
-        self.assertEqual(func.properties['strength'].name, 'strength')
+        model = func.models[0]
+        self.assertEqual(len(model.properties), 1)
+        self.assertEqual(model.getProperty('strength').name, 'strength')
 
 class TestTerminatorFunctionality(unittest.TestCase):
     """Unit tests for TerminatorFunctionality class."""
@@ -103,27 +119,35 @@ class TestTerminatorFunctionality(unittest.TestCase):
         func = TerminatorFunctionality()
 
         self.assertEqual(func.name, 'Terminator')
-        self.assertIn('strength', func.properties)
-        self.assertIsInstance(func.properties['strength'], ConditionalProperty)
+        model = func.models[0]
+        self.assertTrue(any(p.name == 'strength' for p in model.properties))
+        strength_property = model.getProperty('strength')
+        self.assertIsInstance(strength_property, ConditionalProperty)
 
     def test_terminator_functionality_custom_name(self):
         """Test creating a TerminatorFunctionality with custom name."""
         func = TerminatorFunctionality('CustomTerminator')
 
         self.assertEqual(func.name, 'CustomTerminator')
-        self.assertIn('strength', func.properties)
+        model = func.models[0]
+        self.assertTrue(any(p.name == 'strength' for p in model.properties))
 
     def test_terminator_is_base_functionality(self):
-        """Test that TerminatorFunctionality is a subclass of BaseFunctionality."""
+        """
+        Test that TerminatorFunctionality is a subclass of BaseFunctionality.
+        """
         func = TerminatorFunctionality()
         self.assertIsInstance(func, BaseFunctionality)
 
     def test_terminator_properties_structure(self):
-        """Test that TerminatorFunctionality has correct properties structure."""
+        """
+        Test that TerminatorFunctionality has correct properties structure.
+        """
         func = TerminatorFunctionality()
         
-        self.assertEqual(len(func.properties), 1)
-        self.assertEqual(func.properties['strength'].name, 'strength')
+        model = func.models[0]
+        self.assertEqual(len(model.properties), 1)
+        self.assertEqual(model.getProperty('strength').name, 'strength')
 
 
 if __name__ == '__main__':
