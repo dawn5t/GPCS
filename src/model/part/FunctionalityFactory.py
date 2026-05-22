@@ -20,9 +20,10 @@ from .DerivedPropertyFactory import \
     RelativeTerminatorStrengthFactory
 from .DerivedPropertyMapper import DerivedPropertyMapper
 from .Property import BaseProperty, RelativeProperty
-from .PropertyCollection import PropertyList, ConditionalProperty
-from .PropertyMapper import BasePropertyMapper
+from .PropertyCollection import ConditionalProperty
 from .PropertyFactory import BasePropertyFactory, RelativePropertyFactory
+from .PropertyMapper import BasePropertyMapper
+from .PropertyModelFactory import BasePropertyModelFactory
 
 
 class BaseFunctionalityFactory:
@@ -133,11 +134,10 @@ class BaseFunctionalityFactory:
         propertyNames = sorted(set(X[propertyColumnIndex] 
                                    for X in propertyData))
         for name in propertyNames:
-            propertyMap = {}
+            # Group properties by thier names
+            propertyCollection = ConditionalProperty(name)
             for data in propertyData:
                 if data[propertyColumnIndex] == name:
-                    environment = BaseEnvironment.fromDict(
-                                        json.loads(data[conditionColumnIndex]))
                     if measureColumnIndex is not None:
                         measure = measures[data[measureColumnIndex]]
                     else:
@@ -153,13 +153,24 @@ class BaseFunctionalityFactory:
                     if calibrationColumnIndex is not None and \
                        type(data[calibrationColumnIndex]) == int:
                         property.calibrationID = data[calibrationColumnIndex]
-                    if environment not in propertyMap:
-                        propertyMap[environment] = PropertyList({property})
-                    else:
-                        propertyMap[environment].add(property)
+                    
+                    environment = BaseEnvironment.fromDict(
+                                        json.loads(data[conditionColumnIndex]))
+                    properties = propertyCollection.getProperties(environment)
+                    properties.add(property)
+                    propertyCollection.setProperties(properties, environment)
             
-            functionality.properties[name] = ConditionalProperty(name, 
-                                                                 propertyMap)
+            # Attach all properties to one model for the moment
+            # Assignment to different models shall be done in the future
+            modelUpdated = False
+            for model in functionality.models:
+                if model.hasProperty(name):
+                    model.setProperty(propertyCollection)
+                    modelUpdated = True
+            if not modelUpdated:
+                model = BasePropertyModelFactory.createFromProperty(
+                                                            propertyCollection)
+                functionality.models.append(model)
         
         return functionality
     
@@ -182,9 +193,9 @@ class BaseFunctionalityFactory:
             A MeasureList object holding the details about ordered measures 
             for part properties.
         """
-        propertyNames = list(functionality.properties.keys())
-        propertyCollections = [functionality.properties[X] 
-                               for X in propertyNames]
+        propertyCollections = [Y 
+                               for X in functionality.models 
+                               for Y in X.getAllProperties()]
         
         measures = MeasureList([X.value 
                                 for collection in propertyCollections
@@ -195,7 +206,7 @@ class BaseFunctionalityFactory:
                                     'reference\tcalibration\tconditions\n')
             functionalityFile.write('\n'.
                                     join('{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}'.
-                                         format(name, 
+                                         format(collection.name, 
                                                 measures.index(property.value),
                                                 property.value.name, 
                                                 str(property.value.value), 
@@ -207,9 +218,7 @@ class BaseFunctionalityFactory:
                                                 property.calibrationID, 
                                                 json.dumps(environment.
                                                            toDict())) 
-                                         for name, collection in 
-                                             zip(propertyNames, 
-                                                 propertyCollections)
+                                         for collection in propertyCollections 
                                          for environment, properties in 
                                              collection.items()
                                          for property in properties))

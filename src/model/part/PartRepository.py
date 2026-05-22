@@ -173,12 +173,13 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
             item = self.retrieveByID(IDs[currentIndex])
             currentIndex += 1
 
-            propertyNames = list(item.functionality.properties.keys())
+            propertyNames = item.functionality.allPropertyNames()
             if any(X not in propertyNames for X in filterNames):
                 continue
             
-            propertyValues = [[X.value.value.value for X in 
-                               item.functionality.properties[X].getAll()] 
+            propertyValues = [[Z.value.value.value 
+                               for Y in item.functionality.models 
+                               for Z in Y.getProperty(X).getAll()] 
                               for X in propertyNames]
             matched = propertyFilter.matchAny(propertyNames, propertyValues)
             

@@ -131,7 +131,7 @@ class EnvironmentalCalibration:
         
         # Determine the property to calibration
         if len(propertyName) == 0:
-            propertyName = next(iter(part.functionality.properties.keys()))
+            propertyName = part.functionality.defaultPropertyName()
         
         # Get the experiment datasets
         experimentRepository = BaseExperimentRepository(self.experimentDB)

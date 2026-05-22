@@ -155,24 +155,38 @@ class ConditionalProperty:
     """
     The class of part properties conditioned on other measures.
     """
-    def __init__(self, name: str, 
-                 propertyMap: dict[BaseEnvironment, PropertyList]):
+    def __init__(self, name: str = '', 
+                 propertyMap: dict[BaseEnvironment, PropertyList] = None):
         """
         Initialize a ConditionalProperty object.
 
         Parameters
         ----------
-        name : str
-            The name of the property.
-        propertyMap : dict[BaseEnvironment, BaseProperty]
-            The map of properties to conditions.
+        name : str, optional
+            The name of the property. The default is an empty string.
+        propertyMap : dict[BaseEnvironment, BaseProperty] or NoneType, optional
+            A dictionary of BaseEnvironment pointing to PropertyList 
+            representing the mapping of properties to conditions, or None 
+            if no property to include.
+            The default is None.
 
         Returns
         -------
         None.
         """
         self.name = name
-        self.propertyMap = propertyMap
+        self.propertyMap = propertyMap or dict()
+    
+    def __len__(self) -> int:
+        """
+        Get the number of properties in the collection.
+
+        Returns
+        -------
+        int
+            The total number of properties.
+        """
+        return len(self.propertyMap)
     
     def clone(self) -> 'ConditionalProperty':
         """
@@ -213,10 +227,15 @@ class ConditionalProperty:
 
         Returns
         -------
-        Measure
-            The conditional property of the part.
+        PropertyList
+            A PropertyList object holding the properties associated with 
+            the given condition.
         """
-        return self.propertyMap[environment]
+        if environment in self.propertyMap:
+            return self.propertyMap[environment]
+        if environment is None and len(self.propertyMap) > 0:
+            return next(iter(self.propertyMap.values()))
+        return PropertyList()
     
     def setProperties(self, properties: PropertyList, 
                       environment: BaseEnvironment = None):
@@ -236,6 +255,22 @@ class ConditionalProperty:
         None.
         """
         self.propertyMap[environment] = properties
+    
+    def hasEnvironment(self, environment: BaseEnvironment) -> bool:
+        """
+        Check if an environment is associated with the property.
+
+        Parameters
+        ----------
+        environment : BaseEnvironment
+            A BaseEnvironment object to check.
+
+        Returns
+        -------
+        bool
+            Whether the given environment is associated with the property.
+        """
+        return environment in self.propertyMap.keys()
     
     def environments(self) -> list[BaseEnvironment]:
         """

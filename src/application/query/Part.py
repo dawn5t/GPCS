@@ -317,7 +317,7 @@ class PartQuery(BaseQuery):
         Overrides BaseQuery.viewDetail().
         """
         part = self.repository.retrieveByID(ID)
-        properties = [PartPropertyView(name, 
+        properties = [PartPropertyView(collection.name, 
                                        property = 
                                        Measure.fromModel(property.value), 
                                        environment = 
@@ -327,9 +327,9 @@ class PartQuery(BaseQuery):
                                        if isinstance(property,RelativeProperty)
                                        else None, 
                                        calibrationID = property.calibrationID) 
-                      for name, collections in 
-                          part.functionality.properties.items() 
-                      for environment, properties in collections.items() 
+                      for model in part.functionality.models 
+                      for collection in model.getAllProperties() 
+                      for environment, properties in collection.items() 
                       for property in properties]
         sequence = PartSequenceView(str(part.sequence), part.sequence.start, 
                                     part.sequence.insertStart, 
@@ -360,4 +360,6 @@ class PartQuery(BaseQuery):
             the functionality associated with a part.
         """
         part = self.repository.retrieveByID(ID)
-        return sorted(part.functionality.properties.keys())
+        return sorted(set(Y 
+                          for X in part.functionality.models
+                          for Y in X.getAllPropertyNames()))

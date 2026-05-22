@@ -28,7 +28,7 @@ class BaseCalibrator:
 
         Parameters
         ----------
-        measurementMapper : BasePropertyMapper or NoneType, optional
+        measurementMapper : PropertySampler or NoneType, optional
             A measurementMapper object used to map measurements to property 
             names, or None if the default property mapper shall be used.
             The default is None.
@@ -174,7 +174,7 @@ class BaseCalibrator:
         # Calibrate the property one-by-one
         updated = False
         for name, measurementGroup in measurementMap.items():
-            propertyMap = {}
+            newProperty = ConditionalProperty(name)
             for environment, measurementSubgroup in \
                 mapper.groupByEnvironment(measurementGroup).items():
                 backgroundMeasurements = \
@@ -184,20 +184,20 @@ class BaseCalibrator:
                                                       mapper, factory, 
                                                       backgroundMeasurements)
                 if len(newProperties) > 0:
-                    propertyMap[environment] = newProperties
+                    newProperty.setProperties(newProperties, environment)
             
-            if len(propertyMap) > 0:
-                newProperty = ConditionalProperty(name, propertyMap)
+            if len(newProperty) > 0:
                 updated = True
             else:
                 continue
             
-            if name in part.functionality.properties.keys():
-                # Update the existing property
-                oldProperty = part.functionality.properties[name]
-                newProperty = self.calibratePropertyCollection(oldProperty,
-                                                               newProperty)
-            part.functionality.properties[name] = newProperty
+            for model in part.functionality.models:
+                if name in model.getAllPropertyNames():
+                    # Update the existing property
+                    oldProperty = model.getProperty(name)
+                    newProperty = self.calibratePropertyCollection(oldProperty,
+                                                                   newProperty)
+                model.setProperty(newProperty)
         
         if updated and calibration is not None:
             calibration.partIDs = [part.ID]
@@ -252,12 +252,12 @@ class BaseCalibrator:
         # Calibrate the property of the target part one-by-one
         updated = False
         for name, measurementGroup in measurementMap.items():
-            if name not in referencePart.functionality.properties:
+            if not referencePart.functionality.hasProperty(name):
                 continue
-            referenceProperty = referencePart.functionality.properties[name]
+            referenceProperty = referencePart.functionality.getProperty(name)
             referenceEnvironments = referenceProperty.environments()
             
-            propertyMap = {}
+            newProperty = ConditionalProperty(name)
             for environment, measurementSubgroup in \
                 mapper.groupByEnvironment(measurementGroup).items():
                 if environment not in referenceEnvironments:
@@ -273,20 +273,20 @@ class BaseCalibrator:
                                                       mapper, factory, 
                                                       backgroundMeasurements)
                 if len(newProperties) > 0:
-                    propertyMap[environment] = newProperties
+                    newProperty.setProperties(newProperties, environment)
             
-            if len(propertyMap) > 0:
-                newProperty = ConditionalProperty(name, propertyMap)
+            if len(newProperty) > 0:
                 updated = True
             else:
                 continue
             
-            if name in part.functionality.properties.keys():
-                # Update the existing property
-                oldProperty = part.functionality.properties[name]
-                newProperty = self.calibratePropertyCollection(oldProperty,
-                                                               newProperty)
-            part.functionality.properties[name] = newProperty
+            for model in part.functionality.models:
+                if name in model.getAllPropertyNames():
+                    # Update the existing property
+                    oldProperty = model.getProperty(name)
+                    newProperty = self.calibratePropertyCollection(oldProperty,
+                                                                   newProperty)
+                model.setProperty(newProperty)
         
         if updated and calibration is not None:
             calibration.calibrationType = 'relative'
