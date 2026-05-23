@@ -8,7 +8,8 @@ Created on Sat Sep  6 19:59:36 2025
 import Bio.GenBank
 import Bio.GenBank.Record
 from .Sequence import \
-    LocationRange, SequenceFeature, SequenceRecord, SequenceFile
+    LocationRange, QualifierValue, SequenceFeature, SequenceRecord, \
+    SequenceFile
 
 
 class GenbankFile(SequenceFile):
@@ -87,8 +88,9 @@ class GenbankFile(SequenceFile):
         sequence = GenbankFile.extractSequenceByLocations(sequence, 
                                                           locationRanges)
         qualifiers = {X.key[1 : -1]: 
-                      X.value[1 : -1] if X.value[0] == X.value[-1] == '"' 
-                      else X.value
+                      QualifierValue(X.value[1 : -1] 
+                                     if X.value[0] == X.value[-1] == '"' 
+                                     else X.value) 
                       for X in feature.qualifiers}
         return SequenceFeature(feature.key, locationRanges, direction, 
                                sequence, qualifiers)
@@ -146,13 +148,13 @@ class GenbankFile(SequenceFile):
                         break
                     
                     if len(matchedFeatures) == 0 and \
-                       any(X == name and Y == startValue 
+                       any(X == name and startValue in Y 
                            for X, Y in feature.qualifiers.items()):
                         matchedFeatures.append(feature)
                         continue
                     
                     if len(matchedFeatures) > 0 and \
-                       any(X == name and Y == stopValue 
+                       any(X == name and stopValue in Y 
                            for X, Y in feature.qualifiers.items()):
                         matchedFeatures.append(feature)
                         break
@@ -179,7 +181,7 @@ class GenbankFile(SequenceFile):
                 for feature in record.features:
                     feature = GenbankFile.getFeatureFromRaw(feature, 
                                                             record.sequence)
-                    if any(X == name and Y == value 
+                    if any(X == name and value in Y 
                            for X, Y in feature.qualifiers.items()):
                         # Include the matched feature to the record
                         if matchedRecord is None:

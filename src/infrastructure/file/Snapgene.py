@@ -9,7 +9,8 @@ import Bio.SeqFeature
 import Bio.SeqIO.SnapGeneIO
 import Bio.SeqRecord
 from .Sequence import \
-    LocationRange, SequenceFeature, SequenceRecord, SequenceFile
+    LocationRange, QualifierValue, SequenceFeature, SequenceRecord, \
+    SequenceFile
 
 
 class SnapgeneFile(SequenceFile):
@@ -49,10 +50,13 @@ class SnapgeneFile(SequenceFile):
         sequence = feature.location.extract(sequence)
         
         # Remove the paired quotes in values if any
-        qualifiers = {key: values[0][1 : -1] 
-                      if type(values[0]) == str and 
-                         values[0][0] == values[0][-1] == '"' 
-                         else str(values[0]) 
+        qualifiers = {key: 
+                      QualifierValue(values = [X[1 : -1] 
+                                               if type(X) == str and 
+                                                  X[0] == X[-1] == '"' 
+                                               else str(X) 
+                                               for X in values
+                                               if X != 'Unknown']) 
                       for key, values in feature.qualifiers.items()
                       if len(values) > 0}
         
@@ -107,13 +111,13 @@ class SnapgeneFile(SequenceFile):
                         break
                     
                     if len(matchedFeatures) == 0 and \
-                       any(X == name and Y == startValue 
+                       any(X == name and startValue in Y 
                            for X, Y in feature.qualifiers.items()):
                         matchedFeatures.append(feature)
                         continue
                     
                     if len(matchedFeatures) > 0 and \
-                       any(X == name and Y == stopValue 
+                       any(X == name and stopValue in Y 
                            for X, Y in feature.qualifiers.items()):
                         matchedFeatures.append(feature)
                         break
@@ -139,7 +143,7 @@ class SnapgeneFile(SequenceFile):
                 for feature in record.features:
                     feature = SnapgeneFile.getFeatureFromRaw(feature, 
                                                              record.seq)
-                    if any(X == name and Y == value 
+                    if any(X == name and value in Y 
                            for X, Y in feature.qualifiers.items()):
                         # Include the matched feature to the record
                         if matchedRecord is None:

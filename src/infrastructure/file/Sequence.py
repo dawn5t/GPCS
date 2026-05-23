@@ -79,13 +79,92 @@ class LocationRange:
         """
         return self.start <= other.start and self.stop >= other.stop
 
+class QualifierValue:
+    """
+    The container class holding the value of a qualifier associated with 
+    a feature in a record of Sequence file.
+    """
+    def __init__(self, value: str = '', values: list[str] = None):
+        """
+        Initialize a QualifierValue object.
+
+        Parameters
+        ----------
+        value : str, optional
+            A string representing the single value of the qualifier.
+            The default is an empty string.
+        values : list[str] or NoneType, optional
+            A list of strings representing the compound values associated with 
+            the qualifier, or None if no compound values.
+            The default is None.
+
+        Returns
+        -------
+        None.
+        """
+        self.value = value
+        self.values = values
+    
+    def __contains__(self, other: object) -> bool:
+        """
+        Check if the qualifier value contains another object.
+
+        Parameters
+        ----------
+        other : object
+            A object to check.
+
+        Returns
+        -------
+        bool
+            Whether the qualifier value contains the given object.
+        """
+        return ((self.values is None or len(self.value) > 0) and 
+                self.value == other or \
+                self.values is not None and other in self.values)
+    
+    def __eq__(self, other: object) -> bool:
+        """
+        Assess the equality of the object.
+
+        Parameters
+        ----------
+        other : object
+            Another object to compare with.
+
+        Returns
+        -------
+        bool
+            Whether the object equals to the given object.
+        """
+        return isinstance(other, self.__class__) and \
+               self.value == other.value and \
+               self.values == other.values
+   
+    def __str__(self) -> str:
+        """
+        Get a string representation of the qualifier value.
+
+        Returns
+        -------
+        str
+            A string representing the qualifier value.
+        """
+        if self.values is None or len(self.values) == 0:
+            return self.value
+        if self.value in self.values:
+            return ';'.join(self.values)
+        return '{}{}'.format('{};'.format(self.value) if len(self.value) > 0 
+                             else '', 
+                             ';'.join(self.values))
+
 class SequenceFeature:
     """
     The container class holding a feature in a record of Sequence file.
     """
     def __init__(self, key: str, location: list[LocationRange] = None, 
                  direction: str = '', sequence: str = '', 
-                 qualifiers: dict[str, str] = None):
+                 qualifiers: dict[str, QualifierValue] = None):
         """
         Initialize a SequenceFeature object.
 
@@ -105,7 +184,7 @@ class SequenceFeature:
             The sequence associated with the feature, taking into 
             consideration of the feature direction.
             The default is an empty string, i.e. no associated sequence.
-        qualifiers : dict[str, str], optional
+        qualifiers : dict[str, QualifierValue], optional
             The qualifiers (annotations) associated with the feature.
             The default is None, i.e. no qualifiers.
 

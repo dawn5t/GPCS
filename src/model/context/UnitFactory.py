@@ -208,7 +208,7 @@ class BaseUnitFactory:
                                                                  'part',str(X))
                                         for X in matchedParts])
         
-        return BaseUnit(next(iter(value 
+        return BaseUnit(next(iter(str(value) 
                                   for key, value in feature.qualifiers.items()  
                                   if key == qualifierKey), ''), 
                         unitType = featureType, references = references)

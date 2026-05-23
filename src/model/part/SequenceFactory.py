@@ -149,7 +149,7 @@ class PartSequenceFactory:
                 
                 regions.append(
                     RegionAnnotation(relativeStart, relativeStop, 
-                                     feature.qualifiers[qualifierKey]
+                                     str(feature.qualifiers[qualifierKey]) 
                                      if len(feature.qualifiers) > 0
                                      else feature.key))
         
