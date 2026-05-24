@@ -323,57 +323,76 @@ class BaseUnitFactory:
                  for X in features]
         features = [X for X, Y in zip(features, units) if Y is not None]
         units = [X for X in units if X is not None]
+        reversedDirection = False
         startIndex = None
         validUnits = []
         for i, unit in enumerate(units):
             subunitType = unit.unitType
-            if startIndex is None:
-                if subunitType == 'rep_origin' and unitType == 'replication':
-                    # Character of a replication unit
-                    validUnits.append(unit)
-                elif subunitType == 'promoter' and unitType == 'transcription':
-                    # Beginning of a transcription unit
-                    startIndex = i
-                elif subunitType in ('5\'utr', 'rbs', 'cds') and \
-                     unitType == 'translation':
-                    # Beginning of a translation unit
-                    startIndex = i
-            else:
-                if subunitType == 'terminator' and \
-                   unitType == 'transcription' and \
-                   startIndex is not None:
-                    # End of a transcription unit
+            if startIndex is not None:
+                if (subunitType == 'terminator' and not reversedDirection or 
+                    subunitType == 'promoter' and reversedDirection) \
+                   and unitType == 'transcription' \
+                   or \
+                   (subunitType in ('3\'utr', 'cds') and not reversedDirection 
+                    or subunitType in ('5\'utr', 'rbs') and reversedDirection)\
+                   and unitType == 'translation':
+                    # End of a unit
                     validUnits.append(BaseUnitFactory.
                                       createFromSequenceFeatures(
-                                                  features[startIndex : i + 1],
-                                                  'transcription',
-                                                  qualifierKey = qualifierKey, 
-                                                  partMapper = partMapper))
+                                          features[startIndex : i + 1]
+                                                  [::-1 if reversedDirection
+                                                   else 1],
+                                          unitType,
+                                          qualifierKey = qualifierKey, 
+                                          partMapper = partMapper))
                     startIndex = None
-                elif (subunitType == '3\'utr' or 
-                      subunitType == 'cds' and i == len(units) - 1) and \
-                     unitType == 'translation':
-                    # End of a translation unit
+                    continue
+                if (subunitType == 'promoter' and not reversedDirection or 
+                    subunitType == 'terminator' and reversedDirection) \
+                   and unitType == 'transcription' \
+                   or \
+                   (subunitType in ('5\'utr', 'rbs') and not reversedDirection 
+                    or subunitType in ('3\'utr', 'cds') and reversedDirection)\
+                   and unitType == 'translation':
+                    # Beginning of another unit
+                    # Force terminate the current (unterminated) unit
                     validUnits.append(BaseUnitFactory.
                                       createFromSequenceFeatures(
-                                                  features[startIndex : i + 1],
-                                                  'translation',
-                                                  qualifierKey = qualifierKey, 
-                                                  partMapper = partMapper))
+                                          features[startIndex : i]
+                                                  [::-1 if reversedDirection
+                                                   else 1],
+                                          unitType,
+                                          qualifierKey = qualifierKey, 
+                                          partMapper = partMapper))
                     startIndex = None
+            
+            if subunitType == 'rep_origin' and unitType == 'replication':
+                # Character of a replication unit
+                validUnits.append(unit)
+            elif startIndex is None and \
+                 (subunitType in ('promoter', 'terminator') and \
+                  unitType == 'transcription' or 
+                  subunitType in ('5\'utr', 'rbs', 'cds', '3\'utr') and \
+                  unitType == 'translation'):
+                if subunitType in ('terminator', '3\'utr'):
+                    if features[i].direction != '-':
+                        # Inconsistent direction of the start feature
+                        continue
+                    reversedDirection = True
+                else:
+                    reversedDirection = False
+                # Beginning of a new unit
+                startIndex = i
         
         if startIndex is not None:
-            # Unterminated unit
-            if unitType == 'transcription':
+            # Terminate the last unterminated unit
+            if unitType in ('transcription', 'translation'):
                 validUnits.append(BaseUnitFactory.
                                   createFromSequenceFeatures(
-                                      features[startIndex:], 'transcription',
-                                      qualifierKey = qualifierKey, 
-                                      partMapper = partMapper))
-            elif unitType == 'translation':
-                validUnits.append(BaseUnitFactory.
-                                  createFromSequenceFeatures(
-                                      features[startIndex:], 'translation',
+                                      features[startIndex:]
+                                              [::-1 if reversedDirection 
+                                               else 1], 
+                                      unitType,
                                       qualifierKey = qualifierKey, 
                                       partMapper = partMapper))
         
