@@ -140,8 +140,8 @@ class BaseRegistration:
         """
         raise NotImplementedError(BaseRegistration.metadataSpecification)
     
-    def parseMetadata(self, metadata: dict[int, object], 
-                      formatName: str) -> dict[str, object]:
+    def parseMetadata(self, metadata: dict[int, object], formatName: str, 
+                      fillMissingEntry: bool = True) -> dict[str, object]:
         """
         Parse a specific set of metadata.
 
@@ -152,6 +152,10 @@ class BaseRegistration:
             the a set of meta-information to parse.
         formatName : str
             A string indicating the file format associated with the metadata.
+        fillMissingEntry : bool, optional
+            Whether missing non-mandatory metadata entries shall be added with 
+            their default values.
+            The default is True.
 
         Returns
         -------
@@ -165,6 +169,14 @@ class BaseRegistration:
                 if entry.ID == ID:
                     matchedMetadata[entry.argumentName] = value
                     break
+        
+        if fillMissingEntry:
+            specification = self.metadataSpecification(formatName)
+            for entry in specification:
+                if entry.argumentName not in matchedMetadata and \
+                   not entry.mandatory:
+                    matchedMetadata[entry.argumentName] = entry.defaultValue
+        
         return matchedMetadata
         
     def validMetadata(self, metadata: dict[int, object], 
