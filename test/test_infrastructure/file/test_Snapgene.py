@@ -7,7 +7,7 @@ Created on Sun Mar 29 18:34:00 2026
 """
 
 import unittest
-from infrastructure.file.Sequence import LocationRange
+from infrastructure.file.Sequence import LocationRange, QualifierValue
 from infrastructure.file.Snapgene import SnapgeneFile
 
 
@@ -41,7 +41,8 @@ class TestSnapgeneFile(unittest.TestCase):
         # Check that qualifiers dict is present and has correct keys
         self.assertIsInstance(feature.qualifiers, dict)
         self.assertIn('label', feature.qualifiers)
-        self.assertEqual(feature.qualifiers['label'], 'test promoter')
+        self.assertIsInstance(feature.qualifiers['label'], QualifierValue)
+        self.assertEqual(str(feature.qualifiers['label']), 'test promoter')
     
     def test_getFeatureFromRaw_direction(self):
         """Test that direction (strand) is extracted correctly."""
