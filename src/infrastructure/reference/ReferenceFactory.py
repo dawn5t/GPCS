@@ -11,7 +11,8 @@ from .Reference import \
     InternalReference, DatabaseReference
 from .ReferenceException import ReferenceTypeUnknownException
 from .ReferenceParser import \
-    DoiReferenceParser, InternalReferenceParser, DatabaseReferenceParser
+    DoiReferenceParser, InternalReferenceParser, DatabaseReferenceParser, \
+    LinkReferenceParser
 
 
 class BaseReferenceFactory:
@@ -127,6 +128,11 @@ class BaseReferenceFactory:
         
         try:
             return InternalReferenceParser.parse(ID)
+        except ReferenceTypeUnknownException:
+            pass
+        
+        try:
+            return LinkReferenceParser.parse(ID)
         except ReferenceTypeUnknownException:
             pass
         

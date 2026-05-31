@@ -6,7 +6,8 @@ Created on Wed Nov 19 18:37:02 2025
 """
 
 from .Reference import \
-    BaseReference, DOIReferenece, InternalReference, DatabaseReference
+    BaseReference, LinkReference, DOIReferenece, InternalReference, \
+    DatabaseReference
 from .ReferenceException import ReferenceTypeUnknownException
 
 
@@ -164,3 +165,41 @@ class DatabaseReferenceParser(StringReferenceParser):
         return DatabaseReference(''.join(fields[2:]), 
                                  namespace = fields[1].strip(), 
                                  database = fields[0].strip())
+
+class LinkReferenceParser(StringReferenceParser):
+    """
+    The class that resolve references as web links (common URLs).
+    """
+    supportedPrefixes = ['http://', 'https://', 'ftp://']
+    
+    def __init__(self):
+        """
+        Initialize a LinkReferenceParser.
+        
+        Returns
+        -------
+        None.
+        """
+        super().__init__(referenceType = 'link')
+    
+    @staticmethod
+    def parse(ID: str) -> LinkReference:
+        """
+        Overrides StringReferenceParser.parse().
+        """
+        prefix = next(iter(X for X in LinkReferenceParser.supportedPrefixes 
+                           if ID.startswith(X)), None)
+        if prefix is None:
+            raise ReferenceTypeUnknownException(ID)
+        
+        path = ID[len(prefix):]
+        if '/' in path:
+            delimiterIndex = path.rindex('/')
+        elif '\\' in path:
+            delimiterIndex = path.rindex('\\')
+        elif ':' in path:
+            delimiterIndex = path.rindex('\\')
+        else:
+            return LinkReference(path, prefix)
+        return LinkReference(path[delimiterIndex + 1:], 
+                             namespace = prefix + path[:delimiterIndex + 1])
