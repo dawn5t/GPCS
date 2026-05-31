@@ -89,7 +89,7 @@ class PartCommand(BaseCommand):
                 MetadataEntry(7, 'note',
                               _('text note for the part'), str, False, '')]
     
-    def update(self, ID: int, metadata: dict[str, object], 
+    def update(self, ID: int, metadata: dict[int, object], 
                references: list[Reference] = None) -> BaseCommandResult:
         """
         Overrides BaseCommand.update().
@@ -103,8 +103,6 @@ class PartCommand(BaseCommand):
             result.setItemNotFound(ID, 'Part')
             return result
         
-        if not self.validMetadata(metadata):
-            return result
         matchedMetadata = self._parseMetadata(metadata)
         part.name = matchedMetadata.get('name', part.name)
         part.note = matchedMetadata.get('note', part.note)

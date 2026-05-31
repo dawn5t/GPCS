@@ -71,12 +71,14 @@ class ContextCommand(BaseCommand):
                 MetadataEntry(3, 'type', _('context type'), 
                               str, False, 'replication')]
     
-    def update(self, ID: int, metadata: dict[str, object], 
+    def update(self, ID: int, metadata: dict[int, object], 
                references: list[Reference] = None) -> BaseCommandResult:
         """
         Overrides BaseCommand.update().
         """
         result = BaseCommandResult()
+        if not self.validMetadata(metadata):
+            return result
         
         try:
             context = self.repository.retrieveByID(ID)
@@ -84,8 +86,6 @@ class ContextCommand(BaseCommand):
             result.setItemNotFound(ID, 'Context')
             return result
         
-        if not self.validMetadata(metadata):
-            return result
         matchedMetadata = self._parseMetadata(metadata)
         context.contextType = matchedMetadata.get('contextType', 
                                                   context.contextType)

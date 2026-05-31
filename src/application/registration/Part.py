@@ -78,15 +78,15 @@ class PartRegistration(BaseRegistration):
         ]
         return entries
     
-    def register(self, metadata: dict[str,object]) -> SingleRegistrationResult:
+    def register(self, metadata: dict[int,object]) -> SingleRegistrationResult:
         """
         Register a genetic part.
 
         Parameters
         ----------
-        metadata : dict[str, object]
+        metadata : dict[int, object]
             A dict of key-value pairs representing IDs and values of 
-            the required meta-information about the file.
+            the required meta-information about the part.
         sequence : str
             A string representing the biological sequence of the part.
 

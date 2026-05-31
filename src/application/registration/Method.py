@@ -54,7 +54,7 @@ class MethodRegistration(BaseRegistration):
         entries = sorted(entries, key = lambda X: X.ID)
         return entries
     
-    def registerOperations(self, metadata: dict[str, object], 
+    def registerOperations(self, metadata: dict[int, object], 
                            stepNames: list[str], stepDescriptions: list[str]) \
                           -> SingleRegistrationResult:
         """
@@ -62,9 +62,9 @@ class MethodRegistration(BaseRegistration):
 
         Parameters
         ----------
-        metadata : dict[str, object]
+        metadata : dict[int, object]
             A dict of key-value pairs representing IDs and values of 
-            the required meta-information about the file.
+            the required meta-information about the experiment method.
         stepNames : list[str]
             A list of strings representing the short name for each step.
         stepDescriptions : list[str]

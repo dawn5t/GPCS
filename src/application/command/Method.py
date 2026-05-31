@@ -86,21 +86,21 @@ class MethodCommand(BaseCommand):
                 MetadataEntry(2, 'date', _('date'), str, True, ''), 
                 MetadataEntry(3, 'author', _('author'), str, True, '')]
     
-    def update(self, ID: int, metadata: dict[str, object], 
+    def update(self, ID: int, metadata: dict[int, object], 
                references: list[Reference] = None, 
                operations: list[OperatingStep] = None) -> BaseCommandResult:
         """
         Overrides BaseCommand.update().
         """
         result = BaseCommandResult()
+        if not self.validMetadata(metadata):
+            return result
         
         method = self.repository.retrieveByID(ID)
         if method is None:
             result.setItemNotFound(ID, 'Method')
             return result
         
-        if not self.validMetadata(metadata):
-            return result
         matchedMetadata = self._parseMetadata(metadata)
         method.name = matchedMetadata.get('name', method.name)
         method.date = matchedMetadata.get('date', method.date)

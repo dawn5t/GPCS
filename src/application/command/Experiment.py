@@ -70,20 +70,20 @@ class ExperimentCommand(BaseCommand):
                 MetadataEntry(3, 'author', _('author'), str, True, ''), 
                 MetadataEntry(4, 'methodID', _('method ID'), int, False, None)]
     
-    def update(self, ID: int, metadata: dict[str, object], 
+    def update(self, ID: int, metadata: dict[int, object], 
                references: list[Reference] = None) -> BaseCommandResult:
         """
         Overrides BaseCommand.update().
         """
         result = BaseCommandResult()
+        if not self.validMetadata(metadata):
+            return result
         
         experiment = self.repository.retrieveByID(ID)
         if experiment is None:
             result.setItemNotFound(ID, 'Experiment')
             return result
         
-        if not self.validMetadata(metadata):
-            return result
         matchedMetadata = self._parseMetadata(metadata)
         experiment.name = matchedMetadata.get('name', experiment.name)
         experiment.date = matchedMetadata.get('date', experiment.date)
