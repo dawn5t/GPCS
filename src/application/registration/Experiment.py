@@ -214,16 +214,13 @@ class ExperimentFileRegistration(FileRegistration):
                                                metadata['sampleIdSection'], 
                                                references = references, 
                                                encodings = fileEncodings)
-        
+            experiment.name = metadata['name']
+            experiment.date = self._parseDate(metadata['date'])
+            experiment.author = metadata['author']
+            experiment.methodID = metadata['methodID']
         except Exception as e:
             result.message = _('experiment creation failed: {}').format(e)
             return result
-        
-        # Complete the rest meta-information for the dataset
-        experiment.name = metadata['name']
-        experiment.date = metadata['date']
-        experiment.author = metadata['author']
-        experiment.methodID = metadata['methodID']
         
         # Deposit the experiment dataset into repository
         ID = self.repository.deposit(experiment)

@@ -92,22 +92,14 @@ class MethodRegistration(BaseRegistration):
             method = \
                 BaseMethodFactory.createFromOperatingSteps(stepNames, 
                                                            stepDescriptions)
+            method.name = metadata['name']
+            method.date = self._parseDate(metadata['date'])
+            method.author = metadata['author']
+            method.references = self.parseReferences(metadata.
+                                                     get('referenceID', ''))
         except Exception as e:
             result.message = _('method creation failed: {}').format(e)
             return result
-        
-        # Parse the reference
-        try:
-            references = self.parseReferences(metadata.get('referenceID', ''))
-        except Exception as e:
-            result.message = _('invalid reference: {}').format(e)
-            return result
-        
-        # Complete the rest meta-information for the method
-        method.name = metadata['name']
-        method.date = metadata['date']
-        method.author = metadata['author']
-        method.references = references
         
         # Deposit the method into repository
         ID = self.repository.deposit(method)
@@ -185,23 +177,15 @@ class MethodFileRegistration(MethodRegistration, FileRegistration):
         
         # Parse the reference
         try:
-            references = self.parseReferences(metadata.get('referenceID', ''))
-        except Exception as e:
-            result.message = _('invalid reference: {}').format(e)
-            return result
-        
-        # Create a new method
-        try:
             method = BaseMethodFactory.createFromMarkdown(filename)
+            method.name = metadata['name']
+            method.date = self._parseDate(metadata['date'])
+            method.author = metadata['author']
+            method.references = self.parseReferences(metadata.
+                                                     get('referenceID', ''))
         except Exception as e:
             result.message = _('method creation failed: {}').format(e)
             return result
-        
-        # Complete the rest meta-information for the dataset
-        method.name = metadata['name']
-        method.date = metadata['date']
-        method.author = metadata['author']
-        method.references = references
         
         # Deposit the method into repository
         ID = self.repository.deposit(method)

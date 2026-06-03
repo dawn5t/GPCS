@@ -11,6 +11,7 @@ from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.filter.FilteredQuery import BaseFilteredQuery
 from infrastructure.filter.ValueFilter import CompoundValueFilter
 from infrastructure.reference.ReferenceCollection import ReferenceList
+from infrastructure.versioning.Datetime import Date
 from .Method import BaseMethod
 from .MethodException import MethodNotFoundException
 from .MethodRepresentation import MethodsPreview
@@ -115,7 +116,7 @@ class BaseMethodRepository(BaseFilteredQuery):
                 matched = True
             else:
                 matched = filter.evaluate(self.filterNames, 
-                                          (item.ID, item.name, item.date, 
+                                          (item.ID, item.name, str(item.date), 
                                            item.author))
             if matched:
                 if matchedCount >= startIndex:
@@ -125,7 +126,7 @@ class BaseMethodRepository(BaseFilteredQuery):
         
         return MethodsPreview([X.ID for X in matchedItems], 
                               [X.name for X in matchedItems], 
-                              [X.date for X in matchedItems], 
+                              [str(X.date) for X in matchedItems], 
                               [X.author for X in matchedItems])
     
     def retrieveByID(self, ID: int) -> BaseMethod:
@@ -166,7 +167,7 @@ class BaseMethodRepository(BaseFilteredQuery):
             references = ReferenceList.fromJSON(referenceFile.read())
         
         return BaseMethod(ID, metaInformation['name'], operation, 
-                          date = metaInformation['date'], 
+                          date = Date.fromString(metaInformation['date']), 
                           author = metaInformation['author'], 
                           references = references)
     
@@ -196,7 +197,7 @@ class BaseMethodRepository(BaseFilteredQuery):
         
         # Write the metadata
         metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
-        metaFile.put({'name': method.name, 'date': method.date, 
+        metaFile.put({'name': method.name, 'date': str(method.date), 
                       'author': method.author})
         
         # Write the operation

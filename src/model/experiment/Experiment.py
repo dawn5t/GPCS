@@ -6,6 +6,7 @@ Created on Thu Jul 10 15:23:33 2025
 """
 
 from infrastructure.reference.ReferenceCollection import ReferenceList
+from infrastructure.versioning.Datetime import Date
 from model.environment.Environment import BaseEnvironment
 from model.quantity.Measure import BaseMeasure
 from .ExperimentException import RecordIdDuplicatedException
@@ -16,7 +17,7 @@ class BaseExperiment:
     """
     The base class of experiment classes.
     """
-    def __init__(self, ID: int, name: str = '', date: str = '', 
+    def __init__(self, ID: int, name: str = '', date: Date = None, 
                  author: str = '', globalEnvironment: BaseEnvironment = None, 
                  methodID: int = None, references: ReferenceList = None):
         """
@@ -28,9 +29,9 @@ class BaseExperiment:
             The identity of the experiment.
         name : str, optional
             The name of the experiment. The default is an empty string.
-        date : str, optional
-            The beginning date of the experiment. 
-            The default is an empty string.
+        date : Date or NoneType, optional
+            The beginning date of the experiment, or None if no known time.
+            The default is None.
         author : str, optional
             The author's name of the experiment. 
             The default is an empty string.
@@ -49,7 +50,7 @@ class BaseExperiment:
         """
         self.ID = ID
         self.name = name
-        self.date = date
+        self.date = date or Date()
         self.author = author
         self.globalEnvironment = globalEnvironment or BaseEnvironment()
         self.methodID = methodID

@@ -53,7 +53,7 @@ class ExperimentCommand(BaseCommand):
             if metadataEntry.argumentName == 'name':
                 metadataEntry.defaultValue = experiment.name
             elif metadataEntry.argumentName == 'date':
-                metadataEntry.defaultValue = experiment.date
+                metadataEntry.defaultValue = str(experiment.date)
             elif metadataEntry.argumentName == 'author':
                 metadataEntry.defaultValue = experiment.author
             elif metadataEntry.argumentName == 'methodID':
@@ -75,6 +75,8 @@ class ExperimentCommand(BaseCommand):
         """
         Overrides BaseCommand.update().
         """
+        _ = MessageTranslation(self.config.localizationOption).getTranslator()
+        
         result = BaseCommandResult()
         if not self.validMetadata(metadata):
             return result
@@ -84,21 +86,24 @@ class ExperimentCommand(BaseCommand):
             result.setItemNotFound(ID, 'Experiment')
             return result
         
-        matchedMetadata = self._parseMetadata(metadata)
-        experiment.name = matchedMetadata.get('name', experiment.name)
-        experiment.date = matchedMetadata.get('date', experiment.date)
-        experiment.author = matchedMetadata.get('author', experiment.author)
-        experiment.methodID = matchedMetadata.get('methodID', 
-                                                  experiment.methodID)
-        
-        if references is not None:
-            experiment.references = self._parseReferences(references)
+        try:
+            matchedMetadata = self._parseMetadata(metadata)
+            experiment.name = matchedMetadata.get('name', experiment.name)
+            if 'date' in matchedMetadata:
+                experiment.date = self._parseDate(matchedMetadata.get('date'))
+            experiment.author = matchedMetadata.get('author',experiment.author)
+            experiment.methodID = matchedMetadata.get('methodID', 
+                                                      experiment.methodID)
+            if references is not None:
+                experiment.references = self._parseReferences(references)
+        except Exception as e:
+            result.setMessage(_('experiment updating failed: {}').format(e))
         
         try:
             if self.repository.deposit(experiment) > 0:
                 result.setSuccessful()
         except Exception as e:
-            result.setMessage(str(e))
+            result.setMessage(_('experiment updating failed: {}').format(e))
         
         return result
     

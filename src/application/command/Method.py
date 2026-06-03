@@ -92,6 +92,8 @@ class MethodCommand(BaseCommand):
         """
         Overrides BaseCommand.update().
         """
+        _ = MessageTranslation(self.config.localizationOption).getTranslator()
+        
         result = BaseCommandResult()
         if not self.validMetadata(metadata):
             return result
@@ -101,23 +103,27 @@ class MethodCommand(BaseCommand):
             result.setItemNotFound(ID, 'Method')
             return result
         
-        matchedMetadata = self._parseMetadata(metadata)
-        method.name = matchedMetadata.get('name', method.name)
-        method.date = matchedMetadata.get('date', method.date)
-        method.author = matchedMetadata.get('author', method.author)
-        
-        if operations is not None:
-            method.operation = BaseOperation([BaseOperatingStep(X.name, 
-                                                                 X.description) 
-                                               for X in operations])
-        if references is not None:
-            method.references = self._parseReferences(references)
+        try:
+            matchedMetadata = self._parseMetadata(metadata)
+            method.name = matchedMetadata.get('name', method.name)
+            if 'date' in matchedMetadata:
+                method.date = self._parseDate(matchedMetadata.get('date'))
+            method.author = matchedMetadata.get('author', method.author)
+            
+            if operations is not None:
+                method.operation = \
+                    BaseOperation([BaseOperatingStep(X.name, X.description) 
+                                   for X in operations])
+            if references is not None:
+                method.references = self._parseReferences(references)
+        except Exception as e:
+            result.setMessage(_('method updating failed: {}').format(e))
         
         try:
             if self.repository.deposit(method) > 0:
                 result.setSuccessful()
         except Exception as e:
-            result.setMessage(str(e))
+            result.setMessage(_('method updating failed: {}').format(e))
         
         return result
     

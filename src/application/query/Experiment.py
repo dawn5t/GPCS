@@ -295,7 +295,7 @@ class ExperimentQuery(BaseQuery):
                               [Measure.fromModel(Y) for Y in X.environment]) 
                    for X in experiment.getRecords()]
         return ExperimentView(True, ID = ID, name = experiment.name, 
-                              date = experiment.date, 
+                              date = str(experiment.date), 
                               author = experiment.author, 
                               globalEnvironment = globalEnvironment, 
                               methodID = experiment.methodID, 

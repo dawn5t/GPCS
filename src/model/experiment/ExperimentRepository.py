@@ -11,6 +11,7 @@ from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.filter.FilteredQuery import BaseFilteredQuery
 from infrastructure.filter.ValueFilter import CompoundValueFilter
 from infrastructure.reference.ReferenceCollection import ReferenceList
+from infrastructure.versioning.Datetime import Date
 from model.environment.EnvironmentCollectionFactory import \
     EnvironmentListFactory
 from model.environment.EnvironmentFactory import BaseEnvironmentFactory
@@ -127,7 +128,7 @@ class BaseExperimentRepository(BaseFilteredQuery):
                 matched = True
             else:
                 matched = filter.evaluate(self.filterNames, 
-                                          (item.ID, item.name, item.date, 
+                                          (item.ID, item.name, str(item.date), 
                                            item.author, len(item.records), 
                                            (X.gene.contextID 
                                             for X in item.records 
@@ -144,7 +145,7 @@ class BaseExperimentRepository(BaseFilteredQuery):
         
         return ExperimentsPreview([X.ID for X in matchedItems], 
                                   [X.name for X in matchedItems], 
-                                  [X.date for X in matchedItems], 
+                                  [str(X.date) for X in matchedItems], 
                                   [X.author for X in matchedItems], 
                                   [len(X.records) for X in matchedItems])
     
@@ -197,8 +198,9 @@ class BaseExperimentRepository(BaseFilteredQuery):
             
             if matched and basicfilter is not None:
                 matched &= basicfilter.evaluate(self.filterNames, 
-                                                (item.ID, item.name, item.date, 
-                                                 item.author, len(item.records), 
+                                                (item.ID, item.name, 
+                                                 str(item.date), item.author, 
+                                                 len(item.records), 
                                                  (X.gene.contextID 
                                                   for X in item.records 
                                                   if X.gene is not None), 
@@ -214,7 +216,7 @@ class BaseExperimentRepository(BaseFilteredQuery):
 
         return ExperimentsPreview([X.ID for X in matchedItems], 
                                   [X.name for X in matchedItems], 
-                                  [X.date for X in matchedItems], 
+                                  [str(X.date) for X in matchedItems], 
                                   [X.author for X in matchedItems], 
                                   [len(X.records) for X in matchedItems])
     
@@ -246,7 +248,8 @@ class BaseExperimentRepository(BaseFilteredQuery):
         metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
         metaInformation = metaFile.get(['name', 'date', 'author', 'methodID'])
         experiment = BaseExperiment(ID, name = metaInformation['name'], 
-                                    date = metaInformation['date'], 
+                                    date = 
+                                    Date.fromString(metaInformation['date']), 
                                     author = metaInformation['author'],
                                     methodID = 
                                     metaInformation.get('methodID','') or None)
@@ -313,7 +316,7 @@ class BaseExperimentRepository(BaseFilteredQuery):
         
         # Write the metadata
         metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
-        metaFile.put({'name': experiment.name, 'date': experiment.date, 
+        metaFile.put({'name': experiment.name, 'date': str(experiment.date), 
                       'author': experiment.author, 
                       'methodID': experiment.methodID or ''})
         

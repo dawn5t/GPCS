@@ -9,6 +9,7 @@ from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import TemplateDB
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from infrastructure.reference.ReferenceFactory import BaseReferenceFactory
+from infrastructure.versioning.Datetime import Date
 from model.template.Template import BaseTemplate
 from model.template.TemplateRepository import BaseTemplateRepository
 
@@ -200,6 +201,22 @@ class BaseRegistration:
         metadataEntries = self.metadata(formatName)
         return all((ID == X.ID for X in metadataEntries) 
                    for ID in metadata.keys())
+    
+    def _parseDate(self, dateString: str) -> Date:
+        """
+        Parse a date string into a date.
+
+        Parameters
+        ----------
+        dateString : str
+            A string representing a date.
+
+        Returns
+        -------
+        Date
+            A Date object representing the parsed date.
+        """
+        return Date.fromString(dateString)
     
     def parseReferences(self, referenceString: str) -> ReferenceList:
         """

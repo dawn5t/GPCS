@@ -5,8 +5,9 @@ Created on Sun Jan 11 10:41:10 2026
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
-from .Operation import BaseOperation
 from infrastructure.reference.ReferenceCollection import ReferenceList
+from infrastructure.versioning.Datetime import Date
+from .Operation import BaseOperation
 
 
 class BaseMethod:
@@ -14,7 +15,7 @@ class BaseMethod:
     The container class for experimental methods.
     """
     def __init__(self, ID: int, name: str, operation: BaseOperation, 
-                 date: str = '', author: str = '', 
+                 date: Date = None, author: str = '', 
                  references: ReferenceList = None):
         """
         Initialize a BaseMethod object.
@@ -28,9 +29,10 @@ class BaseMethod:
         operation : BaseOperation
             A BaseOperation object representing the operating steps required 
             by the method.
-        date : str, optional
-            The date of establishment of the method.
-            The default is an empty string.
+        date : Date or NoneType, optional
+            The date of establishment of the method, or NoneType if no known 
+            date.
+            The default is None.
         author : str, optional
             The author's name of the method. 
             The default is an empty string.
@@ -44,7 +46,7 @@ class BaseMethod:
         """
         self.ID = ID
         self.name = name
-        self.date = date
+        self.date = date or Date()
         self.author = author
         self.operation = operation
         self.references = references or ReferenceList()

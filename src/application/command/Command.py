@@ -8,6 +8,7 @@ Created on Mon Mar  2 19:07:24 2026
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.reference.ReferenceCollection import ReferenceList
 from infrastructure.reference.ReferenceFactory import BaseReferenceFactory
+from infrastructure.versioning.Datetime import Date
 from .Result import BaseCommandResult
 
 
@@ -217,6 +218,22 @@ class BaseCommand:
                     matchedMetadata[entry.argumentName] = value
                     break
         return matchedMetadata
+    
+    def _parseDate(self, dateString: str) -> Date:
+        """
+        Parse a date string into a date.
+
+        Parameters
+        ----------
+        dateString : str
+            A string representing a date.
+
+        Returns
+        -------
+        Date
+            A Date object representing the parsed date.
+        """
+        return Date.fromString(dateString)
     
     def _parseReferences(self, references: list[Reference]) -> ReferenceList:
         """

@@ -192,5 +192,5 @@ class MethodQuery(BaseQuery):
                       for X in method.operation.steps]
         references = self._resolveReferences(method.references)
         return MethodView(True, ID = ID, name = method.name, 
-                          date = method.date, author = method.author, 
+                          date = str(method.date), author = method.author, 
                           operations = operations, references = references)
