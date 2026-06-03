@@ -177,6 +177,7 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
             if any(X not in propertyNames for X in filterNames):
                 continue
             
+            propertyNames = list(propertyNames)
             propertyValues = [[Z.value.value.value 
                                for Y in item.functionality.models 
                                for Z in Y.getProperty(X).getAll()] 
