@@ -144,7 +144,7 @@ class TestBaseMethodRepository(unittest.TestCase):
         
         self.assertEqual(retrieved_method.ID, 1)
         self.assertEqual(retrieved_method.name, 'Retrieved_Method')
-        self.assertEqual(retrieved_method.date, '2026-02-01')
+        self.assertEqual(str(retrieved_method.date), '2026-02-01')
         self.assertEqual(retrieved_method.author, 'Author Name')
     
     def test_retrieve_by_id_with_operation(self):

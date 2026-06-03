@@ -8,6 +8,7 @@ Created on Wed Apr  8 11:41:01 2026
 
 import unittest
 from infrastructure.reference.ReferenceCollection import ReferenceList
+from infrastructure.versioning.Datetime import Date
 from model.environment.Environment import BaseEnvironment
 from model.quantity.Measure import BaseMeasure
 from model.experiment.Experiment import BaseExperiment
@@ -22,12 +23,13 @@ class TestBaseExperiment(unittest.TestCase):
     # Tests for BaseExperiment.__init__()
     def test_initialization_with_required_params(self):
         """Test creating an experiment with required parameters only."""
-        experiment = BaseExperiment(1, 'exp_name', '2026-04-09', 
+        date = Date.fromString('2026-04-09')
+        experiment = BaseExperiment(1, 'exp_name', date, 
                                     'author_name')
         
         self.assertEqual(experiment.ID, 1)
         self.assertEqual(experiment.name, 'exp_name')
-        self.assertEqual(experiment.date, '2026-04-09')
+        self.assertEqual(experiment.date, date)
         self.assertEqual(experiment.author, 'author_name')
         self.assertIsNone(experiment.methodID)
         self.assertIsInstance(experiment.globalEnvironment, BaseEnvironment)
@@ -42,6 +44,7 @@ class TestBaseExperiment(unittest.TestCase):
                                     env, 100, refs)
         
         self.assertEqual(experiment.ID, 2)
+        self.assertEqual(str(experiment.date), '1970-01-01')
         self.assertEqual(experiment.globalEnvironment, env)
         self.assertEqual(experiment.methodID, 100)
         self.assertEqual(experiment.references, refs)

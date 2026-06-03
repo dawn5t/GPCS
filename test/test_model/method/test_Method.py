@@ -8,6 +8,7 @@ Created on Wed Apr  8 11:49:40 2026
 
 import unittest
 from infrastructure.reference.ReferenceCollection import ReferenceList
+from infrastructure.versioning.Datetime import Date
 from model.method.Method import BaseMethod
 from model.method.Operation import BaseOperation, BaseOperatingStep
 
@@ -48,7 +49,7 @@ class TestBaseMethod(unittest.TestCase):
         
         self.assertEqual(method.ID, 1)
         self.assertEqual(method.name, 'Basic_Method')
-        self.assertEqual(method.date, '')
+        self.assertEqual(str(method.date), '1970-01-01')
         self.assertEqual(method.author, '')
         self.assertEqual(method.operation, operation)
         self.assertIsInstance(method.references, ReferenceList)
@@ -58,11 +59,12 @@ class TestBaseMethod(unittest.TestCase):
         """Test creating a method with all parameters."""
         operation = self._create_complex_operation()
         refs = ReferenceList(['ref1', 'ref2'])
+        date = Date.fromString('2026-01-15')
         method = BaseMethod(2, 'Complete_Method', operation, 
-                           '2026-01-15', 'Dr. Smith', refs)
+                            date, 'Dr. Smith', refs)
         
         self.assertEqual(method.ID, 2)
-        self.assertEqual(method.date, '2026-01-15')
+        self.assertEqual(method.date, date)
         self.assertEqual(method.author, 'Dr. Smith')
         self.assertEqual(len(method.operation.steps), 3)
         self.assertEqual(method.references, refs)
@@ -109,8 +111,10 @@ class TestBaseMethod(unittest.TestCase):
         op1 = self._create_simple_operation()
         op2 = self._create_simple_operation()
         
-        method1 = BaseMethod(1, 'Name', op1, '2026-01-01')
-        method2 = BaseMethod(1, 'Name', op2, '2026-01-02')
+        date1 = Date.fromString('2026-01-01')
+        date2 = Date.fromString('2026-01-02')
+        method1 = BaseMethod(1, 'Name', op1, date1)
+        method2 = BaseMethod(1, 'Name', op2, date2)
         
         self.assertNotEqual(method1, method2)
     

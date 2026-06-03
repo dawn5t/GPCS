@@ -168,7 +168,7 @@ class TestBaseExperimentRepository(unittest.TestCase):
         self.assertIsNotNone(retrieved)
         self.assertEqual(retrieved.ID, ID)
         self.assertEqual(retrieved.name, 'Test_Exp')
-        self.assertEqual(retrieved.date, '2026-01-15')
+        self.assertEqual(str(retrieved.date), '2026-01-15')
         self.assertEqual(retrieved.author, 'John Doe')
     
     def test_deposit_and_retrieve_experiment_with_records(self):
