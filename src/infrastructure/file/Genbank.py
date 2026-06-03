@@ -59,6 +59,27 @@ class GenbankFile(SequenceFile):
         return results
     
     @staticmethod
+    def regularizeQualifierValue(value: str) -> str:
+        """
+        Regularize a qualifier value with following operations:
+            - Remove wrapping quotes
+            - Remove leading and trailing white spaces
+
+        Parameters
+        ----------
+        value : str
+            A value of a qualifier.
+
+        Returns
+        -------
+        str
+            The regularized qualifier value.
+        """
+        if value[0] == value[-1] == '"':
+            value = value[1 : -1]
+        return value.strip()
+    
+    @staticmethod
     def getFeatureFromRaw(feature: Bio.GenBank.Record.Feature, 
                           sequence: str) -> SequenceFeature:
         """
@@ -87,11 +108,14 @@ class GenbankFile(SequenceFile):
         direction = '-' if locationRanges[0].complement else '+', 
         sequence = GenbankFile.extractSequenceByLocations(sequence, 
                                                           locationRanges)
-        qualifiers = {X.key[1 : -1]: 
-                      QualifierValue(X.value[1 : -1] 
-                                     if X.value[0] == X.value[-1] == '"' 
-                                     else X.value) 
-                      for X in feature.qualifiers}
+        qualifierKeys = set(X.key for X in feature.qualifiers)
+        qualifierValues = [[GenbankFile.regularizeQualifierValue(Y.value) 
+                            for Y in feature.qualifiers if Y.key == X] 
+                           for X in qualifierKeys]
+        qualifiers = {X[1 : -1]: 
+                      QualifierValue(value = Y[0] if len(Y) == 1 else '', 
+                                     values = Y if len(Y) > 0 else None) 
+                      for X, Y in zip(qualifierKeys, qualifierValues)}
         return SequenceFeature(feature.key, locationRanges, direction, 
                                sequence, qualifiers)
     
