@@ -83,7 +83,9 @@ class DatabaseReferenceResolver(BaseReferenceResolver):
                                      reference.namespace, reference.ID)
         if isinstance(reference, DatabaseReference) and \
            reference.database in self.config.baseUrlMap:
-            return '{}/{}/{}'.format(self.config.baseUrlMap[reference.
-                                                            database], 
-                                     reference.namespace, reference.ID)
+            return '{}/{}'.format(self.config.baseUrlMap[reference.database], 
+                                  '{}/{}'.format(reference.namespace, 
+                                                 reference.ID) 
+                                  if len(reference.namespace) > 0 
+                                  else reference.ID)
         return super().resolveURL(reference)
