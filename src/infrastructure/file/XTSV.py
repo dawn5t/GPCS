@@ -252,21 +252,21 @@ class XtsvFile:
         if value in noneValues:
             return XtsvCell(None)
         if not detectNumeral:
-            return XtsvCell(value.strip(), raw = value)
+            return XtsvCell(value, raw = value)
         if not parseUnit:
-            return XtsvCell(XtsvFile.detectNumeral(value.strip()), raw = value)
+            return XtsvCell(XtsvFile.detectNumeral(value), raw = value)
         
         nonNumericPosition = next(iter(i for i, X in enumerate(value) 
                                        if not (X.isdecimal() or 
-                                               i == 0 and 
-                                               X in ('.', '+', '-') or 
-                                               i > 0 and 
-                                               X in ('.','e','E','+','-'))), 
+                                               i + 1 < len(value) and 
+                                               value[i + 1].isdecimal() and 
+                                               (X in ('.', '+', '-') or 
+                                                i > 0 and X in ('e','E')))), 
                                   None)
         if nonNumericPosition is None or nonNumericPosition == 0:
-            return XtsvCell(XtsvFile.detectNumeral(value.strip()), raw = value)
+            return XtsvCell(XtsvFile.detectNumeral(value), raw = value)
         return XtsvCell(XtsvFile.detectNumeral(value[:nonNumericPosition]), 
-                        unit = value[nonNumericPosition:].strip(), raw = value)
+                        unit = value[nonNumericPosition:], raw = value)
     
     def parse(self, detectNumerals: bool = True, rowNames: bool = True, 
               unit: bool = True) -> list[XtsvSection]:
@@ -303,9 +303,11 @@ class XtsvFile:
                 if len(line) == 0:
                     break
                 
-                # Get values in non-empty cells
-                cells = [X.strip() for X in line.split('\t')]
-                cells = [X for X in cells if len(X) > 0]
+                # Get the value in each cell
+                # Igore trailing empty cells at each row
+                cells = [X.strip() for X in line.split(self.delimiter)]
+                cells = cells[:next(iter(i for i in range(len(cells)-1, -1, -1)
+                                         if len(cells[i]) > 0), -1) + 1]
                 if len(cells) == 0:
                     if table is not None:
                         # The end of a table

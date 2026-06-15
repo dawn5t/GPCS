@@ -189,6 +189,8 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
         for i, table in enumerate(targetTables):
             cells = [Y for X in table.values for Y in X]
             for j, cell in enumerate(cells):
+                if cell.value == '':
+                    continue
                 measure = BaseMeasure(table.name, cell.value, 
                                       '' if cell.unit is None else cell.unit) 
                 measurementID = '{}_{}'.format(sampleIDs[j], i + 1)
