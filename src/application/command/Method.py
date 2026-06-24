@@ -72,7 +72,7 @@ class MethodCommand(BaseCommand):
             if metadataEntry.argumentName == 'name':
                 metadataEntry.defaultValue = method.name
             elif metadataEntry.argumentName == 'date':
-                metadataEntry.defaultValue = method.date
+                metadataEntry.defaultValue = str(method.date)
             elif metadataEntry.argumentName == 'author':
                 metadataEntry.defaultValue = method.author
         return metadata
