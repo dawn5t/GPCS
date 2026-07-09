@@ -123,7 +123,9 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
             if recordID in contextMap and contextMap[recordID] is not None:
                 partIDs = partsMap.get(recordID, set())
                 measurement.gene = BaseGene(contextMap[recordID], partIDs)
-            measurement.environment = BaseEnvironment(conditionMap[recordID])
+            if recordID in conditionMap:
+                measurement.environment = \
+                    BaseEnvironment(conditionMap[recordID])
         
         return measurements
     
@@ -236,6 +238,8 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
             if sampleID in contextMap:
                 partIDs = partsMap.get(sampleID, set())
                 measurement.gene = BaseGene(contextMap[sampleID], partIDs)
-            measurement.environment = BaseEnvironment(conditionMap[sampleID])
+            if sampleID in conditionMap:
+                measurement.environment = \
+                    BaseEnvironment(conditionMap[sampleID])
         
         return measurements
