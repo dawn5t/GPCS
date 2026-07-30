@@ -316,33 +316,43 @@ class PartQuery(BaseQuery):
         """
         Overrides BaseQuery.viewDetail().
         """
+        result = PartView()
+        if not self.repository.exists(ID):
+            result.setItemNotFound(ID, 'Part')
+            return result
+        
         part = self.repository.retrieveByID(ID)
-        properties = [PartPropertyView(collection.name, 
-                                       property = 
-                                       Measure.fromModel(property.value), 
-                                       environment = 
-                                       [Measure.fromModel(X) 
-                                        for X in environment.conditions], 
-                                       referenceID = property.referenceID 
-                                       if isinstance(property,RelativeProperty)
-                                       else None, 
-                                       calibrationID = property.calibrationID) 
-                      for model in part.functionality.models 
-                      for collection in model.getAllProperties() 
-                      for environment, properties in collection.items() 
-                      for property in properties]
-        sequence = PartSequenceView(str(part.sequence), part.sequence.start, 
-                                    part.sequence.insertStart, 
-                                    len(part.sequence) 
-                                    if part.sequence.insertStop is None 
-                                    else part.sequence.insertStop, 
-                                    [PartRegion(X.start, X.stop, X.text) 
-                                     for X in part.sequence.regions])
-        references = self._resolveReferences(part.references)
-        return PartView(True, ID = ID, name = part.name, note = part.note, 
-                        functionality = part.functionality.name, 
-                        sequence = sequence, properties = properties, 
-                        references = references)
+        result.ID = ID
+        result.name = part.name
+        result.note = part.note
+        result.functionality = part.functionality.name
+        result.properties = [PartPropertyView(collection.name, 
+                                        property = 
+                                        Measure.fromModel(prop.value), 
+                                        environment = 
+                                        [Measure.fromModel(X) 
+                                         for X in environment.conditions], 
+                                        referenceID = prop.referenceID 
+                                        if isinstance(prop,RelativeProperty)
+                                        else None, 
+                                        calibrationID = prop.calibrationID) 
+                             for model in part.functionality.models 
+                             for collection in model.getAllProperties() 
+                             for environment, props in collection.items() 
+                             for prop in props]
+        result.sequence = \
+            PartSequenceView(str(part.sequence), 
+                             start = part.sequence.start, 
+                             insertStart = part.sequence.insertStart, 
+                             insertStop = len(part.sequence) 
+                                          if part.sequence.insertStop is None 
+                                          else part.sequence.insertStop, 
+                             regions = [PartRegion(X.start, X.stop, X.text)
+                                        for X in part.sequence.regions])
+        result.references = self._resolveReferences(part.references)
+        
+        result.setSuccessful()
+        return result
     
     def viewProperties(self, ID: int) -> list[str]:
         """

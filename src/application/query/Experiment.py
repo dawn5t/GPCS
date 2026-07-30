@@ -286,22 +286,32 @@ class ExperimentQuery(BaseQuery):
         """
         Overrides BaseQuery.viewDetail().
         """
+        result = ExperimentView()
+        if not self.repository.exists(ID):
+            result.setItemNotFound(ID, 'Experiment')
+            return result
+        
         experiment = self.repository.retrieveByID(ID)
-        globalEnvironment = [Measure.fromModel(X) 
-                             for X in experiment.globalEnvironment]
-        records = [RecordView(X.ID, Measure.fromModel(X.result), X.sampleID, 
-                              None if X.gene is None else X.gene.contextID, 
-                              [] if X.gene is None else sorted(X.gene.partIDs),
-                              [Measure.fromModel(Y) for Y in X.environment]) 
-                   for X in experiment.getRecords()]
-        return ExperimentView(True, ID = ID, name = experiment.name, 
-                              date = str(experiment.date), 
-                              author = experiment.author, 
-                              globalEnvironment = globalEnvironment, 
-                              methodID = experiment.methodID, 
-                              records = records, 
-                              references = 
-                              self._resolveReferences(experiment.references))
+        result.ID = ID
+        result.name = experiment.name
+        result.date = str(experiment.date)
+        result.author = experiment.author
+        result.globalEnvironment = [Measure.fromModel(X) 
+                                     for X in experiment.globalEnvironment]
+        result.records = [RecordView(X.ID, Measure.fromModel(X.result), 
+                                     sampleID = X.sampleID, 
+                                     contextID = None if X.gene is None 
+                                                 else X.gene.contextID, 
+                                     partIDs = [] if X.gene is None 
+                                               else sorted(X.gene.partIDs),
+                                     environment = [Measure.fromModel(Y) 
+                                                    for Y in X.environment]) 
+                          for X in experiment.getRecords()]
+        result.methodID = experiment.methodID
+        result.references = self._resolveReferences(experiment.references)
+        
+        result.setSuccessful()
+        return result
     
     def viewMeasures(self, ID: int) -> list[str]:
         """

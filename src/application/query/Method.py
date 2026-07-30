@@ -180,17 +180,21 @@ class MethodQuery(BaseQuery):
     
     def viewDetail(self, ID: int) -> MethodView:
         """
-        View an experimental dataset in the database.
-
-        Returns
-        -------
-        MethodView
-            A MethodView representing a view of the specified context.
+        Overrides BaseQuery.viewDetail().
         """
+        result = MethodView()
+        if not self.repository.exists(ID):
+            result.setItemNotFound(ID, 'Method')
+            return result
+        
         method = self.repository.retrieveByID(ID)
-        operations = [OperatingStepView(X.name, X.description) 
-                      for X in method.operation.steps]
-        references = self._resolveReferences(method.references)
-        return MethodView(True, ID = ID, name = method.name, 
-                          date = str(method.date), author = method.author, 
-                          operations = operations, references = references)
+        result.ID = ID
+        result.name = method.name
+        result.date = str(method.date)
+        result.author = method.author
+        result.operations = [OperatingStepView(X.name, X.description) 
+                             for X in method.operation.steps]
+        result.references = self._resolveReferences(method.references)
+        
+        result.setSuccessful()
+        return result

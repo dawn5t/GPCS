@@ -221,11 +221,20 @@ class CalibrationQuery(BaseQuery):
         CalibrationView
             A CalibrationView representing a view of the specified calibration.
         """
+        result = CalibrationView()
+        if not self.repository.exists(ID):
+            result.setItemNotFound(ID, 'Calibration')
+            return result
+        
         calibration = self.repository.retrieveByID(ID)
-        return CalibrationView(True, ID = ID, name = calibration.name, 
-                               date = calibration.date, 
-                               author = calibration.author, 
-                               calibrationType = calibration.calibrationType, 
-                               partIDs = calibration.partIDs, 
-                               contextIDs = calibration.contextIDs, 
-                               experimentIDs = calibration.experimentIDs)
+        result.ID = ID
+        result.name = calibration.name
+        result.date = calibration.date
+        result.author = calibration.author
+        result.calibrationType = calibration.calibrationType
+        result.partIDs = calibration.partIDs
+        result.contextIDs = calibration.contextIDs
+        result.experimentIDs = calibration.experimentIDs
+        
+        result.setSuccessful()
+        return result

@@ -223,11 +223,19 @@ class ContextQuery(BaseQuery):
         """
         Overrides BaseQuery.viewDetail().
         """
+        result = ContextView()
+        if not self.repository.exists(ID):
+            result.setItemNotFound(ID, 'Context')
+            return result
+        
         context = self.repository.retrieveByID(ID)
-        return ContextView(True, ID = ID, name = context.name, 
-                           contextType = context.contextType, 
-                           host = context.host, 
-                           unit = None if context.unit is None 
-                                  else self._getUnit(context.unit), 
-                           references = 
-                           self._resolveReferences(context.references))
+        result.ID = ID
+        result.name = context.name
+        result.contextType = context.contextType
+        result.host = context.host
+        if context.unit is not None:
+            result.unit = self._getUnit(context.unit)
+        result.references = self._resolveReferences(context.references)
+        
+        result.setSuccessful()
+        return result
