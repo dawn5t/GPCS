@@ -113,6 +113,8 @@ class TabularMeasurementFactory(BaseMeasurementFactory):
         if partIdColumns is not None:
             for column in partIdColumns:
                 for i, value in enumerate(column):
+                    if value is None:
+                        continue
                     if recordIDs[i] not in partsMap:
                         partsMap[recordIDs[i]] = set()
                     partsMap[recordIDs[i]].add(value)
