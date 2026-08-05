@@ -13,7 +13,8 @@ from model.environment.Environment import BaseEnvironment
 from model.quantity.Measure import BaseMeasure
 from .Experiment import BaseExperiment
 from .ExperimentException import \
-    ContextNamesNotFoundException, PartNamesNotFoundException
+    ContextIdsNotFoundException, ContextNamesNotFoundException, \
+    PartIdsNotFoundException, PartNamesNotFoundException
 from .Measurement import BaseMeasurement
 from .TabularMeasurementFactory import TabularMeasurementFactory
 
@@ -93,6 +94,12 @@ class BaseExperimentFactory:
                     nonexistentNames.add(name)
             if len(nonexistentNames) > 0:
                 raise ContextNamesNotFoundException(nonexistentNames)
+        else:
+            invalidIDs = [X.gene.contextID for X in measurements 
+                          if X.gene is not None and 
+                             type(X.gene.contextID) is not int]
+            if len(invalidIDs) > 0:
+                raise ContextIdsNotFoundException(invalidIDs)
         
         # Check for the validity of associated parts
         if self.partMapper:
@@ -111,6 +118,13 @@ class BaseExperimentFactory:
                     record.gene.partIDs = {X[0] for X in matchedIDs}
             if len(nonexistentNames) > 0:
                 raise PartNamesNotFoundException(nonexistentNames)
+        else:
+            for record in measurements:
+                if record.gene is not None:
+                    invalidIDs = [X for X in record.gene.partIDs 
+                                  if X is not None and type(X) is not int]
+                    if len(invalidIDs) > 0:
+                        raise PartIdsNotFoundException(invalidIDs)
         
         return measurements
     
