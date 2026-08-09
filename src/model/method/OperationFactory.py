@@ -12,6 +12,7 @@ class BaseOperationFactory:
     """
     The base class of factories for BaseOperation.
     """
+    @staticmethod
     def createFromFile(dataFilename: str) -> BaseOperation:
         """
         Create a BaseOperation object from a data file.
@@ -42,13 +43,16 @@ class BaseOperationFactory:
                     break
                 fields = line.split('.')
                 if fields[0].isdigit():
-                    name = fields[1].strip()
+                    name = \
+                        BaseOperationFactory.unserializeText(fields[1]).strip()
                     description = ''
                     while True:
                         line = dataFile.readline()
                         if len(line.strip()) == 0:
                             break
                         description += line
+                    description = \
+                        BaseOperationFactory.unserializeText(description)
                     steps.append(BaseOperatingStep(name, description))
             
             return BaseOperation(steps)
@@ -72,6 +76,44 @@ class BaseOperationFactory:
         dataFile = open(dataFilename, 'w')
         dataFile.write('## Steps\n')
         dataFile.write('\n'.join('{}. {}\n{}\n'.
-                                 format(i + 1, X.name, X.description) 
+                                 format(i + 1, 
+                                        BaseOperationFactory.
+                                        serializeText(X.name), 
+                                        BaseOperationFactory.
+                                        serializeText(X.description)) 
                                  for i, X in enumerate(operation.steps)))
         dataFile.close()
+    
+    @staticmethod
+    def serializeText(text: str) -> str:
+        """
+        Serialize a text string into a string.
+
+        Parameters
+        ----------
+        text : str
+            A string to serialize.
+
+        Returns
+        -------
+        str
+            A serialized string.
+        """
+        return text.replace('\n', '\\n')
+    
+    @staticmethod
+    def unserializeText(value: str) -> str:
+        """
+        Unserialize a string into a text string.
+
+        Parameters
+        ----------
+        value : str
+            A string to unserialize.
+
+        Returns
+        -------
+        str
+            An unserialized string.
+        """
+        return value.replace('\\n', '\n')
