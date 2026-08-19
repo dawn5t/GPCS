@@ -123,31 +123,29 @@ class BaseExperimentRepository(BaseFilteredQuery):
         matchedCount = 0
         matchedItems = []
         while len(matchedItems) < size and currentIndex < len(IDs):
-            item = self.retrieveByID(IDs[currentIndex])
+            ID = IDs[currentIndex]
+            metadata = self.database.metadata(ID)
             if filter is None:
                 matched = True
             else:
                 matched = filter.evaluate(self.filterNames, 
-                                          (item.ID, item.name, str(item.date), 
-                                           item.author, len(item.records), 
-                                           (X.gene.contextID 
-                                            for X in item.records 
-                                            if X.gene is not None), 
-                                           (Y 
-                                            for X in item.records 
-                                            if X.gene is not None
-                                            for Y in X.gene.partIDs)))
+                                          (ID, metadata['name'], 
+                                           metadata['date'],metadata['author'],
+                                           metadata['recordCount'], 
+                                           metadata['contextIDs'], 
+                                           metadata['partIDs']))
             if matched:
                 if matchedCount >= startIndex:
-                    matchedItems.append(item)
+                    metadata['ID'] = ID
+                    matchedItems.append(metadata)
                 matchedCount += 1
             currentIndex += 1
         
-        return ExperimentsPreview([X.ID for X in matchedItems], 
-                                  [X.name for X in matchedItems], 
-                                  [str(X.date) for X in matchedItems], 
-                                  [X.author for X in matchedItems], 
-                                  [len(X.records) for X in matchedItems])
+        return ExperimentsPreview([X['ID'] for X in matchedItems], 
+                                  [X['name'] for X in matchedItems], 
+                                  [X['date'] for X in matchedItems], 
+                                  [X['author'] for X in matchedItems], 
+                                  [X['recordCount'] for X in matchedItems])
     
     def previewByEnvironment(self, environmentFilter: CompoundValueFilter, 
                              basicfilter: CompoundValueFilter = None, 
@@ -315,10 +313,11 @@ class BaseExperimentRepository(BaseFilteredQuery):
             os.mkdir(dataDir)
         
         # Write the metadata
+        metadata = {'name': experiment.name, 'date': str(experiment.date), 
+                    'author': experiment.author, 
+                    'methodID': experiment.methodID or ''}
         metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
-        metaFile.put({'name': experiment.name, 'date': str(experiment.date), 
-                      'author': experiment.author, 
-                      'methodID': experiment.methodID or ''})
+        metaFile.put(metadata)
         
         # Write the meaurement results
         resultFilename = os.path.join(dataDir, self.resultFilename)
@@ -352,6 +351,16 @@ class BaseExperimentRepository(BaseFilteredQuery):
         with open(referenceFilename, 'w') as referenceFile:
             referenceFile.write(experiment.references.toJSON())
         
+        # Update the database index
+        metadata['recordCount'] = len(experiment.records)
+        metadata['contextIDs'] = [X.gene.contextID for X in experiment.records 
+                                  if X.gene is not None]
+        metadata['partIDs'] = [Y 
+                               for X in experiment.records 
+                               if X.gene is not None
+                               for Y in X.gene.partIDs]
+        self.database.setMetadata(ID, metadata)
+        
         return ID
     
     def discard(self, ID: int):
@@ -384,3 +393,33 @@ class BaseExperimentRepository(BaseFilteredQuery):
             if os.path.isfile(filename):
                 os.remove(filename)
         os.rmdir(dataDir)
+        
+        # Update the database index
+        self.database.deleteMetadata(ID)
+    
+    def rebuildIndex(self):
+        """
+        Rebuild the index of the database.
+
+        Returns
+        -------
+        None.
+        """
+        self.database.clearMetadata()
+        for ID in self.database.idList():
+            item = self.retrieveByID(ID)
+            metadata = {
+                'name': item.name, 
+                'date': str(item.date), 
+                'author': item.author, 
+                'methodID': item.methodID, 
+                'recordCount': len(item.records), 
+                'contextIDs': 
+                    list(set(X.gene.contextID 
+                             for X in item.records if X.gene is not None)),
+                'partIDs': 
+                    list(set(Y 
+                             for X in item.records if X.gene is not None
+                             for Y in X.gene.partIDs))
+            }
+            self.database.setMetadata(ID, metadata)

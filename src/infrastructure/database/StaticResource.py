@@ -9,6 +9,7 @@ import os
 import datetime
 from infrastructure.config.Database import BaseDatabaseConfig
 from infrastructure.versioning.Datetime import DatetimeVersioning
+from .StaticIndex import BaseStaticIndex
 
 
 class BaseStaticResource:
@@ -156,6 +157,64 @@ class ExperimentDB(BaseStaticResource):
     """
     def __init__(self, config = BaseDatabaseConfig()):
         super().__init__(config, 'experiment')
+        self.index = BaseStaticIndex(self.path)
+    
+    def metadata(self, ID: int) -> dict[str, object]:
+        """
+        Get the metadata of an experiment.
+
+        Parameters
+        ----------
+        ID : int
+            The identity of an experiment.
+
+        Returns
+        -------
+        dict[str, object]
+            A dictionary with strings as keys pointing to objects as 
+            metadata values.
+        """
+        return self.index.metadata(ID)
+    
+    def clearMetadata(self):
+        """
+        Clear the metadata of all experiments.
+
+        Returns
+        -------
+        None.
+        """
+        self.index.clear()
+    
+    def deleteMetadata(self, ID: int):
+        """
+        Delete the metadata of an experiment of given ID.
+
+        Parameters
+        ----------
+        ID : int
+            The ID of the experiment whose metadata is to delete.
+
+        Returns
+        -------
+        None
+        """
+        self.index.delete(ID)
+    
+    def setMetadata(self, ID: int, metadata: dict[str, object]):
+        """
+        Set the metadata to an experiment of given ID.
+
+        Parameters
+        ----------
+        ID : int
+            The ID of the experiment whose metadata is to change.
+
+        Returns
+        -------
+        None
+        """
+        self.index.add(ID, metadata)
 
 class MethodDB(BaseStaticResource):
     """
