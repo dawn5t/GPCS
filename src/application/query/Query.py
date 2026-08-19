@@ -127,7 +127,7 @@ class BaseQuery:
         """
         referenceResolver = DatabaseReferenceResolver(self.config.
                                                       referenceOption)
-        return [Reference(X.referenceType, X.ID, namespace = X.getNamespace(), 
+        return [Reference(X.referenceType, X.ID, namespace = X.namespace, 
                           database = X.database 
                                      if isinstance(X, DatabaseReference) 
                                      else '',

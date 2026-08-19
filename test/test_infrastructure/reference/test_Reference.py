@@ -184,22 +184,6 @@ class TestLinkReference(unittest.TestCase):
         self.assertEqual(ref.namespace, 'http://example.com/')
         self.assertEqual(ref.referenceType, 'link')
     
-    def test_get_namespace(self):
-        """Test extracting namespace from URL."""
-        ref = LinkReference('file.txt', 'https://www.example.com/path/')
-        
-        result = ref.getNamespace()
-        
-        self.assertEqual(result, 'www.example.com/path')
-    
-    def test_get_namespace_with_trailing_slashes(self):
-        """Test extracting namespace with trailing slashes."""
-        ref = LinkReference('', 'http://example.com///')
-        
-        result = ref.getNamespace()
-        
-        self.assertEqual(result, 'example.com')
-    
     def test_get_url(self):
         """Test generating URL from namespace and ID."""
         ref = LinkReference('search.php', 'https://google.com/')

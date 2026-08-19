@@ -198,7 +198,7 @@ class LinkReferenceParser(StringReferenceParser):
         elif '\\' in path:
             delimiterIndex = path.rindex('\\')
         elif ':' in path:
-            delimiterIndex = path.rindex('\\')
+            delimiterIndex = path.rindex(':')
         else:
             return LinkReference(path, prefix)
         return LinkReference(path[delimiterIndex + 1:], 

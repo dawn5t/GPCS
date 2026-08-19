@@ -108,17 +108,6 @@ class BaseReference:
             A JSON string containing the class data.
         """
         return json.dumps(self.toDict())
-    
-    def getNamespace(self) -> str:
-        """
-        Get a string representation of the namespace.
-
-        Returns
-        -------
-        str
-            A string representing the namespace.
-        """
-        return self.namespace
 
 class LinkReference(BaseReference):
     """
@@ -146,21 +135,6 @@ class LinkReference(BaseReference):
         None.
         """
         super().__init__(ID, namespace, referenceType)
-    
-    def getNamespace(self) -> str:
-        """
-        Overrides BaseReference.getNamespace().
-        """
-        namespace = self.namespace.replace('https://', '')\
-                                  .replace('http://', '')\
-                                  .replace('ftp://', '')
-        trailingIndex = len(namespace) - 1
-        while trailingIndex >= 0 and namespace[trailingIndex] in ('/\\:'):
-            trailingIndex -= 1
-        
-        if trailingIndex >= 0:
-            return namespace[:trailingIndex + 1]
-        return ''
     
     def getURL(self) -> str:
         """
