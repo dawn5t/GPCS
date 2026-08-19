@@ -64,7 +64,7 @@ class BaseStaticResource:
         int
             Total number of entities in the database.
         """
-        return len(os.listdir(self.path))
+        return sum(X.isdigit() for X in os.listdir(self.path))
         
     def idList(self) -> list[int]:
         """
