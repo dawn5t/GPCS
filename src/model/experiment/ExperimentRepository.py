@@ -353,12 +353,13 @@ class BaseExperimentRepository(BaseFilteredQuery):
         
         # Update the database index
         metadata['recordCount'] = len(experiment.records)
-        metadata['contextIDs'] = [X.gene.contextID for X in experiment.records 
-                                  if X.gene is not None]
-        metadata['partIDs'] = [Y 
-                               for X in experiment.records 
-                               if X.gene is not None
-                               for Y in X.gene.partIDs]
+        metadata['contextIDs'] = list(set(X.gene.contextID 
+                                          for X in experiment.records 
+                                          if X.gene is not None))
+        metadata['partIDs'] = list(set(Y 
+                                       for X in experiment.records 
+                                       if X.gene is not None
+                                       for Y in X.gene.partIDs))
         self.database.setMetadata(ID, metadata)
         
         return ID
