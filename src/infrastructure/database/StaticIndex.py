@@ -369,7 +369,7 @@ class BaseStaticIndex:
         """
         values = [X.replace('\\t', '\t') for X in string.split('\t')]
         return [BaseStaticIndex.unserializeArray(X) 
-                if len(X) > 2 and X[0] == '[' and X[-1] == ']' 
+                if len(X) >= 2 and X[0] == '[' and X[-1] == ']' 
                 else BaseStaticIndex.unserializePrimitive(X) 
                 for X in values]
     
