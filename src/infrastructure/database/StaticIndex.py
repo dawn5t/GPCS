@@ -463,6 +463,7 @@ class BaseStaticIndex:
                 metadataFile.seek(0)
                 metadataFile.write('ID\t{}\n'.format('\t'.join(newKeys)))
                 metadataFile.writelines(entries)
+                metadataFile.truncate()
         self.idList.add(ID)
     
     def clear(self):
