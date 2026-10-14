@@ -6,6 +6,7 @@ Created on Fri Jul 18 22:00:14 2025
 """
 
 import os
+from infrastructure.relationship.Index import relationshipMutation
 from infrastructure.database.StaticResource import ExperimentDB
 from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.filter.FilteredQuery import BaseFilteredQuery
@@ -118,35 +119,30 @@ class BaseExperimentRepository(BaseFilteredQuery):
             An ExperimentsPreview object holding the meta-information about 
             the specified subset of datasets.
         """
-        IDs = self.database.idList()
-        currentIndex = 0
-        matchedCount = 0
         matchedItems = []
-        while len(matchedItems) < size and currentIndex < len(IDs):
-            ID = IDs[currentIndex]
+        matchedCount = 0
+        for ID in self.database.idList():
+            if filter is None and not startIndex <= matchedCount < startIndex + size:
+                matchedCount += 1
+                continue
             metadata = self.database.metadata(ID)
-            if filter is None:
-                matched = True
-            else:
-                matched = filter.evaluate(self.filterNames, 
-                                          (ID, metadata['name'], 
-                                           metadata['date'],metadata['author'],
-                                           metadata['recordCount'], 
-                                           metadata['contextIDs'], 
-                                           metadata['partIDs']))
+            matched = filter is None or filter.matchAny(
+                self.filterNames,
+                ([ID], [metadata['name']], [metadata['date']],
+                 [metadata['author']], [metadata['recordCount']],
+                 list(metadata['contextIDs']), list(metadata['partIDs'])))
             if matched:
-                if matchedCount >= startIndex:
+                if startIndex <= matchedCount < startIndex + size:
                     metadata['ID'] = ID
                     matchedItems.append(metadata)
                 matchedCount += 1
-            currentIndex += 1
-        
-        return ExperimentsPreview([X['ID'] for X in matchedItems], 
-                                  [X['name'] for X in matchedItems], 
-                                  [X['date'] for X in matchedItems], 
-                                  [X['author'] for X in matchedItems], 
-                                  [X['recordCount'] for X in matchedItems])
-    
+        return ExperimentsPreview([X['ID'] for X in matchedItems],
+                                  [X['name'] for X in matchedItems],
+                                  [X['date'] for X in matchedItems],
+                                  [X['author'] for X in matchedItems],
+                                  [X['recordCount'] for X in matchedItems],
+                                  totalCount=matchedCount)
+
     def previewByEnvironment(self, environmentFilter: CompoundValueFilter, 
                              basicfilter: CompoundValueFilter = None, 
                              startIndex: int = 0, size: int = 100) \
@@ -288,6 +284,7 @@ class BaseExperimentRepository(BaseFilteredQuery):
         
         return experiment
     
+    @relationshipMutation
     def deposit(self, experiment: BaseExperiment) -> int:
         """
         Deposit a genetic part into the database
@@ -364,6 +361,7 @@ class BaseExperimentRepository(BaseFilteredQuery):
         
         return ID
     
+    @relationshipMutation
     def discard(self, ID: int):
         """
         Remove a BaseExperiment from database.

@@ -6,6 +6,7 @@ Created on Mon Jan 26 10:36:35 2026
 """
 
 import os
+from infrastructure.relationship.Index import relationshipMutation
 from infrastructure.database.StaticResource import MethodDB
 from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.filter.FilteredQuery import BaseFilteredQuery
@@ -171,6 +172,7 @@ class BaseMethodRepository(BaseFilteredQuery):
                           author = metaInformation['author'], 
                           references = references)
     
+    @relationshipMutation
     def deposit(self, method: BaseMethod) -> int:
         """
         Deposit a genetic part into the database
@@ -211,6 +213,7 @@ class BaseMethodRepository(BaseFilteredQuery):
         
         return ID
     
+    @relationshipMutation
     def discard(self, ID: int):
         """
         Remove a BaseMethod from database.

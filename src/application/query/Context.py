@@ -212,9 +212,11 @@ class ContextQuery(BaseQuery):
         preview = self.repository.preview(filters, pagination.start(),
                                           pagination.size)
         
-        paginationResult = \
-            PaginationResult.fromOptionAndResult(pagination, preview.IDs, 
-                                                 self.repository.count())
+        totalCount = preview.totalCount
+        paginationResult = PaginationResult(
+            pageCount=(totalCount + pagination.size - 1) // pagination.size,
+            pageIndex=pagination.index, itemCount=totalCount,
+            start=pagination.start(), stop=pagination.start() + len(preview.IDs))
         return ContextsView(True, pagination = paginationResult, 
                             IDs = preview.IDs, names = preview.names,  
                             types = preview.types, hosts = preview.hosts)

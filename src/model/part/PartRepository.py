@@ -6,6 +6,7 @@ Created on Fri Jul 18 22:16:25 2025
 """
 
 import os
+from infrastructure.relationship.Index import relationshipMutation
 from infrastructure.database.StaticResource import PartDB
 from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.filter.FilteredQuery import BaseFilteredQuery
@@ -258,6 +259,7 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
                         references = references)
         return part
     
+    @relationshipMutation
     def deposit(self, part: BasePart) -> int:
         """
         Deposit a genetic part into the database
@@ -308,6 +310,7 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
         
         return ID
     
+    @relationshipMutation
     def discard(self, ID: int):
         """
         Remove a BasePart from database.

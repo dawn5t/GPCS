@@ -6,6 +6,7 @@ Created on Sun Sep 14 10:49:14 2025
 """
 
 import os
+from infrastructure.relationship.Index import relationshipMutation
 from infrastructure.database.StaticResource import ContextDB
 from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.filter.FilteredQuery import BaseFilteredQuery
@@ -107,35 +108,33 @@ class BaseContextRepository(BaseEntitySearch, BaseFilteredQuery):
             A ContextsPreview object holding the meta-information about 
             the specified subset of contexts.
         """
-        IDs = self.database.idList()
-        currentIndex = 0
-        matchedCount = 0
         matchedItems = []
-        while len(matchedItems) < size and currentIndex < len(IDs):
-            item = self.retrieveByID(IDs[currentIndex])
-            if filter is None:
-                matched = True
-            else:
-                unitIterator = BaseUnitIterator(item.unit)
-                matched = filter.evaluate(self.filterNames, 
-                                          (item.ID, item.name, 
-                                           item.contextType, item.host, 
-                                           (int(Y.ID) 
-                                            for X in unitIterator
-                                            for Y in X.references 
-                                            if Y.referenceType == 'internal' 
-                                               and Y.namespace == 'part')))
+        matchedCount = 0
+        for ID in self.database.idList():
+            if filter is None and not startIndex <= matchedCount < startIndex + size:
+                matchedCount += 1
+                continue
+            item = self.retrieveByID(ID)
+            partIDs = [int(reference.ID)
+                       for unit in (BaseUnitIterator(item.unit)
+                                    if item.unit is not None else [])
+                       for reference in unit.references
+                       if reference.referenceType == 'internal'
+                       and reference.namespace == 'part'] if (filter is not None
+                       and 'partID' in filter.names()) else []
+            matched = filter is None or filter.matchAny(
+                self.filterNames,
+                ([item.ID], [item.name], [item.contextType], [item.host], partIDs))
             if matched:
-                if matchedCount >= startIndex:
+                if startIndex <= matchedCount < startIndex + size:
                     matchedItems.append(item)
                 matchedCount += 1
-            currentIndex += 1
-        
-        return ContextsPreview([X.ID for X in matchedItems], 
-                               [X.name for X in matchedItems], 
-                               [X.contextType for X in matchedItems], 
-                               [X.host for X in matchedItems])
-    
+        return ContextsPreview([X.ID for X in matchedItems],
+                               [X.name for X in matchedItems],
+                               [X.contextType for X in matchedItems],
+                               [X.host for X in matchedItems],
+                               totalCount=matchedCount)
+
     def retrieveByID(self, ID: int) -> BaseContext:
         """
         Retrieve a genetic context with given ID from database
@@ -183,6 +182,7 @@ class BaseContextRepository(BaseEntitySearch, BaseFilteredQuery):
         
         return context
     
+    @relationshipMutation
     def deposit(self, context: BaseContext) -> int:
         """
         Deposit a genetic context into the database
@@ -221,6 +221,7 @@ class BaseContextRepository(BaseEntitySearch, BaseFilteredQuery):
         
         return ID
     
+    @relationshipMutation
     def discard(self, ID: int):
         """
         Remove a BaseContext from database.

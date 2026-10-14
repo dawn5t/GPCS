@@ -10,7 +10,7 @@ class ExperimentsPreview:
     The container class holding the meta-information of multiple experiments.
     """
     def __init__(self, IDs: list[int], names: list[str], dates: list[str], 
-                 authors: list[str], recordCounts: list[int]):
+                 authors: list[str], recordCounts: list[int], totalCount: int = None):
         """
         Initialize a ExperimentsPreview object.
 
@@ -45,3 +45,4 @@ class ExperimentsPreview:
         self.dates = dates
         self.authors = authors
         self.recordCounts = recordCounts
+        self.totalCount = totalCount
