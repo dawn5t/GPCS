@@ -349,6 +349,9 @@ class PartQuery(BaseQuery):
                                           else part.sequence.insertStop, 
                              regions = [PartRegion(X.start, X.stop, X.text)
                                         for X in part.sequence.regions])
+        for key in ('featuresVersion', 'features', 'featureCoordinateSystem',
+                    'sequenceSha256', 'sourceFiles', 'annotationHistory'):
+            setattr(result.sequence, key, getattr(part.sequence, key))
         result.references = self._resolveReferences(part.references)
         
         result.setSuccessful()

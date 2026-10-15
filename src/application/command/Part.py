@@ -109,13 +109,13 @@ class PartCommand(BaseCommand):
         if 'functionality' in matchedMetadata:
             part.functionality.name = matchedMetadata['functionality']
         if 'sequence' in matchedMetadata:
-            part.sequence = \
-                PartSequence(matchedMetadata['sequence'], 
-                             start = matchedMetadata['startPosition'], 
-                             insertStart = 
-                             matchedMetadata['insertStartPosition'], 
-                             insertStop=matchedMetadata['insertStopPosition'])
-        
+            part.sequence.updateSequence(matchedMetadata['sequence'])
+        for key, attribute in [('startPosition', 'start'),
+                               ('insertStartPosition', 'insertStart'),
+                               ('insertStopPosition', 'insertStop')]:
+            if key in matchedMetadata:
+                setattr(part.sequence, attribute, matchedMetadata[key])
+
         if references is not None:
             part.references = self._parseReferences(references)
         

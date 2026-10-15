@@ -33,15 +33,8 @@ class PartSequenceFactory:
         """
         with open(jsonFilename, 'r') as jsonFile:
             data = json.loads(jsonFile.read())
-            regions = [RegionAnnotation(X['start'], X['stop'], X['text']) 
-                       for X in data.get('regions', []) 
-                       if all(Y in X for Y in ('start', 'stop', 'text'))]
-            return PartSequence(sequence = data.get('sequence', ''), 
-                                start = data.get('start', None), 
-                                insertStart = data.get('insertStart', 0), 
-                                insertStop = data.get('insertStop', None), 
-                                regions = regions)
-    
+            return PartSequence.fromDict(data)
+
     @staticmethod
     def dumpToDataFile(sequence: PartSequence, jsonFilename: str):
         """
@@ -106,52 +99,6 @@ class PartSequenceFactory:
         PartSequence
             A new PartSequence object.
         """
-        # Extract the part sequence by file type
-        if fileType == 'snapgene':
-            file = SnapgeneFile(filename)
-        else:
-            file = GenbankFile(filename)
-        records = file.getSequencesByQualifier(name, qualifierKey)
-        if len(records) == 0 or len(records[0].features) == 0:
-            return PartSequence()
-        
-        matchedFeature = records[0].features[0]
-        reverseDirection = (matchedFeature.direction == '-')
-        if reverseDirection:
-            matchedStart = max(X.stop for X in matchedFeature.location)
-        else:
-            matchedStart = min(X.start for X in matchedFeature.location)
-        
-        # Extract the region annotations associated with the matched feature
-        regions = []
-        if extraFeatureAsAnnotation:
-            extraFeatures = [Y 
-                             for X in set(matchedFeature.location) 
-                             for Y in file.getFeaturesByLocation(records[0].
-                                                                 locus, X)]
-            for feature in extraFeatures:
-                if feature == matchedFeature or \
-                   len(feature.qualifiers) > 0 and \
-                   qualifierKey not in feature.qualifiers:
-                    continue
-                
-                # Calculate the relative position range
-                start = min(X.start for X in feature.location)
-                stop = max(X.stop for X in feature.location)
-                if reverseDirection:
-                    relativeStart = matchedStart - start
-                    relativeStop = matchedStart - stop + 1
-                else:
-                    relativeStart = start - matchedStart
-                    relativeStop = stop - matchedStart + 1
-                if relativeStart > relativeStop:
-                    (relativeStart,relativeStop) = (relativeStop,relativeStart)
-                
-                regions.append(
-                    RegionAnnotation(relativeStart, relativeStop, 
-                                     str(feature.qualifiers[qualifierKey]) 
-                                     if len(feature.qualifiers) > 0
-                                     else feature.key))
-        
-        return PartSequence(matchedFeature.sequence, start, 
-                            insertStart, insertStop, regions)
+        from infrastructure.file.Annotations import importPartSequence
+        return importPartSequence(filename, fileType, name, qualifierKey, start,
+                                  insertStart, insertStop, extraFeatureAsAnnotation)

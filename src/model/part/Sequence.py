@@ -6,6 +6,10 @@ Created on Thu Jul 10 12:03:00 2025
 """
 
 
+from copy import deepcopy
+from hashlib import sha256
+from uuid import uuid4
+
 class RegionAnnotation:
     """
     The container class holding the annotation of a region in a sequence.
@@ -48,7 +52,8 @@ class PartSequence:
     """
     def __init__(self, sequence = '', start = None, 
                  insertStart = 0, insertStop = None, 
-                 regions: list[RegionAnnotation] = None):
+                 regions: list[RegionAnnotation] = None, features=None,
+                 featuresVersion=1, sourceFiles=None, annotationHistory=None):
         """
         Initialize a PartSequence object.
 
@@ -82,7 +87,17 @@ class PartSequence:
         self.start = start
         self.insertStart = insertStart
         self.insertStop = insertStop
-        self.regions = regions or list()
+        self.featuresVersion = featuresVersion
+        self.featureCoordinateSystem = 'zero-based-half-open'
+        self.sourceFiles = deepcopy(sourceFiles or [])
+        self.annotationHistory = deepcopy(annotationHistory or [])
+        self.features = deepcopy(features) if features is not None else [
+            dict(id='legacy-' + sha256(repr((self.sequence, index, r.start, r.stop, r.text)).encode('utf-8')).hexdigest()[:24], label=r.text, type='legacy', strand=0,
+                 segments=[dict(start=r.start, stop=r.stop)],
+                 coordinateSystem='unknown', qualifiers={},
+                 sequenceSha256=self.sequenceSha256, status='unverified',
+                 source={'format': 'legacy-regions'}) for index, r in enumerate(regions or [])]
+
     
     def __eq__(self, other: object) -> bool:
         """
@@ -210,7 +225,11 @@ class PartSequence:
                for X in self.regions):
             return
         
-        self.regions.append(RegionAnnotation(start, stop, text))
+        self.features.append(dict(id=str(uuid4()), label=text, type='manual',
+            strand=0, segments=[dict(start=start, stop=stop)],
+            coordinateSystem=self.featureCoordinateSystem, qualifiers={},
+            sequenceSha256=self.sequenceSha256, status='imported', source={'format': 'manual'}))
+
     
     def insert(self) -> str:
         """
@@ -250,17 +269,45 @@ class PartSequence:
         BasePart
             A BasePart object constructed from the given dictionary.
         """
-        newObject = ClassType()
-        
-        if 'sequence' in classData:
-            newObject.sequence = classData['sequence']
-        if 'start' in classData:
-            newObject.start = classData['start']
-        if 'regions' in classData:
-            newObject.regions = classData['regions']
-        
-        return newObject
-    
+        regions = [RegionAnnotation(**r) if isinstance(r, dict) else r
+                   for r in classData.get('regions', []) if not isinstance(r, dict) or all(k in r for k in ('start', 'stop', 'text'))]
+        return ClassType(sequence=classData.get('sequence', ''),
+                         start=classData.get('start'),
+                         insertStart=classData.get('insertStart', 0),
+                         insertStop=classData.get('insertStop'), regions=regions if 'features' not in classData else [],
+                         features=classData.get('features'),
+                         featuresVersion=classData.get('featuresVersion', 1),
+                         sourceFiles=classData.get('sourceFiles'),
+                         annotationHistory=classData.get('annotationHistory'))
+
+    @property
+    def sequenceSha256(self):
+        return sha256(self.sequence.encode('ascii')).hexdigest()
+
+    @property
+    def regions(self):
+        # Legacy coordinates remain unverified and retain their old read API.
+        return [RegionAnnotation(s['start'], s['stop'], f['label'])
+                for f in self.features if f['status'] == 'imported' or (f['status'] == 'unverified' and f['source'].get('format') == 'legacy-regions')
+                for s in f['segments']]
+
+    def updateSequence(self, sequence):
+        sequence = self.regularizeSequence(sequence)
+        if sequence == self.sequence:
+            return
+        self.annotationHistory.append(deepcopy(self.toDictWithoutHistory()))
+        self.sequence = sequence
+        for feature in self.features:
+            feature['status'] = 'stale'
+
+    def toDictWithoutHistory(self):
+        return dict(sequence=self.sequence, start=self.start,
+                    insertStart=self.insertStart, insertStop=self.insertStop,
+                    regions=[r.toDict() for r in self.regions],
+                    featuresVersion=self.featuresVersion, features=deepcopy(self.features),
+                    featureCoordinateSystem=self.featureCoordinateSystem,
+                    sequenceSha256=self.sequenceSha256, sourceFiles=deepcopy(self.sourceFiles))
+
     def toDict(self) -> dict:
         """
         Serialize the object to a dictionary.
@@ -270,10 +317,9 @@ class PartSequence:
         str
             A dictionary containing the class data.
         """
-        return {'sequence': self.sequence, 'start': self.start, 
-                'insertStart': self.insertStart, 'insertStop': self.insertStop,
-                'regions': [X.toDict() for X in self.regions]}
-    
+        return dict(self.toDictWithoutHistory(),
+                    annotationHistory=deepcopy(self.annotationHistory))
+
     def replace(self, sequence: str, start: int = 0, stop = None):
         """
         Replace a specific region of the part with a given sequence.
@@ -297,24 +343,13 @@ class PartSequence:
         if stop == None:
             stop = len(self.sequence)
         
-        # Update the start position if needed
+        sequence = self.regularizeSequence(sequence)
         lengthDifference = len(sequence) + start - stop
-        if self.start is not None and self.start >= stop:
-            self.start += lengthDifference
-        
-        # Update the region annotations if needed
-        for region in self.regions:
-            if region.start <= start and region.stop >= stop:
-                # The replaced region is included in the annotated region
-                region.stop += lengthDifference
-            elif region.start >= stop:
-                # The replaced region is upstream of the annotated region
-                region.start += lengthDifference
-                region.stop += lengthDifference
-        
-        # Update the sequence string
-        self.sequence = self.sequence[:start] + sequence + self.sequence[stop:]
-    
+        oldStart = self.start
+        self.updateSequence(self.sequence[:start] + sequence + self.sequence[stop:])
+        if oldStart is not None and oldStart >= stop:
+            self.start = oldStart + lengthDifference
+
     @staticmethod
     def regularizeSequence(sequence: str) -> str:
         """

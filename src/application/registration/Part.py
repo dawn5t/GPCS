@@ -295,7 +295,7 @@ class PartFileRegistration(PartRegistration, FileRegistration):
         return entries
 
     def registerFileCombination(self, formatName: str, filenames: list[str], 
-                                metadata: dict[int, object]) \
+                                metadata: dict[int, object], sourceUploadID=None) \
                                -> SingleRegistrationResult:
         """
         Overrides FileRegistration.registerFileCombination()
@@ -308,12 +308,12 @@ class PartFileRegistration(PartRegistration, FileRegistration):
         matchedMetadata = self.parseMetadata(metadata, formatName)
         if formatName in ('Genbank', 'Snapgene') and len(filenames) > 0:
             result = self.registerSequenceFile(filenames[0], formatName, 
-                                               matchedMetadata)
+                                               matchedMetadata, sourceUploadID=sourceUploadID)
         
         return result
     
     def registerSequenceFile(self, filename: str, fileFormat: str, 
-                             metadata: dict[str, object]) \
+                             metadata: dict[str, object], sourceUploadID=None) \
                             -> SingleRegistrationResult:
         """
         Register a genetic part from a sequence file.
@@ -365,6 +365,12 @@ class PartFileRegistration(PartRegistration, FileRegistration):
             result.message = _('part creation failed: {}').format(e)
             return result
         
+        if sourceUploadID is not None:
+            for source in part.sequence.sourceFiles:
+                source['uploadID'] = sourceUploadID
+            for feature in part.sequence.features:
+                feature['source']['uploadID'] = sourceUploadID
+
         # Deposit the genetic part into repository
         ID = self.repository.deposit(part)
         result.ID = ID
