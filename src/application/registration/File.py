@@ -5,6 +5,7 @@ Created on Sat Aug  9 16:26:31 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from application.maintenance.RelationshipBatch import batchedRelationships
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import TemplateDB
 from model.template.FileTemplate import FileTemplate
@@ -198,6 +199,7 @@ class FileRegistration(BaseRegistration):
         """
         raise NotImplementedError(self.registerFileCombination)
 
+    @batchedRelationships
     def registerFiles(self, formatName: str, filenames: list[str], 
                       metadataList: list[dict[int, object]]) \
                      -> MultipleRegistrationResult:

@@ -4,9 +4,11 @@ All repository writes and explicit rebuilds share a per-dataset SQLite lock.
 A durable dirty generation is published BEFORE touching source files. Readers
 never scan source folders or build an index, and fail closed while dirty/busy.
 """
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from functools import wraps
 import json
+import logging
+import threading
 import os
 from pathlib import Path
 import sqlite3
@@ -23,6 +25,10 @@ class RelationshipIndexUnavailable(RuntimeError):
 
 class RelationshipInvalidQuery(ValueError):
     pass
+
+
+_batches = threading.local()
+_logger = logging.getLogger(__name__)
 
 
 SCHEMA_VERSION = 1
@@ -74,8 +80,10 @@ class RelationshipIndex:
         try:
             yield
         finally:
-            connection.rollback()
-            connection.close()
+            try:
+                connection.rollback()
+            finally:
+                connection.close()
 
     def writeState(self, status: str, generation: str) -> None:
         temporary = self.directory / ("state-" + uuid.uuid4().hex + ".tmp")
@@ -91,10 +99,53 @@ class RelationshipIndex:
             temporary.unlink(missing_ok=True)
 
     @contextmanager
+    def batch(self, *, eager: bool = False):
+        """Synchronous, same-thread batch; never span an await.
+
+        The default lazy mode has no filesystem effects for no-write batches.
+        Eager mode locks before source reads for a complete read-modify-write
+        operation, but only actual mutations invalidate or rebuild the index.
+        SQLite retains coordination with other processes.
+        """
+        batches = getattr(_batches, "active", None)
+        if batches is None:
+            batches = _batches.active = {}
+        key = os.path.normcase(str(self.root))
+        if key in batches:
+            batch = batches[key]
+            try:
+                if eager:
+                    batch.acquire()
+                yield
+            except BaseException:
+                batch.failed = True
+                raise
+            return
+        batch = _MutationBatch(self)
+        batches[key] = batch
+        try:
+            try:
+                if eager:
+                    batch.acquire()
+                yield
+            except BaseException:
+                batch.failed = True
+                raise
+            finally:
+                batch.finish()
+        finally:
+            del batches[key]
+
+    @contextmanager
     def mutation(self):
-        with self.coordinate(writing=True):
-            self.writeState("dirty", uuid.uuid4().hex)
-            yield
+        with self.batch():
+            batch = _batches.active[os.path.normcase(str(self.root))]
+            batch.begin()
+            try:
+                yield
+            except BaseException:
+                batch.failed = True
+                raise
 
     def view(self, entityType: str, ID: object, kind: str,
              page: int = 1, pageSize: int = 10) -> dict:
@@ -150,44 +201,63 @@ class RelationshipIndex:
 
     def rebuild(self) -> dict:
         """Publish one complete generation atomically; failure leaves it dirty."""
+        if os.path.normcase(str(self.root)) in getattr(_batches, "active", {}):
+            raise RelationshipIndexUnavailable("Cannot explicitly rebuild inside a mutation batch.")
         with self.coordinate(writing=True):
-            generation = uuid.uuid4().hex
-            self.writeState("dirty", generation)
-            temporary = self.directory / ("build-" + generation + ".sqlite3")
+            failureStatus = "source-failed" if self._sourceUncertain() else "rebuild-failed"
+            return self._rebuildLocked(failureStatus)
+
+    def _sourceUncertain(self) -> bool:
+        try:
+            state = json.loads(self.stateFile.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return False
+        except (OSError, ValueError):
+            return True
+        return (not isinstance(state, dict)
+                or state.get("status") not in ("ready", "rebuild-failed")
+                or state.get("source") != os.path.normcase(str(self.root))
+                or state.get("schema") != SCHEMA_VERSION)
+
+    def _rebuildLocked(self, failureStatus="rebuild-failed") -> dict:
+        """Caller owns coordination; publishing never reacquires the lock."""
+        generation = uuid.uuid4().hex
+        self.writeState(failureStatus, generation)
+        temporary = self.directory / ("build-" + generation + ".sqlite3")
+        connection = None
+        try:
+            connection = sqlite3.connect(temporary)
+            connection.executescript("""
+                CREATE TABLE metadata(name TEXT PRIMARY KEY, value TEXT NOT NULL);
+                CREATE TABLE entities(entityType TEXT, entityID TEXT,
+                    counts TEXT NOT NULL, partial INTEGER NOT NULL,
+                    PRIMARY KEY(entityType, entityID));
+                CREATE TABLE links(entityType TEXT, entityID TEXT, kind TEXT,
+                    ordinal INTEGER, payload TEXT NOT NULL,
+                    PRIMARY KEY(entityType, entityID, kind, ordinal));
+            """)
+            connection.executemany("INSERT INTO metadata VALUES (?,?)", [
+                ("generation", generation), ("schema", str(SCHEMA_VERSION)),
+                ("source", os.path.normcase(str(self.root)))])
+            entityCount, recordCount = self._populate(connection)
+            connection.commit()
+            if connection.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise RelationshipIndexUnavailable("Built index failed integrity check.")
+            connection.close()
             connection = None
-            try:
-                connection = sqlite3.connect(temporary)
-                connection.executescript("""
-                    CREATE TABLE metadata(name TEXT PRIMARY KEY, value TEXT NOT NULL);
-                    CREATE TABLE entities(entityType TEXT, entityID TEXT,
-                        counts TEXT NOT NULL, partial INTEGER NOT NULL,
-                        PRIMARY KEY(entityType, entityID));
-                    CREATE TABLE links(entityType TEXT, entityID TEXT, kind TEXT,
-                        ordinal INTEGER, payload TEXT NOT NULL,
-                        PRIMARY KEY(entityType, entityID, kind, ordinal));
-                """)
-                connection.executemany("INSERT INTO metadata VALUES (?,?)", [
-                    ("generation", generation), ("schema", str(SCHEMA_VERSION)),
-                    ("source", os.path.normcase(str(self.root)))])
-                entityCount, recordCount = self._populate(connection)
-                connection.commit()
-                if connection.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
-                    raise RelationshipIndexUnavailable("Built index failed integrity check.")
+            os.replace(temporary, self.filename)
+            self.writeState("ready", generation)
+            return {"indexVersion": generation, "entities": entityCount,
+                    "records": recordCount, "status": "ready"}
+        except Exception as error:
+            if isinstance(error, RelationshipIndexUnavailable):
+                raise
+            raise RelationshipIndexUnavailable(
+                "Relationship rebuild failed; index remains dirty.") from error
+        finally:
+            if connection is not None:
                 connection.close()
-                connection = None
-                os.replace(temporary, self.filename)
-                self.writeState("ready", generation)
-                return {"indexVersion": generation, "entities": entityCount,
-                        "records": recordCount, "status": "ready"}
-            except Exception as error:
-                if isinstance(error, RelationshipIndexUnavailable):
-                    raise
-                raise RelationshipIndexUnavailable(
-                    "Relationship rebuild failed; index remains dirty.") from error
-            finally:
-                if connection is not None:
-                    connection.close()
-                temporary.unlink(missing_ok=True)
+            temporary.unlink(missing_ok=True)
 
     def _populate(self, connection: sqlite3.Connection) -> tuple[int, int]:
         # Imports are deferred to avoid repository/decorator import cycles.
@@ -338,8 +408,57 @@ class RelationshipIndex:
         return len(partNames) + len(contextNames), recordCount
 
 
+class _MutationBatch:
+    def __init__(self, index):
+        self.index = index
+        self.stack = ExitStack()
+        self.started = False
+        self.acquired = False
+        self.failed = False
+        self.blocked = False
+        self.generation = uuid.uuid4().hex
+
+    def acquire(self):
+        if not self.acquired:
+            self.stack.enter_context(self.index.coordinate(writing=True))
+            self.acquired = True
+
+    def begin(self):
+        if self.started:
+            return
+        self.acquire()
+        self.blocked = self.index._sourceUncertain()
+        # Survives process termination before/halfway through source IO.
+        self.index.writeState("source-in-progress", self.generation)
+        self.started = True
+
+    def finish(self):
+        try:
+            if not self.started:
+                return
+            if self.failed or self.blocked:
+                self.index.writeState("source-failed", self.generation)
+            else:
+                # Unlike source failures this state may be retried automatically.
+                self.index.writeState("rebuild-failed", self.generation)
+                try:
+                    self.index._rebuildLocked()
+                except Exception:
+                    self.index.writeState("rebuild-failed", self.generation)
+                    raise
+        except Exception:
+            # Successful source persistence must retain its original result.
+            # Any failed publication leaves a non-ready state for readers.
+            _logger.exception("Relationship index maintenance failed for %s", self.index.root)
+        finally:
+            try:
+                self.stack.close()
+            except Exception:
+                _logger.exception("Relationship coordination release failed for %s", self.index.root)
+
+
 def relationshipMutation(method):
-    """Mark dirty before source writes and retain the lock through failures."""
+    """Invalidate before source IO and publish after a successful outer batch."""
     @wraps(method)
     def wrapped(self, *args, **kwargs):
         index = RelationshipIndex(self.database.config)

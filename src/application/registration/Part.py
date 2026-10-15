@@ -5,6 +5,7 @@ Created on Thu Aug 28 17:20:43 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from application.maintenance.RelationshipBatch import batchedRelationships
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import PartDB
 from infrastructure.localization.Message import MessageTranslation
@@ -144,6 +145,7 @@ class PartRegistration(BaseRegistration):
         result.setSuccessful()
         return result
 
+    @batchedRelationships
     def registerSequences(self, functionality: str, names: list[str], 
                           sequences: list[str], notes: list[str] = None, 
                           startPositions: list[int] = None,

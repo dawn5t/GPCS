@@ -131,6 +131,7 @@ class RelationshipIndexTests(unittest.TestCase):
                 self.query.view(*args)
 
     def test_missing_corrupt_generation_mismatch_and_recovery(self):
+        shutil.rmtree(self.query.index.directory)
         with self.assertRaises(RelationshipIndexUnavailable):
             self.query.view("part", 3, "direct-records")
         first = self.ready()["indexVersion"]
@@ -148,7 +149,7 @@ class RelationshipIndexTests(unittest.TestCase):
         self.ready()
         self.assertEqual(self.query.view("part", 3, "direct-records")["pagination"]["total"], 2)
 
-    def test_all_repository_writes_and_deletes_invalidate(self):
+    def test_all_repository_writes_and_deletes_publish(self):
         for entity, ID, kind in (("part", 7, "direct-records"),
                                  ("context", 2, "records"),
                                  ("experiment", 4, None), ("method", 1, None)):
@@ -157,12 +158,10 @@ class RelationshipIndexTests(unittest.TestCase):
                 repository = self.repositories[entity]
                 item = repository.retrieveByID(ID)
                 repository.deposit(item)
-                with self.assertRaises(RelationshipIndexUnavailable):
-                    self.query.view("part", 3, "direct-records")
+                self.query.view("part", 3, "direct-records")
                 self.ready()
                 repository.discard(ID)
-                with self.assertRaises(RelationshipIndexUnavailable):
-                    self.query.view("part", 3, "direct-records")
+                self.query.view("part", 3, "direct-records")
                 repository.deposit(item)
         self.ready()
 
