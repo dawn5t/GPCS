@@ -35,7 +35,7 @@ def importPartSequence(filename, fileType, name, qualifierKey, start,
                 # its binding-site filters, so raw metadata stays in exact order.
                 primers = SeqIO.read(BytesIO(preamble + header + data), 'snapgene')
                 rawFeatures.extend({} for _ in primers.features)
-    mode = 'rb' if formatName == 'snapgene' else 'r' 
+    mode = 'rb' if formatName == 'snapgene' else 'r'
     with open(filename, mode) as stream:
         for record in SeqIO.parse(stream, formatName):
             for parentIndex, parent in enumerate(record.features):
