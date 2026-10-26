@@ -10,7 +10,7 @@ class PartsPreview:
     The container class holding the meta-information of multiple parts.
     """
     def __init__(self, IDs: list[int], names: list[str], 
-                 functionalities: list[str], sequences: list[str]):
+                 functionalities: list[str], sequences: list[str], parts: list = None):
         """
         Initialize a PartsPreview object.
 
@@ -36,3 +36,5 @@ class PartsPreview:
         self.names = names
         self.functionalities = functionalities
         self.sequences = sequences
+        # Reuse only the selected page entities, without a second repository read.
+        self.parts = parts or []

@@ -23,7 +23,7 @@ class PartsView(BaseQueryResult):
     def __init__(self, successful: bool = False, message: str = '', 
                  pagination: PaginationResult = None, IDs: list[int] = None, 
                  names: list[str] = None, functionalities: list[str] = None, 
-                 sequences: list[str] = None):
+                 sequences: list[str] = None, strengthDetails: list = None):
         """
         Initialize a PartView object.
 
@@ -65,6 +65,7 @@ class PartsView(BaseQueryResult):
         self.names = names
         self.functionalities = functionalities
         self.sequences = sequences
+        self.strengthDetails = strengthDetails or []
 
 class PartPropertyView:
     """
@@ -279,7 +280,9 @@ class PartQuery(BaseQuery):
         return PartsView(True, pagination = paginationResult, 
                          IDs = preview.IDs, names = preview.names,  
                          functionalities = preview.functionalities, 
-                         sequences = preview.sequences)
+                         sequences = preview.sequences,
+                         strengthDetails = [self._strengthDetail(part)
+                                            for part in preview.parts])
     
     def viewByProperty(self, propertyFilters: list[QueryFilter], 
                        basicFilters: list[QueryFilter] = None, 
@@ -310,8 +313,32 @@ class PartQuery(BaseQuery):
         return PartsView(True, pagination = paginationResult, 
                          IDs = preview.IDs, names = preview.names,  
                          functionalities = preview.functionalities, 
-                         sequences = preview.sequences)
+                         sequences = preview.sequences,
+                         strengthDetails = [self._strengthDetail(part)
+                                            for part in preview.parts])
     
+    @staticmethod
+    def _properties(part, name=None):
+        """Preserve measurement order for both detail and catalog defaults."""
+        return [PartPropertyView(
+                    collection.name, property=Measure.fromModel(prop.value),
+                    environment=[Measure.fromModel(item) for item in environment.conditions],
+                    referenceID=prop.referenceID if isinstance(prop, RelativeProperty) else None,
+                    calibrationID=prop.calibrationID)
+                for model in part.functionality.models
+                for collection in model.getAllProperties()
+                if name is None or collection.name == name
+                for environment, props in collection.items()
+                for prop in props]
+
+    @classmethod
+    def _strengthDetail(cls, part):
+        # Full sequence identifies configured defaults. No features, references,
+        # or other properties are assembled for the catalog.
+        return PartView(successful=True, ID=part.ID, name=part.name,
+                        sequence=PartSequenceView(str(part.sequence)),
+                        properties=cls._properties(part, 'strength'))
+
     def viewDetail(self, ID: int) -> PartView:
         """
         Overrides BaseQuery.viewDetail().
@@ -326,20 +353,7 @@ class PartQuery(BaseQuery):
         result.name = part.name
         result.note = part.note
         result.functionality = part.functionality.name
-        result.properties = [PartPropertyView(collection.name, 
-                                        property = 
-                                        Measure.fromModel(prop.value), 
-                                        environment = 
-                                        [Measure.fromModel(X) 
-                                         for X in environment.conditions], 
-                                        referenceID = prop.referenceID 
-                                        if isinstance(prop,RelativeProperty)
-                                        else None, 
-                                        calibrationID = prop.calibrationID) 
-                             for model in part.functionality.models 
-                             for collection in model.getAllProperties() 
-                             for environment, props in collection.items() 
-                             for prop in props]
+        result.properties = self._properties(part)
         result.sequence = \
             PartSequenceView(str(part.sequence), 
                              start = part.sequence.start, 

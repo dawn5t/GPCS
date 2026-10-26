@@ -134,7 +134,8 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
         return PartsPreview([X.ID for X in matchedItems],
                             [X.name for X in matchedItems],
                             [X.functionality.name for X in matchedItems],
-                            [X.sequence.insert() for X in matchedItems])
+                            [X.sequence.insert() for X in matchedItems],
+                            parts=matchedItems)
 
     def previewByProperty(self, propertyFilter: CompoundValueFilter, 
                           basicfilter: CompoundValueFilter = None, 
@@ -200,7 +201,8 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
         return PartsPreview([X.ID for X in matchedItems],
                             [X.name for X in matchedItems],
                             [X.functionality.name for X in matchedItems],
-                            [X.sequence.insert() for X in matchedItems])
+                            [X.sequence.insert() for X in matchedItems],
+                            parts=matchedItems)
 
     def retrieveByID(self, ID: int) -> BasePart:
         """
