@@ -139,7 +139,11 @@ class PartSequenceView:
     The container class holding the view of a part sequence.
     """
     def __init__(self, sequence: str, start: int = 0, insertStart: int = 0, 
-                 insertStop: int = None, regions: list[PartRegion] = None):
+                 insertStop: int = None, regions: list[PartRegion] = None, *,
+                 featuresVersion: int = 1, features: list[dict] | None = None,
+                 featureCoordinateSystem: str = 'zero-based-half-open',
+                 sequenceSha256: str = '', sourceFiles: list[dict] | None = None,
+                 annotationHistory: list[dict] | None = None):
         """
         Initialize a PartSequenceView object.
 
@@ -164,6 +168,24 @@ class PartSequenceView:
             annotation about its regions.
             The default is None.
 
+        featuresVersion : int, optional
+            Annotation schema version. The default is 1.
+        features : list[dict] or NoneType, optional
+            Sequence annotations; omitted for lightweight catalog views.
+        featureCoordinateSystem : str, optional
+            Coordinate convention used by features.
+        sequenceSha256 : str, optional
+            Sequence digest, or an empty string when not assembled.
+        sourceFiles : list[dict] or NoneType, optional
+            Source file metadata; omitted for lightweight catalog views.
+        annotationHistory : list[dict] or NoneType, optional
+            Previous annotation snapshots, for Core consumers only.
+
+        Notes
+        -----
+        Provided annotation collections are borrowed for read-only use.
+        Omitted collections are independent empty lists for each instance.
+
         Returns
         -------
         None.
@@ -173,6 +195,12 @@ class PartSequenceView:
         self.insertStart = insertStart
         self.insertStop = insertStop
         self.regions = regions
+        self.featuresVersion = featuresVersion
+        self.features = features if features is not None else []
+        self.featureCoordinateSystem = featureCoordinateSystem
+        self.sequenceSha256 = sequenceSha256
+        self.sourceFiles = sourceFiles if sourceFiles is not None else []
+        self.annotationHistory = annotationHistory if annotationHistory is not None else []
         
 class PartView(BaseQueryResult):
     """
@@ -362,10 +390,13 @@ class PartQuery(BaseQuery):
                                           if part.sequence.insertStop is None 
                                           else part.sequence.insertStop, 
                              regions = [PartRegion(X.start, X.stop, X.text)
-                                        for X in part.sequence.regions])
-        for key in ('featuresVersion', 'features', 'featureCoordinateSystem',
-                    'sequenceSha256', 'sourceFiles', 'annotationHistory'):
-            setattr(result.sequence, key, getattr(part.sequence, key))
+                                        for X in part.sequence.regions],
+                             featuresVersion = part.sequence.featuresVersion,
+                             features = part.sequence.features,
+                             featureCoordinateSystem = part.sequence.featureCoordinateSystem,
+                             sequenceSha256 = part.sequence.sequenceSha256,
+                             sourceFiles = part.sequence.sourceFiles,
+                             annotationHistory = part.sequence.annotationHistory)
         result.references = self._resolveReferences(part.references)
         
         result.setSuccessful()
