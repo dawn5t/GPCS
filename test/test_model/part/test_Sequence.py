@@ -69,7 +69,7 @@ class TestPartSequence(unittest.TestCase):
         """Test creating a sequence with None regions."""
         seq = PartSequence('ATCG', regions=None)
 
-        self.assertIsInstance(seq.regions, list)
+        self.assertIsInstance(seq.regions, tuple)
         self.assertEqual(len(seq.regions), 0)
 
     # Tests for __eq__()

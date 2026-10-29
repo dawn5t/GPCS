@@ -74,7 +74,7 @@ class AnnotationTests(unittest.TestCase):
         self.assertEqual(copy.toDict(),seq.toDict())
         copy.replace('ACGT')
         self.assertTrue(all(f['status']=='stale' for f in copy.features))
-        self.assertEqual(copy.regions,[])
+        self.assertEqual(copy.regions,())
         self.assertEqual(copy.annotationHistory[0]['sequence'],seq.sequence)
 
     def test_legacy_parser_contract(self):
@@ -106,7 +106,7 @@ class AnnotationTests(unittest.TestCase):
         self.assertEqual([prop.value.value for model in fresh.functionality.models for group in model.getAllProperties() if group.name=='synthetic' for prop in group.getAll()][0],2)
         command.update(ID,{3:'ACGT'*19})
         changed=PartCommand(config).repository.retrieveByID(ID)
-        self.assertEqual(changed.sequence.regions,[])
+        self.assertEqual(changed.sequence.regions,())
         self.assertEqual(changed.sequence.annotationHistory[0]['features'],seq.features)
         self.assertEqual(changed.references,before.references)
         self.assertEqual([prop.calibrationID for model in changed.functionality.models for group in model.getAllProperties() if group.name=='synthetic' for prop in group.getAll()][0],7)
@@ -154,3 +154,33 @@ class AnnotationTests(unittest.TestCase):
         restored=PartCommand(config).repository.retrieveByID(ID)
         self.assertEqual([r.text for r in restored.sequence.regions],['SD1','SD2'])
         self.assertTrue(all(f['status']=='unverified' for f in restored.sequence.features))
+
+    def test_imported_annotation_edits_survive_repository_and_query(self):
+        config = BaseServiceConfig(str(self.path / 'db'))
+        repository = PartCommand(config).repository
+        for suffix in ('gbk', 'dna'):
+            with self.subTest(suffix=suffix):
+                seq = self.imported(suffix, compound=True, reverse=True, uncertain=True)
+                original = seq.toDictWithoutHistory()
+                target = next(f for f in seq.features if len(f['segments']) == 2)
+                ID = repository.deposit(BasePart(None, PromoterFunctionality(),
+                    name='synthetic-' + suffix, sequence=seq))
+                part = repository.retrieveByID(ID)
+                part.sequence.editAnnotation(target['id'], label='edited fixture')
+                part.sequence.removeAnnotation(seq.features[0]['id'])
+                repository.deposit(part)
+                restored = repository.retrieveByID(ID).sequence
+                view = PartQuery(config).viewDetail(ID).sequence
+                self.assertEqual(restored.annotationHistory[0], original)
+                self.assertEqual(view.features, restored.features)
+                self.assertEqual(view.sourceFiles, original['sourceFiles'])
+                updated = next(f for f in view.features if f['id'] == target['id'])
+                self.assertEqual(updated['label'], 'edited fixture')
+                self.assertEqual(updated['source'], target['source'])
+                self.assertEqual(updated['segments'], target['segments'])
+                self.assertEqual(updated['strand'], target['strand'])
+                self.assertEqual([f for f in view.features if f['status'] != 'imported'],
+                                 [f for f in original['features'] if f['status'] != 'imported'])
+                self.assertIsInstance(view.regions, list)
+                self.assertEqual([(r.start, r.stop) for r in view.regions
+                                  if r.annotation == 'edited fixture'], [(55, 58), (20, 25)])

@@ -7,8 +7,11 @@ Created on Thu Jul 10 12:03:00 2025
 
 
 from copy import deepcopy
+from typing import NamedTuple
 from hashlib import sha256
 from uuid import uuid4
+from .Annotation import (AnnotationSnapshot, FeatureSegment, FeatureSource,
+                         LegacyRegion, SequenceFeature, SourceFile)
 
 class RegionAnnotation:
     """
@@ -46,14 +49,26 @@ class RegionAnnotation:
         """
         return self.__dict__
 
+class RegionView(NamedTuple):
+    """Read-only snapshot of one segment; use PartSequence to edit annotations."""
+    start: int
+    stop: int
+    text: str
+
+    def toDict(self) -> dict:
+        return LegacyRegion(start=self.start, stop=self.stop, text=self.text)
+
+
 class PartSequence:
     """
     The container class for part sequences.
     """
     def __init__(self, sequence = '', start = None, 
                  insertStart = 0, insertStop = None, 
-                 regions: list[RegionAnnotation] = None, features=None,
-                 featuresVersion=1, sourceFiles=None, annotationHistory=None):
+                 regions: list[RegionAnnotation] = None,
+                 features: list[SequenceFeature] | None = None,
+                 featuresVersion: int = 1, sourceFiles: list[SourceFile] | None = None,
+                 annotationHistory: list[AnnotationSnapshot] | None = None):
         """
         Initialize a PartSequence object.
 
@@ -91,12 +106,19 @@ class PartSequence:
         self.featureCoordinateSystem = 'zero-based-half-open'
         self.sourceFiles = deepcopy(sourceFiles or [])
         self.annotationHistory = deepcopy(annotationHistory or [])
-        self.features = deepcopy(features) if features is not None else [
-            dict(id='legacy-' + sha256(repr((self.sequence, index, r.start, r.stop, r.text)).encode('utf-8')).hexdigest()[:24], label=r.text, type='legacy', strand=0,
-                 segments=[dict(start=r.start, stop=r.stop)],
-                 coordinateSystem='unknown', qualifiers={},
-                 sequenceSha256=self.sequenceSha256, status='unverified',
-                 source={'format': 'legacy-regions'}) for index, r in enumerate(regions or [])]
+        self.features: list[SequenceFeature] = []
+        if features is not None:
+            self.features = deepcopy(features)
+        else:
+            sequenceHash = self.sequenceSha256 if regions else ''
+            for index, region in enumerate(regions or []):
+                identity = repr((self.sequence, index, region.start, region.stop, region.text))
+                self.features.append(SequenceFeature(
+                    id='legacy-' + sha256(identity.encode('utf-8')).hexdigest()[:24],
+                    label=region.text, type='legacy', strand=0,
+                    segments=[FeatureSegment(start=region.start, stop=region.stop)],
+                    coordinateSystem='unknown', qualifiers={}, sequenceSha256=sequenceHash,
+                    status='unverified', source=FeatureSource(format='legacy-regions')))
 
     
     def __eq__(self, other: object) -> bool:
@@ -218,7 +240,8 @@ class PartSequence:
         None.
         """
         # Check for the validity of positions
-        if start < 0 or stop > len(self.sequence):
+        if (type(start) is not int or type(stop) is not int or
+                not 0 <= start < stop <= len(self.sequence)):
             return
         
         # Check for existing annotations
@@ -226,12 +249,84 @@ class PartSequence:
                for X in self.regions):
             return
         
-        self.features.append(dict(id=str(uuid4()), label=text, type='manual',
-            strand=0, segments=[dict(start=start, stop=stop)],
+        self.features.append(SequenceFeature(id=str(uuid4()), label=text, type='manual',
+            strand=0, segments=[FeatureSegment(start=start, stop=stop)],
             coordinateSystem=self.featureCoordinateSystem, qualifiers={},
-            sequenceSha256=self.sequenceSha256, status='imported', source={'format': 'manual'}))
+            sequenceSha256=self.sequenceSha256, status='imported', source=FeatureSource(format='manual')))
 
     
+    def _annotationIndex(self, featureID: str) -> int:
+        if not isinstance(featureID, str) or not featureID:
+            raise ValueError('Annotation ID must be a nonempty string')
+        indexes = [index for index, feature in enumerate(self.features)
+                   if feature['id'] == featureID]
+        if not indexes:
+            raise KeyError(featureID)
+        if len(indexes) != 1:
+            raise ValueError('Annotation ID is ambiguous')
+        return indexes[0]
+
+    def editAnnotation(self, featureID: str, *, label: str | None = None,
+                       segments: list[FeatureSegment] | None = None, strand: int | None = None,
+                       featureType: str | None = None, qualifiers: dict[str, list[str]] | None = None):
+        """Edit one complete feature; None leaves a field unchanged.
+
+        ID, origin and sequence binding are preserved. Stale features cannot be
+        edited. Coordinate edits require an imported, locally mapped feature;
+        editing text never confirms an uncertain location. Invalid input leaves
+        both annotations and history untouched.
+        """
+        index = self._annotationIndex(featureID)
+        feature = self.features[index]
+        if feature['status'] == 'stale' or feature['sequenceSha256'] != self.sequenceSha256:
+            raise ValueError('Cannot edit a stale annotation')
+        if segments is not None or strand is not None:
+            if (feature['status'] != 'imported' or
+                    feature['coordinateSystem'] != self.featureCoordinateSystem):
+                raise ValueError('Cannot edit unverified annotation coordinates')
+        if label is not None and not isinstance(label, str):
+            raise TypeError('Annotation label must be a string')
+        if featureType is not None and not isinstance(featureType, str):
+            raise TypeError('Annotation type must be a string')
+        if strand is not None and (type(strand) is not int or strand not in (-1, 0, 1)):
+            raise ValueError('Annotation strand must be -1, 0 or 1')
+        if segments is not None:
+            if not isinstance(segments, list) or not segments:
+                raise ValueError('Annotation segments must be a nonempty list')
+            for segment in segments:
+                if (not isinstance(segment, dict) or
+                        type(segment.get('start')) is not int or
+                        type(segment.get('stop')) is not int or
+                        not 0 <= segment['start'] < segment['stop'] <= len(self.sequence)):
+                    raise ValueError('Annotation segment must be a nonempty local interval')
+        if qualifiers is not None:
+            if not isinstance(qualifiers, dict) or any(
+                    not isinstance(key, str) or not isinstance(values, list) or
+                    any(not isinstance(value, str) for value in values)
+                    for key, values in qualifiers.items()):
+                raise TypeError('Annotation qualifiers must map strings to lists of strings')
+        changed = deepcopy(feature)
+        if label is not None:
+            changed['label'] = label
+        if segments is not None:
+            changed['segments'] = deepcopy(segments)
+        if strand is not None:
+            changed['strand'] = strand
+        if featureType is not None:
+            changed['type'] = featureType
+        if qualifiers is not None:
+            changed['qualifiers'] = deepcopy(qualifiers)
+        if changed == feature:
+            return
+        self.annotationHistory.append(self.toDictWithoutHistory())
+        self.features[index] = changed
+
+    def removeAnnotation(self, featureID: str):
+        """Remove one uniquely identified feature, including stale ones, with history."""
+        index = self._annotationIndex(featureID)
+        self.annotationHistory.append(self.toDictWithoutHistory())
+        del self.features[index]
+
     def insert(self) -> str:
         """
         Get the insert sequence of the part.
@@ -270,12 +365,19 @@ class PartSequence:
         BasePart
             A BasePart object constructed from the given dictionary.
         """
-        regions = [RegionAnnotation(**r) if isinstance(r, dict) else r
-                   for r in classData.get('regions', []) if not isinstance(r, dict) or all(k in r for k in ('start', 'stop', 'text'))]
+        regions = []
+        if 'features' not in classData:
+            # Legacy JSON is normalized here; the domain consumes one input type.
+            for region in classData.get('regions', []):
+                if isinstance(region, dict):
+                    if all(key in region for key in ('start', 'stop', 'text')):
+                        regions.append(RegionAnnotation(region['start'], region['stop'], region['text']))
+                else:
+                    regions.append(region)
         return ClassType(sequence=classData.get('sequence', ''),
                          start=classData.get('start'),
                          insertStart=classData.get('insertStart', 0),
-                         insertStop=classData.get('insertStop'), regions=regions if 'features' not in classData else [],
+                         insertStop=classData.get('insertStop'), regions=regions,
                          features=classData.get('features'),
                          featuresVersion=classData.get('featuresVersion', 1),
                          sourceFiles=classData.get('sourceFiles'),
@@ -286,23 +388,23 @@ class PartSequence:
         return sha256(self.sequence.encode('ascii')).hexdigest()
 
     @property
-    def regions(self):
+    def regions(self) -> tuple[RegionView, ...]:
         # Legacy coordinates remain unverified and retain their old read API.
-        return [RegionAnnotation(s['start'], s['stop'], f['label'])
+        return tuple(RegionView(s['start'], s['stop'], f['label'])
                 for f in self.features if f['status'] == 'imported' or (f['status'] == 'unverified' and f['source'].get('format') == 'legacy-regions')
-                for s in f['segments']]
+                for s in f['segments'])
 
     def updateSequence(self, sequence):
         sequence = self.regularizeSequence(sequence)
         if sequence == self.sequence:
             return
-        self.annotationHistory.append(deepcopy(self.toDictWithoutHistory()))
+        self.annotationHistory.append(self.toDictWithoutHistory())
         self.sequence = sequence
         for feature in self.features:
             feature['status'] = 'stale'
 
-    def toDictWithoutHistory(self):
-        return dict(sequence=self.sequence, start=self.start,
+    def toDictWithoutHistory(self) -> AnnotationSnapshot:
+        return AnnotationSnapshot(sequence=self.sequence, start=self.start,
                     insertStart=self.insertStart, insertStop=self.insertStop,
                     regions=[r.toDict() for r in self.regions],
                     featuresVersion=self.featuresVersion, features=deepcopy(self.features),

@@ -3,6 +3,7 @@ from hashlib import sha256
 from uuid import uuid4
 from Bio import SeqIO
 from Bio.SeqFeature import ExactPosition
+from model.part.Annotation import FeatureSegment, FeatureSource, SequenceFeature, SourceFile
 
 
 def importPartSequence(filename, fileType, name, qualifierKey, start,
@@ -50,7 +51,7 @@ def importPartSequence(filename, fileType, name, qualifierKey, start,
                         raise ValueError('Selected parent exceeds the source sequence')
                 sequence = PartSequence(str(parent.extract(record.seq)), start,
                                         insertStart, insertStop)
-                sequence.sourceFiles = [dict(uploadID=None, sha256=digest, format=formatName)]
+                sequence.sourceFiles = [SourceFile(uploadID=None, sha256=digest, format=formatName)]
                 if not associated:
                     return sequence
                 # Biopython iteration follows the exact extraction order, including
@@ -107,7 +108,7 @@ def importPartSequence(filename, fileType, name, qualifierKey, start,
                                     exact = False
                                 if not locals_:
                                     if run:
-                                        localSegments.append(dict(start=min(run), stop=max(run)+1))
+                                        localSegments.append(FeatureSegment(start=min(run), stop=max(run)+1))
                                     run, previous, delta = [], None, None
                                     continue
                                 local = locals_[0]
@@ -116,14 +117,14 @@ def importPartSequence(filename, fileType, name, qualifierKey, start,
                                 strands.add(part.strand * orientation if part.strand in (-1, 1) and orientation in (-1, 1) else 0)
                                 step = None if previous is None else local - previous
                                 if previous is not None and (abs(step) != 1 or delta is not None and step != delta):
-                                    localSegments.append(dict(start=min(run), stop=max(run)+1))
+                                    localSegments.append(FeatureSegment(start=min(run), stop=max(run)+1))
                                     run, delta = [], None
                                 if run and step is not None:
                                     delta = step
                                 run.append(local)
                                 previous = local
                             if run:
-                                localSegments.append(dict(start=min(run), stop=max(run)+1))
+                                localSegments.append(FeatureSegment(start=min(run), stop=max(run)+1))
                     # Unlocated features retain original metadata as unverified.
                     if location is not None and mappedCount == 0 and not uncertainLocation:
                         continue
@@ -136,11 +137,11 @@ def importPartSequence(filename, fileType, name, qualifierKey, start,
                     label = next((str(qualifiers[key][0]) for key in
                                   ('label', 'gene', 'product', 'note')
                                   if qualifiers.get(key)), feature.type)
-                    sequence.features.append(dict(id=str(uuid4()), label=label,
+                    sequence.features.append(SequenceFeature(id=str(uuid4()), label=label,
                         type=feature.type, strand=strand, segments=localSegments,
                         coordinateSystem=sequence.featureCoordinateSystem,
                         qualifiers=qualifiers, sequenceSha256=sequence.sequenceSha256,
-                        status=status, source=dict(sha256=digest, format=formatName,
+                        status=status, source=FeatureSource(sha256=digest, format=formatName,
                             recordID=record.id, featureIndex=index,
                             originalLocation=original, rawFormatMetadata=raw, uploadID=None)))
                 return sequence

@@ -8,6 +8,7 @@ Created on Fri Sep 19 12:14:22 2025
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import PartDB
 from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
+from model.part.Annotation import AnnotationSnapshot, SequenceFeature, SourceFile
 from model.part.PartRepository import BasePartRepository
 from model.part.Property import RelativeProperty
 from .Filter import QueryFilter
@@ -140,10 +141,10 @@ class PartSequenceView:
     """
     def __init__(self, sequence: str, start: int = 0, insertStart: int = 0, 
                  insertStop: int = None, regions: list[PartRegion] = None, *,
-                 featuresVersion: int = 1, features: list[dict] | None = None,
+                 featuresVersion: int = 1, features: list[SequenceFeature] | None = None,
                  featureCoordinateSystem: str = 'zero-based-half-open',
-                 sequenceSha256: str = '', sourceFiles: list[dict] | None = None,
-                 annotationHistory: list[dict] | None = None):
+                 sequenceSha256: str = '', sourceFiles: list[SourceFile] | None = None,
+                 annotationHistory: list[AnnotationSnapshot] | None = None):
         """
         Initialize a PartSequenceView object.
 
