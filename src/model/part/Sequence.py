@@ -116,7 +116,8 @@ class PartSequence:
         return isinstance(other, self.__class__) and \
                self.sequence == other.sequence and \
                self.start == other.start and \
-               self.regions == other.regions
+               [(r.start, r.stop, r.text) for r in self.regions] == \
+               [(r.start, r.stop, r.text) for r in other.regions]
     
     def __getitem__(self, position: int) -> str:
         """
