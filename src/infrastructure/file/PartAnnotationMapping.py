@@ -44,6 +44,7 @@ def buildPartSequence(record: SeqRecord, parentIndex: int,
     parentExact = parentKnown and all(isinstance(x.start, ExactPosition) and
                       isinstance(x.end, ExactPosition)
                       for x in parent.location.parts)
+    sequenceHash = None
     for index, feature in enumerate(record.features):
         if feature is parent:
             continue
@@ -113,10 +114,13 @@ def buildPartSequence(record: SeqRecord, parentIndex: int,
         label = next((str(qualifiers[key][0]) for key in
                       ('label', 'gene', 'product', 'note')
                       if qualifiers.get(key)), feature.type)
+        # The extracted sequence stays unchanged throughout this conversion.
+        if sequenceHash is None:
+            sequenceHash = sequence.sequenceSha256
         sequence.features.append(SequenceFeature(id=str(uuid4()), label=label,
             type=feature.type, strand=strand, segments=localSegments,
             coordinateSystem=sequence.featureCoordinateSystem,
-            qualifiers=qualifiers, sequenceSha256=sequence.sequenceSha256,
+            qualifiers=qualifiers, sequenceSha256=sequenceHash,
             status=status, source=FeatureSource(sha256=digest, format=formatName,
                 recordID=record.id, featureIndex=index,
                 originalLocation=original, rawFormatMetadata=deepcopy(raw), uploadID=source.get('uploadID'))))

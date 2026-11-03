@@ -34,6 +34,27 @@ class ImportContractTests(unittest.TestCase):
     def imported(self, **options):
         return Factory.createFromSequenceFile(str(self.path), 'GenBank', 'parent', **options)
 
+    def test_import_hash_is_fresh_after_file_and_sequence_changes(self):
+        features = [self.feature(SimpleLocation(0, 8, 1), 'parent'),
+                    self.feature(SimpleLocation(1, 3, 1), 'child'),
+                    self.feature(SimpleLocation(4, 6, -1), 'reverse')]
+        self.write(features, 'AACCGTTA')
+        first = self.imported()
+        oldHash = sha256(b'AACCGTTA').hexdigest()
+        self.write(features, 'TTGGAACC')
+        second = self.imported()
+        newHash = sha256(b'TTGGAACC').hexdigest()
+        self.assertEqual(first.sequenceSha256, oldHash)
+        self.assertEqual(second.sequenceSha256, newHash)
+        self.assertTrue(all(f['sequenceSha256'] == oldHash for f in first.features))
+        self.assertTrue(all(f['sequenceSha256'] == newHash for f in second.features))
+        second.updateSequence('ACGT')
+        self.assertEqual(second.sequenceSha256, sha256(b'ACGT').hexdigest())
+        self.assertTrue(all(f['sequenceSha256'] == newHash and f['status'] == 'stale'
+                            for f in second.features))
+        self.assertEqual(second.annotationHistory[-1]['sequenceSha256'], newHash)
+        self.assertEqual(first.sequence, 'AACCGTTA')
+
     def test_nonzero_parent_coordinates_and_single_base_on_both_strands(self):
         fragment = 'AACCGTTA' * 10
         for strand, segment, base, expected in (
