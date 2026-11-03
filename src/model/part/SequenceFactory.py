@@ -6,9 +6,8 @@ Created on Sat Aug  9 11:11:22 2025
 """
 
 import json
-from infrastructure.file.Genbank import GenbankFile
-from infrastructure.file.Snapgene import SnapgeneFile
-from .Sequence import PartSequence, RegionAnnotation
+from infrastructure.file.Annotations import importPartSequence
+from .Sequence import PartSequence
 
 
 class PartSequenceFactory:
@@ -99,6 +98,5 @@ class PartSequenceFactory:
         PartSequence
             A new PartSequence object.
         """
-        from infrastructure.file.Annotations import importPartSequence
         return importPartSequence(filename, fileType, name, qualifierKey, start,
                                   insertStart, insertStop, extraFeatureAsAnnotation)
