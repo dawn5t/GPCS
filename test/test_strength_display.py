@@ -40,6 +40,23 @@ class StrengthDisplayTests(unittest.TestCase):
             kwargs.get('partName', 'example'), kwargs.get('sequence', 'ATGC'),
             [self.record] if records is None else records)
 
+    def test_complete_selection_preserves_fallback_and_configured_failures(self):
+        from application.query.StrengthDisplay import selectStrengthMeasurement
+        def select(records):
+            return selectStrengthMeasurement(str(self.root), 8, 'example', 'ATGC', records)
+        chosen = select([self.record])
+        self.assertEqual((chosen.reason, chosen.index), ('first-valid-default', 0))
+        self.assertEqual(chosen.measurementIDs, [measurementIdentity(8, self.record)])
+        self.assertEqual(select([]).reason, 'no-valid-measurements')
+        self.write()
+        self.assertEqual(select([self.record]).reason, 'display-default')
+        self.assertEqual(select([]).reason, 'default-unavailable')
+        duplicate = select([self.record, deepcopy(self.record)])
+        self.assertEqual((duplicate.reason, duplicate.index), ('default-ambiguous', None))
+        self.file.write_text('{bad', encoding='utf-8')
+        invalid = select([self.record])
+        self.assertEqual((invalid.reason, invalid.index), ('default-unavailable', None))
+
     def test_no_file_is_unconfigured_and_does_not_write(self):
         self.assertEqual(self.resolve(), {'version': 1, 'status': 'unconfigured',
             'ruleID': None, 'measurementID': None})

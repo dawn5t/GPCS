@@ -4,58 +4,17 @@ The optional static-root/strength-display.json is read only. Content identities
 are hashes of the detail payload, not persisted database or scientific IDs.
 """
 from collections.abc import Mapping, Sequence
-from decimal import Decimal
+from dataclasses import dataclass
 import hashlib
 import json
 import math
 from pathlib import Path
 import re
+from .MeasurementIdentity import measurementIdentity, _encoded
 
 
+# Bound the optional local preference file read; retain the existing 1 MiB limit.
 MAX_CONFIG_BYTES = 1024 * 1024
-
-
-def _canonical(value):
-    if isinstance(value, Mapping):
-        if any(not isinstance(key, str) for key in value):
-            raise TypeError('Only string object keys are supported')
-        return ['object', [[key, _canonical(value[key])] for key in sorted(value)]]
-    if isinstance(value, (list, tuple)):
-        return ['array', [_canonical(item) for item in value]]
-    if type(value) in (int, float):
-        if isinstance(value, float) and not math.isfinite(value):
-            raise ValueError('Non-finite number')
-        number = format(Decimal(str(value)), 'f')
-        if '.' in number:
-            number = number.rstrip('0').rstrip('.')
-        if Decimal(number) == 0:
-            number = '0'
-        return ['number', number]
-    if value is None or type(value) in (str, bool):
-        return [type(value).__name__, value]
-    raise TypeError('Unsupported content type')
-
-
-def _encoded(value) -> str:
-    return json.dumps(_canonical(value), sort_keys=True, separators=(',', ':'),
-                      ensure_ascii=False, allow_nan=False)
-
-
-def measurementIdentity(partID: int, record: Mapping) -> str:
-    """Stable across list/dictionary order; includes supplied provenance.
-
-    Environment ordering is immaterial. Distribution sample ordering remains
-    part of the content. Duplicate records intentionally receive the same ID.
-    """
-    content = {'partID': partID, 'measure': record['measure'],
-               'environment': sorted(record.get('environment') or [], key=_encoded),
-               'referenceID': record.get('referenceID'),
-               'calibrationID': record.get('calibrationID')}
-    for key in ('methodID', 'provenance'):
-        if key in record:
-            content[key] = record[key]
-    digest = hashlib.sha256(_encoded(content).encode('utf-8')).hexdigest()
-    return 'content-v1:' + digest
 
 
 def _keys(value, expected):
@@ -127,6 +86,23 @@ def _decision(status, ruleID=None, measurementID=None):
             'measurementID': measurementID}
 
 
+def _loadConfig(staticPath: str):
+    try:
+        with (Path(staticPath) / 'strength-display.json').open('rb') as stream:
+            payload = stream.read(MAX_CONFIG_BYTES + 1)
+        if len(payload) > MAX_CONFIG_BYTES:
+            return None, 'invalid'
+        config = json.loads(payload.decode('utf-8'), object_pairs_hook=_unique_object,
+                            parse_constant=_reject_constant)
+        _validate(config)
+    except FileNotFoundError:
+        return None, 'unconfigured'
+    except (OSError, UnicodeError, ValueError, TypeError, RecursionError):
+        return None, 'invalid'
+
+    return config, None
+
+
 def resolveStrengthDisplayDefault(staticPath: str, partID: int, partName: str,
                                   sequence: str, strengths: Sequence[Mapping]) -> dict:
     """Resolve only this Part's supplied measurements; never scan or write data.
@@ -135,18 +111,9 @@ def resolveStrengthDisplayDefault(staticPath: str, partID: int, partName: str,
     and competing rules for that ID are ambiguous. Invalid files fail closed
     without leaking paths or parse errors into detail responses.
     """
-    try:
-        with (Path(staticPath) / 'strength-display.json').open('rb') as stream:
-            payload = stream.read(MAX_CONFIG_BYTES + 1)
-        if len(payload) > MAX_CONFIG_BYTES:
-            return _decision('invalid')
-        config = json.loads(payload.decode('utf-8'), object_pairs_hook=_unique_object,
-                            parse_constant=_reject_constant)
-        _validate(config)
-    except FileNotFoundError:
-        return _decision('unconfigured')
-    except (OSError, UnicodeError, ValueError, TypeError, RecursionError):
-        return _decision('invalid')
+    config, status = _loadConfig(staticPath)
+    if status is not None:
+        return _decision(status)
 
     rules = [rule for rule in config['rules']
              if rule['enabled'] and rule['part']['ID'] == partID]
@@ -181,3 +148,44 @@ def resolveStrengthDisplayDefault(staticPath: str, partID: int, partName: str,
     if len(candidates) == 1:
         return _decision('selected', rule['id'], candidates[0])
     return _decision('ambiguous' if candidates else 'missing', rule['id'])
+
+
+@dataclass
+class StrengthSelection:
+    """One decision and a position in the supplied eligible response records."""
+    default: dict
+    reason: str
+    index: int | None
+    measurementIDs: list[str | None]
+
+
+def selectStrengthMeasurement(staticPath: str, partID: int, partName: str,
+                              sequence: str, strengths: Sequence[Mapping]) -> StrengthSelection:
+    """Select from eligible records in display order without changing their content.
+
+    The adapter checks raw values before response coercion. A record whose
+    optional provenance cannot be hashed can still be the unconfigured first
+    eligible value, as before, but cannot match a configured content identity.
+    """
+    identities = []
+    for record in strengths:
+        try:
+            identities.append(measurementIdentity(partID, record))
+        except (TypeError, ValueError, RecursionError):
+            identities.append(None)
+    default = resolveStrengthDisplayDefault(staticPath, partID, partName, sequence, strengths)
+    status = default['status']
+    index = None
+    if status == 'selected':
+        matches = [i for i, identity in enumerate(identities)
+                   if identity == default['measurementID']]
+        if len(matches) == 1:
+            index, reason = matches[0], 'display-default'
+        else:
+            reason = 'default-ambiguous' if len(matches) > 1 else 'default-unavailable'
+    elif status == 'unconfigured':
+        index = 0 if strengths else None
+        reason = 'first-valid-default' if index is not None else 'no-valid-measurements'
+    else:
+        reason = 'default-ambiguous' if status == 'ambiguous' else 'default-unavailable'
+    return StrengthSelection(default, reason, index, identities)
