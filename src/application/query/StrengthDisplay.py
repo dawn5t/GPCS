@@ -103,53 +103,6 @@ def _loadConfig(staticPath: str):
     return config, None
 
 
-def resolveStrengthDisplayDefault(staticPath: str, partID: int, partName: str,
-                                  sequence: str, strengths: Sequence[Mapping]) -> dict:
-    """Resolve only this Part's supplied measurements; never scan or write data.
-
-    An enabled rule targets a Part ID. Changed name/hash means a missing match,
-    and competing rules for that ID are ambiguous. Invalid files fail closed
-    without leaking paths or parse errors into detail responses.
-    """
-    config, status = _loadConfig(staticPath)
-    if status is not None:
-        return _decision(status)
-
-    rules = [rule for rule in config['rules']
-             if rule['enabled'] and rule['part']['ID'] == partID]
-    if not rules:
-        return _decision('unconfigured')
-    if len(rules) != 1:
-        return _decision('ambiguous')
-    rule = rules[0]
-    expectedPart = rule['part']
-    if (expectedPart['name'] != partName
-            or expectedPart['sequenceSha256'].lower()
-            != hashlib.sha256(sequence.encode('utf-8')).hexdigest()):
-        return _decision('missing', rule['id'])
-    match = rule['match']
-    expectedEnvironment = _environment(match['environment'])
-    candidates = []
-    for record in strengths:
-        try:
-            value = record['measure']['value']
-            if type(value) not in (int, float) or (type(value) is float and not math.isfinite(value)):
-                continue
-            # API conditions can carry optional distribution fields. Match the
-            # explicit rule fields, while identity retains the full content.
-            environment = [{key: condition[key] for key in ('name', 'value', 'unit')}
-                           for condition in record.get('environment', [])]
-            if (record['measure']['unit'] == match['unit']
-                    and record.get('referenceID') == match['referenceID']
-                    and _environment(environment) == expectedEnvironment):
-                candidates.append(measurementIdentity(partID, record))
-        except (KeyError, TypeError, ValueError, RecursionError):
-            continue
-    if len(candidates) == 1:
-        return _decision('selected', rule['id'], candidates[0])
-    return _decision('ambiguous' if candidates else 'missing', rule['id'])
-
-
 @dataclass
 class StrengthSelection:
     """One decision and a position in the supplied eligible response records."""
@@ -159,33 +112,102 @@ class StrengthSelection:
     measurementIDs: list[str | None]
 
 
+class StrengthDisplayPreferences:
+    """One validated configuration read, owned by a request or explicit caller.
+
+    Methods reuse this read even if the file changes. Construct a new instance
+    for the next request; there is no process-wide cache or mutable config output.
+    """
+    def __init__(self, staticPath: str):
+        self._config, self._status = _loadConfig(staticPath)
+
+    def resolveDefault(self, partID: int, partName: str,
+                       sequence: str, strengths: Sequence[Mapping]) -> dict:
+        """Resolve only this Part's supplied measurements; never scan or write data.
+
+        An enabled rule targets a Part ID. Changed name/hash means a missing match,
+        and competing rules for that ID are ambiguous. Invalid files fail closed
+        without leaking paths or parse errors into detail responses.
+        """
+        config, status = self._config, self._status
+        if status is not None:
+            return _decision(status)
+
+        rules = [rule for rule in config['rules']
+                 if rule['enabled'] and rule['part']['ID'] == partID]
+        if not rules:
+            return _decision('unconfigured')
+        if len(rules) != 1:
+            return _decision('ambiguous')
+        rule = rules[0]
+        expectedPart = rule['part']
+        if (expectedPart['name'] != partName
+                or expectedPart['sequenceSha256'].lower()
+                != hashlib.sha256(sequence.encode('utf-8')).hexdigest()):
+            return _decision('missing', rule['id'])
+        match = rule['match']
+        expectedEnvironment = _environment(match['environment'])
+        candidates = []
+        for record in strengths:
+            try:
+                value = record['measure']['value']
+                if type(value) not in (int, float) or (type(value) is float and not math.isfinite(value)):
+                    continue
+                # API conditions can carry optional distribution fields. Match the
+                # explicit rule fields, while identity retains the full content.
+                environment = [{key: condition[key] for key in ('name', 'value', 'unit')}
+                               for condition in record.get('environment', [])]
+                if (record['measure']['unit'] == match['unit']
+                        and record.get('referenceID') == match['referenceID']
+                        and _environment(environment) == expectedEnvironment):
+                    candidates.append(measurementIdentity(partID, record))
+            except (KeyError, TypeError, ValueError, RecursionError):
+                continue
+        if len(candidates) == 1:
+            return _decision('selected', rule['id'], candidates[0])
+        return _decision('ambiguous' if candidates else 'missing', rule['id'])
+
+    def select(self, partID: int, partName: str,
+               sequence: str, strengths: Sequence[Mapping]) -> StrengthSelection:
+        """Select from eligible records in display order without changing their content.
+
+        The adapter checks raw values before response coercion. A record whose
+        optional provenance cannot be hashed can still be the unconfigured first
+        eligible value, as before, but cannot match a configured content identity.
+        """
+        identities = []
+        for record in strengths:
+            try:
+                identities.append(measurementIdentity(partID, record))
+            except (TypeError, ValueError, RecursionError):
+                identities.append(None)
+        default = self.resolveDefault(partID, partName, sequence, strengths)
+        status = default['status']
+        index = None
+        if status == 'selected':
+            matches = [i for i, identity in enumerate(identities)
+                       if identity == default['measurementID']]
+            if len(matches) == 1:
+                index, reason = matches[0], 'display-default'
+            else:
+                reason = 'default-ambiguous' if len(matches) > 1 else 'default-unavailable'
+        elif status == 'unconfigured':
+            index = 0 if strengths else None
+            reason = 'first-valid-default' if index is not None else 'no-valid-measurements'
+        else:
+            reason = 'default-ambiguous' if status == 'ambiguous' else 'default-unavailable'
+        return StrengthSelection(default, reason, index, identities)
+
+
+def resolveStrengthDisplayDefault(staticPath: str, partID: int, partName: str,
+                                  sequence: str, strengths: Sequence[Mapping]) -> dict:
+    """Compatibility entry: read current preferences for this single decision."""
+    return StrengthDisplayPreferences(staticPath).resolveDefault(
+        partID, partName, sequence, strengths)
+
+
 def selectStrengthMeasurement(staticPath: str, partID: int, partName: str,
                               sequence: str, strengths: Sequence[Mapping]) -> StrengthSelection:
-    """Select from eligible records in display order without changing their content.
-
-    The adapter checks raw values before response coercion. A record whose
-    optional provenance cannot be hashed can still be the unconfigured first
-    eligible value, as before, but cannot match a configured content identity.
-    """
-    identities = []
-    for record in strengths:
-        try:
-            identities.append(measurementIdentity(partID, record))
-        except (TypeError, ValueError, RecursionError):
-            identities.append(None)
-    default = resolveStrengthDisplayDefault(staticPath, partID, partName, sequence, strengths)
-    status = default['status']
-    index = None
-    if status == 'selected':
-        matches = [i for i, identity in enumerate(identities)
-                   if identity == default['measurementID']]
-        if len(matches) == 1:
-            index, reason = matches[0], 'display-default'
-        else:
-            reason = 'default-ambiguous' if len(matches) > 1 else 'default-unavailable'
-    elif status == 'unconfigured':
-        index = 0 if strengths else None
-        reason = 'first-valid-default' if index is not None else 'no-valid-measurements'
-    else:
-        reason = 'default-ambiguous' if status == 'ambiguous' else 'default-unavailable'
-    return StrengthSelection(default, reason, index, identities)
+    """Compatibility entry: read current preferences for this single selection."""
+    return StrengthDisplayPreferences(staticPath).select(
+        partID, partName, sequence, strengths)

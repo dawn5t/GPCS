@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from application.query.StrengthDisplay import (
-    MAX_CONFIG_BYTES, measurementIdentity, resolveStrengthDisplayDefault,
+    MAX_CONFIG_BYTES, StrengthDisplayPreferences, measurementIdentity, resolveStrengthDisplayDefault,
 )
 
 
@@ -39,6 +39,29 @@ class StrengthDisplayTests(unittest.TestCase):
         return resolveStrengthDisplayDefault(str(self.root), kwargs.get('partID', 8),
             kwargs.get('partName', 'example'), kwargs.get('sequence', 'ATGC'),
             [self.record] if records is None else records)
+
+    def test_preferences_snapshot_is_stable_and_new_loads_see_file_changes(self):
+        self.write()
+        preferences = StrengthDisplayPreferences(str(self.root))
+        def selected(snapshot):
+            return snapshot.select(8, 'example', 'ATGC', [self.record])
+        self.assertEqual(selected(preferences).reason, 'display-default')
+        self.file.write_text('{bad', encoding='utf-8')
+        invalid = StrengthDisplayPreferences(str(self.root))
+        self.assertEqual(selected(preferences).reason, 'display-default')
+        self.assertEqual(selected(invalid).default['status'], 'invalid')
+        self.assertEqual(self.resolve()['status'], 'invalid')
+        self.file.unlink()
+        absent = StrengthDisplayPreferences(str(self.root))
+        self.write()
+        self.assertEqual(selected(absent).reason, 'first-valid-default')
+        self.assertEqual(selected(invalid).default['status'], 'invalid')
+        self.assertEqual(selected(StrengthDisplayPreferences(str(self.root))).reason, 'display-default')
+        changed = selected(preferences)
+        changed.default['status'] = 'changed'
+        self.assertEqual(selected(preferences).default['status'], 'selected')
+        with tempfile.TemporaryDirectory() as other:
+            self.assertEqual(selected(StrengthDisplayPreferences(other)).reason, 'first-valid-default')
 
     def test_complete_selection_preserves_fallback_and_configured_failures(self):
         from application.query.StrengthDisplay import selectStrengthMeasurement
