@@ -1,7 +1,8 @@
 """Lossless imported feature metadata; all modern coordinates are zero based half open."""
 from hashlib import sha256
 from uuid import uuid4
-from Bio import SeqIO
+from contextlib import closing
+from .AnnotatedFile import iterAnnotatedRecords
 from Bio.SeqFeature import ExactPosition
 from model.part.Annotation import FeatureSegment, FeatureSource, SequenceFeature, SourceFile
 
@@ -14,31 +15,9 @@ def importPartSequence(filename, fileType, name, qualifierKey, start,
         raise ValueError('Unsupported sequence format')
     with open(filename, 'rb') as stream:
         digest = sha256(stream.read()).hexdigest()
-    rawFeatures = []
-    if formatName == 'snapgene':
-        from io import BytesIO
-        from struct import unpack
-        from xml.etree.ElementTree import fromstring
-        packets = []
-        with open(filename, 'rb') as binary:
-            while header := binary.read(5):
-                kind, size = unpack('>BI', header)
-                data = binary.read(size)
-                packets.append((kind, header, data))
-        preamble = b''.join(header + data for kind, header, data in packets if kind in (9, 0))
-        for kind, header, data in packets:
-            if kind == 10:
-                rawFeatures.extend(dict(directionality=node.get('directionality', '1'),
-                    segments=[dict(segment.attrib) for segment in node.findall('Segment')])
-                    for node in fromstring(data).findall('Feature'))
-            elif kind == 5:
-                # Primer packets also append features. Let the same parser apply
-                # its binding-site filters, so raw metadata stays in exact order.
-                primers = SeqIO.read(BytesIO(preamble + header + data), 'snapgene')
-                rawFeatures.extend({} for _ in primers.features)
-    mode = 'rb' if formatName == 'snapgene' else 'r'
-    with open(filename, mode) as stream:
-        for record in SeqIO.parse(stream, formatName):
+    with closing(iterAnnotatedRecords(filename, formatName)) as records:
+        for parsed in records:
+            record, rawFeatures = parsed.record, parsed.rawFeatures
             for parentIndex, parent in enumerate(record.features):
                 if name not in parent.qualifiers.get(qualifierKey, []):
                     continue
