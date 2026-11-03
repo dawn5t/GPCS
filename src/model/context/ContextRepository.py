@@ -6,6 +6,7 @@ Created on Sun Sep 14 10:49:14 2025
 """
 
 import os
+from .ContextReader import ContextReader
 from infrastructure.relationship.Index import relationshipMutation
 from infrastructure.database.StaticResource import ContextDB
 from infrastructure.file.Metafile import BaseMetafile
@@ -19,31 +20,13 @@ from .ContextRepresentation import ContextsPreview
 from .Unit import BaseUnitIterator
 
 
-class BaseContextRepository(BaseEntitySearch, BaseFilteredQuery):
+class BaseContextRepository(ContextReader, BaseEntitySearch, BaseFilteredQuery):
     """
     The base class of repositories for BaseContext.
     """
-    metaFilename = 'meta.txt'
-    unitFilename = 'unit.json'
-    referenceFilename = 'reference.json'
     filterNames = ['ID', 'name', 'contextType', 'host', 'partID']
     filterTypeMap = {'ID': int, 'name': str, 'contextType': str, 'host': str, 
                      'partID': int}
-    
-    def __init__(self, database: ContextDB):
-        """
-        Initialize a BaseContextRepository object.
-
-        Parameters
-        ----------
-        database : ContextDB
-            A database of genetic contexts.
-
-        Returns
-        -------
-        None.
-        """
-        self.database = database
     
     def count(self) -> int:
         """
@@ -55,23 +38,6 @@ class BaseContextRepository(BaseEntitySearch, BaseFilteredQuery):
             Total number of contexts in the database.
         """
         return self.database.count()
-    
-    def exists(self, ID: int) -> bool:
-        """
-        Determine if a genetic context of given identity already exists in 
-        the database
-        
-        Parameters
-        ----------
-        ID : int
-            The identity of the context to search.
-        
-        Returns
-        -------
-        bool
-            Whether the specified context exists.
-        """
-        return self.database.exists(ID)
     
     def availableFilters(self) -> list[str]:
         """
@@ -135,52 +101,6 @@ class BaseContextRepository(BaseEntitySearch, BaseFilteredQuery):
                                [X.host for X in matchedItems],
                                totalCount=matchedCount)
 
-    def retrieveByID(self, ID: int) -> BaseContext:
-        """
-        Retrieve a genetic context with given ID from database
-
-        Parameters
-        ----------
-        ID : int
-            The identity of a genetic context.
-        
-        Raises
-        ------
-        ContextNotFoundException
-            Raised when the context of specified ID does not exist.
-
-        Returns
-        -------
-        BaseContext
-            A BaseContext object containing the parameter space 
-            for optimization.
-        """
-        if not self.exists(ID):
-            raise ContextNotFoundException(ID)
-        
-        # Read the metadata
-        dataDir = self.database.dataDirectory(ID)
-        metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
-        metaInformation = metaFile.get(['contextType', 'host', 'name'])
-        contextType = metaInformation['contextType']
-        host = metaInformation['host']
-        
-        # Read the component units and references
-        unitFilename = os.path.join(dataDir, self.unitFilename)
-        referenceFilename = os.path.join(dataDir, self.referenceFilename)
-        if os.path.isfile(unitFilename) and \
-           os.path.isfile(referenceFilename):
-            context = BaseContextFactory.createFromFile(contextType,
-                                                        unitFilename, 
-                                                        referenceFilename)
-            context.host = host
-        else:
-            context = BaseContext(ID, contextType, host)
-        
-        context.ID = ID
-        context.name = metaInformation['name']
-        
-        return context
     
     @relationshipMutation
     def deposit(self, context: BaseContext) -> int:

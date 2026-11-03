@@ -13,7 +13,7 @@ from application.query.Relationship import (
     RelationshipInvalidQuery)
 from infrastructure.relationship.Index import RelationshipIndex
 from infrastructure.database.StaticResource import BaseStaticResource
-from model.experiment.ExperimentRepository import BaseExperimentRepository
+from model.experiment.ExperimentReader import ExperimentReader
 from test_infrastructure.relationship.fixtures import makeDataset
 
 
@@ -48,7 +48,7 @@ class RelationshipIndexTests(unittest.TestCase):
     def test_indexed_reads_do_not_enumerate_or_load_sources(self):
         self.ready()
         with patch.object(BaseStaticResource, "idList", side_effect=AssertionError("source scan")), \
-             patch.object(BaseExperimentRepository, "retrieveByID", side_effect=AssertionError("source read")), \
+             patch.object(ExperimentReader, "retrieveByID", side_effect=AssertionError("source read")), \
              patch.object(RelationshipIndex, "rebuild", side_effect=AssertionError("GET rebuild")), \
              patch("os.listdir", side_effect=AssertionError("enumeration")):
             result = self.query.view("part", 3, "direct-records", pageSize=1)
@@ -85,7 +85,7 @@ class RelationshipIndexTests(unittest.TestCase):
         from model.experiment.Measurement import BaseMeasurement
         from model.experiment.Gene import BaseGene
         from model.quantity.Measure import BaseMeasure
-        original = BaseExperimentRepository.retrieveByID
+        original = ExperimentReader.retrieveByID
         def retrieve(repository, ID):
             experiment = original(repository, ID)
             if ID == 1:
@@ -99,7 +99,7 @@ class RelationshipIndexTests(unittest.TestCase):
                 records[0].gene.partIDs = [3, 3, 7]
                 experiment.records = records
             return experiment
-        with patch.object(BaseExperimentRepository, "retrieveByID", new=retrieve):
+        with patch.object(ExperimentReader, "retrieveByID", new=retrieve):
             self.ready()
         result = self.query.view("part", 3, "direct-records")
         self.assertEqual(result["counts"]["directRecords"], 4)
