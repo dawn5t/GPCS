@@ -10,35 +10,7 @@ import json
 import math
 from pathlib import Path
 import re
-from .MeasurementIdentity import measurementIdentity, _encoded
-
-
-# Bound the optional local preference file read; retain the existing 1 MiB limit.
-MAX_CONFIG_BYTES = 1024 * 1024
-
-
-def _keys(value, expected):
-    if not isinstance(value, dict) or set(value) != set(expected):
-        raise ValueError('Invalid schema')
-
-
-def _integer(value):
-    return type(value) is int
-
-
-def _environment(conditions):
-    if not isinstance(conditions, list):
-        raise ValueError('Invalid environment')
-    names = set()
-    for condition in conditions:
-        _keys(condition, ('name', 'value', 'unit'))
-        if (not isinstance(condition['name'], str) or not condition['name']
-                or condition['name'] in names
-                or not isinstance(condition['unit'], str)
-                or type(condition['value']) not in (str, int, float)):
-            raise ValueError('Invalid condition')
-        names.add(condition['name'])
-    return tuple(sorted(_encoded(condition) for condition in conditions))
+from .MeasurementIdentity import measurementIdentity, encodeCanonicalContent
 
 
 def _unique_object(pairs):
@@ -54,53 +26,9 @@ def _reject_constant(value):
     raise ValueError('Non-finite JSON number')
 
 
-def _validate(config):
-    _keys(config, ('version', 'rules'))
-    if type(config['version']) is not int or config['version'] != 1:
-        raise ValueError('Invalid version')
-    if not isinstance(config['rules'], list):
-        raise ValueError('Invalid rules')
-    ids = set()
-    for rule in config['rules']:
-        _keys(rule, ('id', 'enabled', 'part', 'match'))
-        if (not isinstance(rule['id'], str) or not rule['id']
-                or rule['id'] in ids or type(rule['enabled']) is not bool):
-            raise ValueError('Invalid rule')
-        ids.add(rule['id'])
-        part = rule['part']
-        _keys(part, ('ID', 'name', 'sequenceSha256'))
-        if (not _integer(part['ID']) or not isinstance(part['name'], str)
-                or not part['name'] or not isinstance(part['sequenceSha256'], str)
-                or re.fullmatch(r'[0-9a-fA-F]{64}', part['sequenceSha256']) is None):
-            raise ValueError('Invalid part')
-        match = rule['match']
-        _keys(match, ('unit', 'referenceID', 'environment'))
-        if (not isinstance(match['unit'], str)
-                or (match['referenceID'] is not None and not _integer(match['referenceID']))):
-            raise ValueError('Invalid match')
-        _environment(match['environment'])
-
-
 def _decision(status, ruleID=None, measurementID=None):
     return {'version': 1, 'status': status, 'ruleID': ruleID,
             'measurementID': measurementID}
-
-
-def _loadConfig(staticPath: str):
-    try:
-        with (Path(staticPath) / 'strength-display.json').open('rb') as stream:
-            payload = stream.read(MAX_CONFIG_BYTES + 1)
-        if len(payload) > MAX_CONFIG_BYTES:
-            return None, 'invalid'
-        config = json.loads(payload.decode('utf-8'), object_pairs_hook=_unique_object,
-                            parse_constant=_reject_constant)
-        _validate(config)
-    except FileNotFoundError:
-        return None, 'unconfigured'
-    except (OSError, UnicodeError, ValueError, TypeError, RecursionError):
-        return None, 'invalid'
-
-    return config, None
 
 
 @dataclass
@@ -118,8 +46,72 @@ class StrengthDisplayPreferences:
     Methods reuse this read even if the file changes. Construct a new instance
     for the next request; there is no process-wide cache or mutable config output.
     """
+    # Engineering cap for one local preferences file, not a dataset-size limit.
+    # Read one extra byte to distinguish a valid 1 MiB file from an oversized one.
+    MAX_CONFIG_BYTES = 1024 * 1024
+
     def __init__(self, staticPath: str):
-        self._config, self._status = _loadConfig(staticPath)
+        self._config, self._status = self._readConfig(staticPath)
+
+    def _readConfig(self, staticPath: str):
+        try:
+            with (Path(staticPath) / 'strength-display.json').open('rb') as stream:
+                payload = stream.read(self.MAX_CONFIG_BYTES + 1)
+            if len(payload) > self.MAX_CONFIG_BYTES:
+                return None, 'invalid'
+            config = json.loads(payload.decode('utf-8'), object_pairs_hook=_unique_object,
+                                parse_constant=_reject_constant)
+            self._validateConfig(config)
+        except FileNotFoundError:
+            return None, 'unconfigured'
+        except (OSError, UnicodeError, ValueError, TypeError, RecursionError):
+            return None, 'invalid'
+
+        return config, None
+
+    def _validateConfig(self, config):
+        self._checkKeys(config, ('version', 'rules'))
+        if type(config['version']) is not int or config['version'] != 1:
+            raise ValueError('Invalid version')
+        if not isinstance(config['rules'], list):
+            raise ValueError('Invalid rules')
+        ids = set()
+        for rule in config['rules']:
+            self._checkKeys(rule, ('id', 'enabled', 'part', 'match'))
+            if (not isinstance(rule['id'], str) or not rule['id']
+                    or rule['id'] in ids or type(rule['enabled']) is not bool):
+                raise ValueError('Invalid rule')
+            ids.add(rule['id'])
+            part = rule['part']
+            self._checkKeys(part, ('ID', 'name', 'sequenceSha256'))
+            if (type(part['ID']) is not int or not isinstance(part['name'], str)
+                    or not part['name'] or not isinstance(part['sequenceSha256'], str)
+                    or re.fullmatch(r'[0-9a-fA-F]{64}', part['sequenceSha256']) is None):
+                raise ValueError('Invalid part')
+            match = rule['match']
+            self._checkKeys(match, ('unit', 'referenceID', 'environment'))
+            if (not isinstance(match['unit'], str)
+                    or (match['referenceID'] is not None and type(match['referenceID']) is not int)):
+                raise ValueError('Invalid match')
+            self._environmentIdentity(match['environment'])
+
+    def _checkKeys(self, value, expected):
+        if not isinstance(value, dict) or set(value) != set(expected):
+            raise ValueError('Invalid schema')
+
+    def _environmentIdentity(self, conditions):
+        if not isinstance(conditions, list):
+            raise ValueError('Invalid environment')
+        names = set()
+        for condition in conditions:
+            self._checkKeys(condition, ('name', 'value', 'unit'))
+            if (not isinstance(condition['name'], str) or not condition['name']
+                    or condition['name'] in names
+                    or not isinstance(condition['unit'], str)
+                    or type(condition['value']) not in (str, int, float)):
+                raise ValueError('Invalid condition')
+            names.add(condition['name'])
+        return tuple(sorted(encodeCanonicalContent(condition) for condition in conditions))
 
     def resolveDefault(self, partID: int, partName: str,
                        sequence: str, strengths: Sequence[Mapping]) -> dict:
@@ -146,7 +138,7 @@ class StrengthDisplayPreferences:
                 != hashlib.sha256(sequence.encode('utf-8')).hexdigest()):
             return _decision('missing', rule['id'])
         match = rule['match']
-        expectedEnvironment = _environment(match['environment'])
+        expectedEnvironment = self._environmentIdentity(match['environment'])
         candidates = []
         for record in strengths:
             try:
@@ -159,7 +151,7 @@ class StrengthDisplayPreferences:
                                for condition in record.get('environment', [])]
                 if (record['measure']['unit'] == match['unit']
                         and record.get('referenceID') == match['referenceID']
-                        and _environment(environment) == expectedEnvironment):
+                        and self._environmentIdentity(environment) == expectedEnvironment):
                     candidates.append(measurementIdentity(partID, record))
             except (KeyError, TypeError, ValueError, RecursionError):
                 continue

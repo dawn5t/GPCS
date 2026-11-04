@@ -27,7 +27,8 @@ def _canonical(value):
     raise TypeError('Unsupported content type')
 
 
-def _encoded(value) -> str:
+def encodeCanonicalContent(value) -> str:
+    """Encode the existing content-v1 canonical form for hashing and comparison."""
     return json.dumps(_canonical(value), sort_keys=True, separators=(',', ':'),
                       ensure_ascii=False, allow_nan=False)
 
@@ -39,11 +40,11 @@ def measurementIdentity(partID: int, record: Mapping) -> str:
     part of the content. Duplicate records intentionally receive the same ID.
     """
     content = {'partID': partID, 'measure': record['measure'],
-               'environment': sorted(record.get('environment') or [], key=_encoded),
+               'environment': sorted(record.get('environment') or [], key=encodeCanonicalContent),
                'referenceID': record.get('referenceID'),
                'calibrationID': record.get('calibrationID')}
     for key in ('methodID', 'provenance'):
         if key in record:
             content[key] = record[key]
-    digest = hashlib.sha256(_encoded(content).encode('utf-8')).hexdigest()
+    digest = hashlib.sha256(encodeCanonicalContent(content).encode('utf-8')).hexdigest()
     return 'content-v1:' + digest

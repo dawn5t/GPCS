@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from application.query.StrengthDisplay import (
-    MAX_CONFIG_BYTES, StrengthDisplayPreferences, measurementIdentity, resolveStrengthDisplayDefault,
+    StrengthDisplayPreferences, measurementIdentity, resolveStrengthDisplayDefault,
 )
 
 
@@ -179,12 +179,34 @@ class StrengthDisplayTests(unittest.TestCase):
                 self.assertEqual(self.resolve()['status'], 'invalid')
         self.file.write_bytes(b'\xff')
         self.assertEqual(self.resolve()['status'], 'invalid')
-        self.file.write_bytes(b' ' * (MAX_CONFIG_BYTES + 1))
-        self.assertEqual(self.resolve()['status'], 'invalid')
         with patch('pathlib.Path.open', side_effect=PermissionError('private/path')):
             result = self.resolve()
         self.assertEqual(result['status'], 'invalid')
         self.assertNotIn('private', str(result))
+
+    def test_valid_configuration_at_one_mib_is_accepted_but_one_extra_byte_is_invalid(self):
+        self.write()
+        payload = self.file.read_bytes()
+        payload += b' ' * (1024 * 1024 - len(payload))
+        self.file.write_bytes(payload)
+        self.assertEqual(self.resolve()['status'], 'selected')
+        self.file.write_bytes(payload + b' ')
+        self.assertEqual(self.resolve()['status'], 'invalid')
+
+    def test_measurement_identity_matches_fixed_pre_refactor_vectors(self):
+        # Captured from Core 1f24215 before the encoding interface was renamed.
+        self.assertEqual(measurementIdentity(8, self.record),
+            'content-v1:6457d7df0382a3f1b11a5a5d69ad1b1688deb4562ed58ab92fd01c8eb569330f')
+        vectors = [
+            ({'experimentID': 1}, 'content-v1:075808f2d1a3d0ecf5a490f4e5e992ad1760d6113a9981bfcef8a0ac18fafbd8'),
+            ({'samples': [1, 2]}, 'content-v1:c4a3ab143143e0613dae5df8eff5382acebd5004cd5f79c9286c63e669f03d19'),
+            ({'samples': [2, 1]}, 'content-v1:f30cd5b98cb5add2dd3662d2f616ae6dc49e823ff6fe4b4884af9bcd31cda351'),
+        ]
+        for provenance, expected in vectors:
+            with self.subTest(provenance=provenance):
+                record = deepcopy(self.record)
+                record['provenance'] = provenance
+                self.assertEqual(measurementIdentity(8, record), expected)
 
     def test_strict_rule_validation(self):
         mutations = [lambda r: r.update(extra=1), lambda r: r.update(enabled=1),
