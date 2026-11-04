@@ -52,7 +52,11 @@ class RelationshipIndex:
 
     @contextmanager
     def coordinate(self, writing: bool = False):
-        """Cross-process coordination; queries fail promptly during a writer."""
+        """Share readers and exclude writers using rollback-mode SQLite locks.
+
+        All processes for a dataset must use this protocol together. WAL cannot
+        provide the reader exclusion needed while source/index files change.
+        """
         connection = None
         try:
             if writing:
@@ -61,7 +65,13 @@ class RelationshipIndex:
             else:
                 connection = sqlite3.connect(
                     self.lockFile.as_uri() + "?mode=rw", uri=True, timeout=0.05)
-            connection.execute("BEGIN IMMEDIATE")
+            if connection.execute("PRAGMA journal_mode").fetchone()[0] != "delete":
+                raise sqlite3.OperationalError("Relationship coordination requires DELETE journal mode.")
+            connection.execute("BEGIN EXCLUSIVE" if writing else "BEGIN")
+            if not writing:
+                # BEGIN alone is deferred. Reading the schema acquires a shared
+                # lock, including on legacy empty coordination databases.
+                connection.execute("SELECT name FROM sqlite_schema").fetchall()
         except (OSError, sqlite3.Error) as error:
             if connection is not None:
                 connection.close()
