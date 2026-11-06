@@ -8,4 +8,5 @@
 ## Large language models (LLMs)
 
 - Qwen3.5-27B
+- Qwen3.8-27B
 - OpenAI GPT-6
