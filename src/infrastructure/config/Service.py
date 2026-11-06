@@ -21,7 +21,7 @@ class BaseServiceConfig:
                  locale: str = '', localePath: str = '../locale', 
                  databaseReferenceBaseUrlMap: dict[str, str] = None, 
                  externalTextEncodings: list[str] = None, 
-                 debugOutput = False, originalResourcePath: str | None = None):
+                 debugOutput = False):
         """
         Initialize a BaseServiceConfig object.
 
@@ -75,5 +75,4 @@ class BaseServiceConfig:
         
         self.fileOption = BaseFileConfig(externalTextEncodings)
         
-        self.originalResourcePath = originalResourcePath
         self.debugOutput = debugOutput
