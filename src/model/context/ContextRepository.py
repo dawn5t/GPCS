@@ -28,6 +28,14 @@ class BaseContextRepository(ContextReader, BaseEntitySearch, BaseFilteredQuery):
     filterTypeMap = {'ID': int, 'name': str, 'contextType': str, 'host': str, 
                      'partID': int}
     
+    def exists(self, ID: int) -> bool:
+        """Determine whether this repository contains the requested entity."""
+        return super().exists(ID)
+
+    def retrieveByID(self, ID: int) -> BaseContext:
+        """Retrieve an entity, raising its not-found exception when absent."""
+        return super().retrieveByID(ID)
+
     def count(self) -> int:
         """
         Count all genetic contexts in the database

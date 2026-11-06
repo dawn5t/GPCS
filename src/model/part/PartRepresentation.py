@@ -5,12 +5,15 @@ Created on Thu Oct 30 18:26:26 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from .Part import BasePart
+
+
 class PartsPreview:
     """
     The container class holding the meta-information of multiple parts.
     """
     def __init__(self, IDs: list[int], names: list[str], 
-                 functionalities: list[str], sequences: list[str], parts: list = None):
+                 functionalities: list[str], sequences: list[str], parts: list[BasePart] | None = None):
         """
         Initialize a PartsPreview object.
 

@@ -35,6 +35,14 @@ class BaseExperimentRepository(ExperimentReader, BaseFilteredQuery):
                      'author': str, 'recordCount': int, 
                      'contextID': int, 'partID': int}
     
+    def exists(self, ID: int) -> bool:
+        """Determine whether this repository contains the requested entity."""
+        return super().exists(ID)
+
+    def retrieveByID(self, ID: int) -> BaseExperiment:
+        """Retrieve an entity, raising its not-found exception when absent."""
+        return super().retrieveByID(ID)
+
     def count(self) -> int:
         """
         Count all experimental datasets in the database
