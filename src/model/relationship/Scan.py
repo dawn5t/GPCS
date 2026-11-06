@@ -2,21 +2,11 @@
 from infrastructure.config.Database import BaseDatabaseConfig
 from infrastructure.database.StaticResource import ContextDB, ExperimentDB
 from infrastructure.file.Metafile import BaseMetafile
+from infrastructure.relationship.Index import normalizeID, identityOrder
 from model.context.ContextReader import ContextReader
 from model.context.Unit import BaseUnitIterator
 from model.experiment.ExperimentReader import ExperimentReader
 
-
-def normalizeID(value: object) -> str | None:
-    return None if value is None or value == "" else str(value)
-
-
-def identityOrder(value: object) -> tuple:
-    text = str(value)
-    try:
-        return (0, int(text), text)
-    except ValueError:
-        return (1, 0, text)
 
 
 def scanRelationships(root, publish) -> tuple[int, int]:

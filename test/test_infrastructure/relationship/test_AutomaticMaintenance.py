@@ -16,6 +16,7 @@ from application.maintenance.RebuildRelationships import rebuildRelationships
 from application.query.Relationship import RelationshipQuery
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.file.Metafile import BaseMetafile
+from model.relationship.Maintenance import createRelationshipIndex
 from infrastructure.relationship.Index import RelationshipIndex, RelationshipIndexUnavailable
 from test_infrastructure.relationship.fixtures import makeDataset
 
@@ -25,7 +26,7 @@ class AutomaticIndexTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.config, self.repositories = makeDataset(self.temp.name)
-        self.index = RelationshipIndex(self.config.staticResource)
+        self.index = createRelationshipIndex(self.config.staticResource)
         self.query = RelationshipQuery(self.config)
 
     def state(self):
@@ -250,7 +251,8 @@ class AutomaticIndexTests(unittest.TestCase):
         script = '''import os,sys
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.relationship.Index import RelationshipIndex
-index=RelationshipIndex(BaseServiceConfig(staticResourcePath=sys.argv[1]).staticResource)
+from model.relationship.Maintenance import createRelationshipIndex
+index=createRelationshipIndex(BaseServiceConfig(staticResourcePath=sys.argv[1]).staticResource)
 with index.mutation():
     os._exit(23)
 '''

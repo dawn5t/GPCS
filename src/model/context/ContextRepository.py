@@ -7,7 +7,7 @@ Created on Sun Sep 14 10:49:14 2025
 
 import os
 from .ContextReader import ContextReader
-from infrastructure.relationship.Index import relationshipMutation
+from model.relationship.Maintenance import relationshipMutation
 from infrastructure.database.StaticResource import ContextDB
 from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.filter.FilteredQuery import BaseFilteredQuery

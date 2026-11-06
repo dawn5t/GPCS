@@ -5,14 +5,13 @@ A durable dirty generation is published BEFORE touching source files. Readers
 never scan source folders or build an index, and fail closed while dirty/busy.
 """
 from contextlib import contextmanager
-from functools import wraps
+from datetime import datetime, timezone
 import json
 import threading
 import os
 from pathlib import Path
 import sqlite3
 import uuid
-from .Scan import scanRelationships, normalizeID, identityOrder
 from .Mutation import MutationBatch
 
 
@@ -40,15 +39,31 @@ KINDS = {
 }
 
 
+def normalizeID(value: object) -> str | None:
+    return None if value is None or value == "" else str(value)
+
+
+def identityOrder(value: object) -> tuple:
+    text = str(value)
+    try:
+        return (0, int(text), text)
+    except ValueError:
+        return (1, 0, text)
 
 
 class RelationshipIndex:
-    def __init__(self, config):
+    def __init__(self, config, scanner=None):
+        self.scanner = scanner
         self.root = Path(config.staticPath).resolve()
         self.directory = self.root / ".relationships"
         self.filename = self.directory / "index.sqlite3"
         self.stateFile = self.directory / "state.json"
         self.lockFile = self.directory / "coordination.sqlite3"
+
+    @staticmethod
+    def newGeneration() -> str:
+        timestamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+        return timestamp + '-' + uuid.uuid4().hex
 
     @contextmanager
     def coordinate(self, writing: bool = False):
@@ -107,6 +122,8 @@ class RelationshipIndex:
         operation, but only actual mutations invalidate or rebuild the index.
         SQLite retains coordination with other processes.
         """
+        if self.scanner is None:
+            raise ValueError("A relationship scanner is required for writes")
         batches = getattr(_batches, "active", None)
         if batches is None:
             batches = _batches.active = {}
@@ -201,6 +218,8 @@ class RelationshipIndex:
 
     def rebuild(self) -> dict:
         """Publish one complete generation atomically; failure leaves it dirty."""
+        if self.scanner is None:
+            raise ValueError("A relationship scanner is required for rebuilds")
         if os.path.normcase(str(self.root)) in getattr(_batches, "active", {}):
             raise RelationshipIndexUnavailable("Cannot explicitly rebuild inside a mutation batch.")
         with self.coordinate(writing=True):
@@ -221,7 +240,7 @@ class RelationshipIndex:
 
     def _rebuildLocked(self, failureStatus="rebuild-failed") -> dict:
         """Caller owns coordination; publishing never reacquires the lock."""
-        generation = uuid.uuid4().hex
+        generation = self.newGeneration()
         self.writeState(failureStatus, generation)
         temporary = self.directory / ("build-" + generation + ".sqlite3")
         connection = None
@@ -273,14 +292,4 @@ class RelationshipIndex:
             connection.execute("INSERT INTO entities VALUES (?,?,?,?)",
                                (entityType, entityID, json.dumps(counts), int(partial)))
 
-        return scanRelationships(self.root, publish)
-
-
-def relationshipMutation(method):
-    """Invalidate before source IO and publish after a successful outer batch."""
-    @wraps(method)
-    def wrapped(self, *args, **kwargs):
-        index = RelationshipIndex(self.database.config)
-        with index.mutation():
-            return method(self, *args, **kwargs)
-    return wrapped
+        return self.scanner(self.root, publish)

@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 from application.maintenance.RebuildRelationships import rebuildRelationships
 from application.query.Relationship import RelationshipQuery, RelationshipIndexUnavailable
+from model.relationship.Maintenance import createRelationshipIndex
 from infrastructure.relationship.Index import RelationshipIndex
 from test_infrastructure.relationship.fixtures import makeDataset
 
@@ -63,7 +64,7 @@ class ReadCoordinationTests(unittest.TestCase):
         self.config, self.repositories = makeDataset(self.directory.name)
         rebuildRelationships(self.config)
         self.query = RelationshipQuery(self.config)
-        self.index = RelationshipIndex(self.config.staticResource)
+        self.index = createRelationshipIndex(self.config.staticResource)
 
     def start(self, mode):
         paths = [str(Path(__file__).resolve().parents[3]/'src'),

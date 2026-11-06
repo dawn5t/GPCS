@@ -11,6 +11,7 @@ from application.maintenance.RebuildRelationships import rebuildRelationships
 from application.query.Relationship import (
     RelationshipQuery, RelationshipNotFound, RelationshipIndexUnavailable,
     RelationshipInvalidQuery)
+from model.relationship.Maintenance import createRelationshipIndex
 from infrastructure.relationship.Index import RelationshipIndex
 from infrastructure.database.StaticResource import BaseStaticResource
 from model.experiment.ExperimentReader import ExperimentReader
@@ -44,6 +45,14 @@ class RelationshipIndexTests(unittest.TestCase):
         context = self.query.view("context", 1, "records")
         self.assertEqual(context["counts"], {"records": 3, "structuralParts": 3})
         self.assertEqual(len(context["items"]), 3)
+
+    def test_legacy_uuid_generation_remains_readable(self):
+        legacy = 'fb323f9060fb47a2bb90d7c9344f8757'
+        with patch.object(RelationshipIndex, 'newGeneration', return_value=legacy):
+            self.ready()
+        result = self.query.view('part', 3, 'direct-records')
+        self.assertEqual(result['indexVersion'], legacy)
+        self.assertEqual(result['counts']['directRecords'], 2)
 
     def test_indexed_reads_do_not_enumerate_or_load_sources(self):
         self.ready()
@@ -202,7 +211,7 @@ class RelationshipIndexTests(unittest.TestCase):
                 failures.append(error)
             finally:
                 finished.set()
-        with self.query.index.mutation():
+        with createRelationshipIndex(self.config.staticResource).mutation():
             thread = threading.Thread(target=rebuild)
             thread.start()
             self.assertTrue(entered.wait(2))
@@ -224,6 +233,45 @@ class RelationshipIndexTests(unittest.TestCase):
                 RelationshipQuery(config).view("part", 3, "direct-records")
             rebuildRelationships(config)
             self.assertEqual(RelationshipQuery(config).view("part", 3, "direct-records")["pagination"]["total"], 2)
+
+
+class ReadOnlyIndexTests(unittest.TestCase):
+    def test_unconfigured_writer_fails_before_source_or_state_changes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            from infrastructure.config.Database import BaseDatabaseConfig
+            index = RelationshipIndex(BaseDatabaseConfig(folder))
+            with self.assertRaisesRegex(ValueError, 'scanner'):
+                index.rebuild()
+            with self.assertRaisesRegex(ValueError, 'scanner'):
+                with index.mutation():
+                    self.fail('An unconfigured writer entered source mutation')
+            self.assertFalse(index.directory.exists())
+
+
+class GenerationTests(unittest.TestCase):
+    def test_published_generation_has_readable_utc_time_and_unique_suffix(self):
+        from infrastructure.config.Service import BaseServiceConfig
+        with tempfile.TemporaryDirectory() as directory:
+            index = createRelationshipIndex(BaseServiceConfig(staticResourcePath=directory).staticResource)
+            first = index.rebuild()['indexVersion']
+            second = index.rebuild()['indexVersion']
+            self.assertRegex(first, r'^\d{8}T\d{12}Z-[0-9a-f]{32}$')
+            self.assertNotEqual(first, second)
+
+    def test_fixed_and_backwards_clock_still_publishes_distinct_generations(self):
+        from datetime import datetime, timezone
+        from infrastructure.config.Service import BaseServiceConfig
+        with tempfile.TemporaryDirectory() as directory:
+            index = createRelationshipIndex(BaseServiceConfig(staticResourcePath=directory).staticResource)
+            later = datetime(2026, 11, 6, 12, tzinfo=timezone.utc)
+            earlier = datetime(2026, 11, 5, 12, tzinfo=timezone.utc)
+            with patch('infrastructure.relationship.Index.datetime') as clock:
+                clock.now.side_effect = [later, later, earlier]
+                generations = [index.rebuild()['indexVersion'] for _ in range(3)]
+            self.assertEqual(len(set(generations)), 3)
+            self.assertTrue(generations[0].startswith('20261106T120000000000Z-'))
+            self.assertTrue(generations[2].startswith('20261105T120000000000Z-'))
+            self.assertEqual(json.loads(index.stateFile.read_text())['generation'], generations[-1])
 
 
 if __name__ == "__main__":

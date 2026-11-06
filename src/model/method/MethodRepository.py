@@ -6,7 +6,7 @@ Created on Mon Jan 26 10:36:35 2026
 """
 
 import os
-from infrastructure.relationship.Index import relationshipMutation
+from model.relationship.Maintenance import relationshipMutation
 from infrastructure.database.StaticResource import MethodDB
 from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.filter.FilteredQuery import BaseFilteredQuery

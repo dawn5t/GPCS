@@ -7,7 +7,7 @@ Created on Fri Jul 18 22:00:14 2025
 
 import os
 from .ExperimentReader import ExperimentReader
-from infrastructure.relationship.Index import relationshipMutation
+from model.relationship.Maintenance import relationshipMutation
 from infrastructure.database.StaticResource import ExperimentDB
 from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.filter.FilteredQuery import BaseFilteredQuery

@@ -1,10 +1,10 @@
 """Explicit relationship-index maintenance; never called by normal GETs."""
 from infrastructure.config.Service import BaseServiceConfig
-from infrastructure.relationship.Index import RelationshipIndex
+from model.relationship.Maintenance import createRelationshipIndex
 
 
 def rebuildRelationships(config: BaseServiceConfig) -> dict:
-    return RelationshipIndex(config.staticResource).rebuild()
+    return createRelationshipIndex(config.staticResource).rebuild()
 
 
 def main():

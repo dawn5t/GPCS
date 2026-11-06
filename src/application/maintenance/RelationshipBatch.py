@@ -1,7 +1,7 @@
 """Synchronous relationship maintenance batches (never span an await)."""
 from contextlib import contextmanager
 from functools import wraps
-from infrastructure.relationship.Index import RelationshipIndex
+from model.relationship.Maintenance import createRelationshipIndex
 
 
 @contextmanager
@@ -13,7 +13,7 @@ def relationshipBatch(serviceConfig, *, eager: bool = False):
     Use eager=True around a full read-modify-write operation to lock before
     reading source objects; no-write scopes do not invalidate or rebuild.
     """
-    with RelationshipIndex(serviceConfig.staticResource).batch(eager=eager):
+    with createRelationshipIndex(serviceConfig.staticResource).batch(eager=eager):
         yield
 
 

@@ -1,7 +1,6 @@
 """Lifecycle of one coordinated source-write batch, independent of source readers."""
 from contextlib import ExitStack
 import logging
-import uuid
 
 _logger = logging.getLogger("infrastructure.relationship.Index")
 
@@ -14,7 +13,7 @@ class MutationBatch:
         self.acquired = False
         self.failed = False
         self.blocked = False
-        self.generation = uuid.uuid4().hex
+        self.generation = index.newGeneration()
 
     def acquire(self):
         if not self.acquired:
