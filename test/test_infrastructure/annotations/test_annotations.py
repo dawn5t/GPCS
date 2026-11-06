@@ -69,7 +69,7 @@ class AnnotationTests(unittest.TestCase):
         seq=self.imported()
         copy=PartSequence.fromDict(seq.toDict())
         self.assertEqual(copy.toDict(),seq.toDict())
-        self.assertTrue(all(f['sequenceSha256']==copy.sequenceSha256 for f in copy.features))
+        self.assertTrue(all('sequenceSha256' not in f and 'id' not in f for f in copy.features))
         copy.replace('a c g t'*20)
         self.assertEqual(copy.toDict(),seq.toDict())
         copy.replace('ACGT')
@@ -112,7 +112,7 @@ class AnnotationTests(unittest.TestCase):
         self.assertEqual([prop.calibrationID for model in changed.functionality.models for group in model.getAllProperties() if group.name=='synthetic' for prop in group.getAll()][0],7)
         view=PartQuery(config).viewDetail(ID)
         self.assertEqual(view.sequence.features, changed.sequence.features)
-        self.assertEqual(view.sequence.sequenceSha256,changed.sequence.sequenceSha256)
+        self.assertEqual(view.sequence.sequence, changed.sequence.sequence)
 
     def test_registration_upload_link(self):
         config=BaseServiceConfig(str(self.path/'db'))
@@ -166,15 +166,15 @@ class AnnotationTests(unittest.TestCase):
                 ID = repository.deposit(BasePart(None, PromoterFunctionality(),
                     name='synthetic-' + suffix, sequence=seq))
                 part = repository.retrieveByID(ID)
-                part.sequence.editAnnotation(target['id'], label='edited fixture')
-                part.sequence.removeAnnotation(seq.features[0]['id'])
+                part.sequence.editAnnotation(seq.features.index(target), expectedFeature=target, label='edited fixture')
+                part.sequence.removeAnnotation(0, expectedFeature=seq.features[0])
                 repository.deposit(part)
                 restored = repository.retrieveByID(ID).sequence
                 view = PartQuery(config).viewDetail(ID).sequence
                 self.assertEqual(restored.annotationHistory[0], original)
                 self.assertEqual(view.features, restored.features)
                 self.assertEqual(view.sourceFiles, original['sourceFiles'])
-                updated = next(f for f in view.features if f['id'] == target['id'])
+                updated = next(f for f in view.features if f['label'] == 'edited fixture')
                 self.assertEqual(updated['label'], 'edited fixture')
                 self.assertEqual(updated['source'], target['source'])
                 self.assertEqual(updated['segments'], target['segments'])

@@ -6,7 +6,11 @@ Created on Sat Aug  9 11:11:22 2025
 """
 
 import json
-from infrastructure.file.Annotations import importPartSequence
+import os
+from pathlib import Path
+import tempfile
+from infrastructure.file.Annotations import readPartSequence, UnsupportedSequenceData
+from .Annotation import SequenceFeature, FeatureSegment, FeatureSource, SourceFile
 from .Sequence import PartSequence
 
 
@@ -30,8 +34,11 @@ class PartSequenceFactory:
         PartSequence
             A new PartSequence object.
         """
-        with open(jsonFilename, 'r') as jsonFile:
-            data = json.loads(jsonFile.read())
+        with open(jsonFilename, 'r', encoding='utf-8') as jsonFile:
+            try:
+                data = json.loads(jsonFile.read())
+            except json.JSONDecodeError as error:
+                raise UnsupportedSequenceData('Stored sequence document is invalid JSON') from error
             return PartSequence.fromDict(data)
 
     @staticmethod
@@ -50,8 +57,20 @@ class PartSequenceFactory:
         -------
         None
         """
-        with open(jsonFilename, 'w') as jsonFile:
-            jsonFile.write(json.dumps(sequence.toDict()))
+        destination = Path(jsonFilename)
+        payload = json.dumps(sequence.toDict(), ensure_ascii=False, allow_nan=False)
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8',
+                                             dir=destination.parent, delete=False) as output:
+                temporary = Path(output.name)
+                output.write(payload)
+                output.flush()
+                os.fsync(output.fileno())
+            os.replace(temporary, destination)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
     
     @staticmethod
     def createFromSequenceFile(filename: str, fileType: str, name: str,
@@ -98,5 +117,16 @@ class PartSequenceFactory:
         PartSequence
             A new PartSequence object.
         """
-        return importPartSequence(filename, fileType, name, qualifierKey, start,
-                                  insertStart, insertStop, extraFeatureAsAnnotation)
+        parsed = readPartSequence(filename, fileType, name, qualifierKey,
+                                  extraFeatureAsAnnotation)
+        if parsed is None:
+            return PartSequence()
+        features = [SequenceFeature(
+            label=feature['label'], type=feature['type'], strand=feature['strand'],
+            segments=[FeatureSegment(start=s['start'], stop=s['stop']) for s in feature['segments']],
+            coordinateSystem=feature['coordinateSystem'], qualifiers=feature['qualifiers'],
+            status=feature['status'], source=FeatureSource(**feature['source']))
+            for feature in parsed['features']]
+        return PartSequence(parsed['sequence'], start, insertStart, insertStop,
+                            features=features,
+                            sourceFiles=[SourceFile(**source) for source in parsed['sourceFiles']])

@@ -1,17 +1,20 @@
 """Convert parsed source features to the selected part's local coordinates."""
 from copy import deepcopy
-from uuid import uuid4
+from typing import TypedDict
 from Bio.SeqFeature import ExactPosition
 from Bio.SeqRecord import SeqRecord
-from model.part.Annotation import FeatureSegment, FeatureSource, SequenceFeature, SourceFile
-from model.part.Sequence import PartSequence
 
 
-def buildPartSequence(record: SeqRecord, parentIndex: int,
-                      rawFeatures: list[dict[str, object]], source: SourceFile,
-                      *, start: int | None, insertStart: int,
-                      insertStop: int | None, associated: bool) -> PartSequence:
-    """Build owned annotation data without file I/O or mutations of parsed input.
+class MappedSequence(TypedDict):
+    sequence: str
+    features: list[dict[str, object]]
+    sourceFiles: list[dict[str, object]]
+
+
+def mapPartSequence(record: SeqRecord, parentIndex: int,
+                      rawFeatures: list[dict[str, object]], source: dict[str, object],
+                      *, associated: bool) -> MappedSequence:
+    """Map external records to plain local annotation data.
 
     Parent extraction order defines zero-based, half-open local coordinates.
     Raw metadata remains indexed by the original parsed feature order.
@@ -25,9 +28,8 @@ def buildPartSequence(record: SeqRecord, parentIndex: int,
             raise ValueError('Selected parent references an external sequence')
         if int(part.start) < 0 or int(part.end) > len(record.seq):
             raise ValueError('Selected parent exceeds the source sequence')
-    sequence = PartSequence(str(parent.extract(record.seq)), start,
-                            insertStart, insertStop)
-    sequence.sourceFiles = [SourceFile(**source)]
+    sequence = MappedSequence(sequence=str(parent.extract(record.seq)),
+                              features=[], sourceFiles=[dict(source)])
     if not associated:
         return sequence
     # Biopython iteration follows the exact extraction order, including
@@ -44,7 +46,6 @@ def buildPartSequence(record: SeqRecord, parentIndex: int,
     parentExact = parentKnown and all(isinstance(x.start, ExactPosition) and
                       isinstance(x.end, ExactPosition)
                       for x in parent.location.parts)
-    sequenceHash = None
     for index, feature in enumerate(record.features):
         if feature is parent:
             continue
@@ -85,7 +86,7 @@ def buildPartSequence(record: SeqRecord, parentIndex: int,
                         exact = False
                     if not locals_:
                         if run:
-                            localSegments.append(FeatureSegment(start=min(run), stop=max(run)+1))
+                            localSegments.append(dict(start=min(run), stop=max(run)+1))
                         run, previous, delta = [], None, None
                         continue
                     local = locals_[0]
@@ -94,14 +95,14 @@ def buildPartSequence(record: SeqRecord, parentIndex: int,
                     strands.add(part.strand * orientation if part.strand in (-1, 1) and orientation in (-1, 1) else 0)
                     step = None if previous is None else local - previous
                     if previous is not None and (abs(step) != 1 or delta is not None and step != delta):
-                        localSegments.append(FeatureSegment(start=min(run), stop=max(run)+1))
+                        localSegments.append(dict(start=min(run), stop=max(run)+1))
                         run, delta = [], None
                     if run and step is not None:
                         delta = step
                     run.append(local)
                     previous = local
                 if run:
-                    localSegments.append(FeatureSegment(start=min(run), stop=max(run)+1))
+                    localSegments.append(dict(start=min(run), stop=max(run)+1))
         # Unlocated features retain original metadata as unverified.
         if location is not None and mappedCount == 0 and not uncertainLocation:
             continue
@@ -114,14 +115,11 @@ def buildPartSequence(record: SeqRecord, parentIndex: int,
         label = next((str(qualifiers[key][0]) for key in
                       ('label', 'gene', 'product', 'note')
                       if qualifiers.get(key)), feature.type)
-        # The extracted sequence stays unchanged throughout this conversion.
-        if sequenceHash is None:
-            sequenceHash = sequence.sequenceSha256
-        sequence.features.append(SequenceFeature(id=str(uuid4()), label=label,
+        sequence['features'].append(dict(label=label,
             type=feature.type, strand=strand, segments=localSegments,
-            coordinateSystem=sequence.featureCoordinateSystem,
-            qualifiers=qualifiers, sequenceSha256=sequenceHash,
-            status=status, source=FeatureSource(sha256=digest, format=formatName,
+            coordinateSystem='zero-based-half-open',
+            qualifiers=qualifiers,
+            status=status, source=dict(sha256=digest, format=formatName,
                 recordID=record.id, featureIndex=index,
                 originalLocation=original, rawFormatMetadata=deepcopy(raw), uploadID=source.get('uploadID'))))
     return sequence

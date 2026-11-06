@@ -1,4 +1,5 @@
 """Public annotation read/write contracts; all sequences are synthetic fixtures."""
+from copy import deepcopy
 import json
 import unittest
 from model.part.Sequence import PartSequence, RegionAnnotation
@@ -42,34 +43,34 @@ class AnnotationEditingTests(unittest.TestCase):
     def compound_sequence(self):
         # Synthetic joined feature, plus a hidden uncertain feature with the same label.
         sequence = PartSequence('ACGTACGT')
-        feature = dict(id='joined', label='fixture', type='misc_feature', strand=-1,
+        feature = dict(label='fixture', type='misc_feature', strand=-1,
             segments=[dict(start=5, stop=8), dict(start=0, stop=2)],
-            coordinateSystem='zero-based-half-open', sequenceSha256=sequence.sequenceSha256,
+            coordinateSystem='zero-based-half-open',
             status='imported', qualifiers={'note': ['first', 'second']},
             source={'format': 'genbank', 'uploadID': 'original',
                     'originalLocation': 'join{[5:8](-), [0:2](-)}',
                     'rawFormatMetadata': {'synthetic': ['source']}})
-        hidden = dict(feature, id='uncertain', status='unverified', segments=[])
+        hidden = dict(feature, status='unverified', segments=[])
         return PartSequence(sequence.sequence, features=[feature, hidden],
                             sourceFiles=[{'format': 'genbank', 'uploadID': 'original'}])
 
     def test_edit_changes_one_complete_feature_and_preserves_history(self):
         sequence = self.compound_sequence()
         before = sequence.toDictWithoutHistory()
-        sequence.editAnnotation('joined', label='renamed')
+        sequence.editAnnotation(0, expectedFeature=deepcopy(sequence.features[0]), label='renamed')
         changed = sequence.toDict()
         self.assertEqual(changed['features'][0]['label'], 'renamed')
         self.assertEqual(changed['regions'], [dict(start=5, stop=8, text='renamed'),
                                              dict(start=0, stop=2, text='renamed')])
-        for field in ('id', 'segments', 'strand', 'qualifiers', 'source', 'status',
-                      'type', 'sequenceSha256', 'coordinateSystem'):
+        for field in ('segments', 'strand', 'qualifiers', 'source', 'status',
+                      'type', 'coordinateSystem'):
             self.assertEqual(changed['features'][0][field], before['features'][0][field])
         self.assertEqual(changed['features'][1], before['features'][1])
         self.assertEqual(changed['sourceFiles'], before['sourceFiles'])
         self.assertEqual(changed['annotationHistory'], [before])
-        sequence.editAnnotation('joined', label='renamed')
+        sequence.editAnnotation(0, expectedFeature=deepcopy(sequence.features[0]), label='renamed')
         self.assertEqual(sequence.toDict(), changed)
-        sequence.editAnnotation('joined', label='second edit')
+        sequence.editAnnotation(0, expectedFeature=deepcopy(sequence.features[0]), label='second edit')
         self.assertEqual(sequence.annotationHistory[0], before)
         self.assertEqual(sequence.annotationHistory[1]['features'][0]['label'], 'renamed')
         restored = PartSequence.fromDict(json.loads(json.dumps(sequence.toDict())))
@@ -80,7 +81,7 @@ class AnnotationEditingTests(unittest.TestCase):
         before = sequence.toDictWithoutHistory()
         segments = [dict(start=4, stop=8), dict(start=1, stop=3)]
         qualifiers = {'note': ['edited']}
-        sequence.editAnnotation('joined', segments=segments, strand=1,
+        sequence.editAnnotation(0, expectedFeature=deepcopy(sequence.features[0]), segments=segments, strand=1,
                                 featureType='manual', qualifiers=qualifiers)
         segments[0]['start'] = 7
         qualifiers['note'].append('later caller change')
@@ -110,75 +111,66 @@ class AnnotationEditingTests(unittest.TestCase):
                 sequence = self.compound_sequence()
                 before = sequence.toDict()
                 with self.assertRaises((TypeError, ValueError)):
-                    sequence.editAnnotation('joined', **changes)
+                    sequence.editAnnotation(0, expectedFeature=deepcopy(sequence.features[0]), **changes)
                 self.assertEqual(sequence.toDict(), before)
 
-    def test_missing_ambiguous_and_stale_features_cannot_be_edited(self):
+    def test_invalid_positions_changed_values_and_stale_features_cannot_be_edited(self):
         sequence = self.compound_sequence()
-        for ID in ('missing', '', None):
+        expected = deepcopy(sequence.features[0])
+        for index in (-1, 2, True, 'joined', None):
             before = sequence.toDict()
-            with self.assertRaises((KeyError, ValueError)):
-                sequence.editAnnotation(ID, label='changed')
+            with self.assertRaises(ValueError):
+                sequence.editAnnotation(index, expectedFeature=expected, label='changed')
             self.assertEqual(sequence.toDict(), before)
-        duplicated = PartSequence(sequence.sequence, features=[sequence.features[0]] * 2)
-        before = duplicated.toDict()
-        with self.assertRaisesRegex(ValueError, 'ambiguous'):
-            duplicated.editAnnotation('joined', label='changed')
-        self.assertEqual(duplicated.toDict(), before)
+        changed = dict(expected, label='different')
+        with self.assertRaisesRegex(ValueError, 'changed'):
+            sequence.editAnnotation(0, expectedFeature=changed, label='changed')
         sequence.updateSequence('ACGT')
         before = sequence.toDict()
         with self.assertRaisesRegex(ValueError, 'stale'):
-            sequence.editAnnotation('joined', label='changed')
-        self.assertEqual(sequence.toDict(), before)
-        sequence = self.compound_sequence()
-        sequence.features[0]['sequenceSha256'] = 'different sequence'
-        before = sequence.toDict()
-        with self.assertRaises(ValueError):
-            sequence.editAnnotation('joined', label='changed')
+            sequence.editAnnotation(0, expectedFeature=deepcopy(sequence.features[0]), label='changed')
         self.assertEqual(sequence.toDict(), before)
 
     def test_uncertain_coordinates_are_not_silently_confirmed(self):
         legacy = PartSequence('ACGT', regions=[RegionAnnotation(1, 3, 'old')])
-        for sequence, ID in [(self.compound_sequence(), 'uncertain'),
-                             (legacy, legacy.features[0]['id'])]:
-            sequence.editAnnotation(ID, label='renamed')
-            feature = next(f for f in sequence.features if f['id'] == ID)
+        for sequence, index in [(self.compound_sequence(), 1), (legacy, 0)]:
+            sequence.editAnnotation(index, expectedFeature=deepcopy(sequence.features[index]), label='renamed')
+            feature = sequence.features[index]
             self.assertEqual(feature['status'], 'unverified')
             for changes in ({'segments': [dict(start=0, stop=2)]}, {'strand': 1}):
                 before = sequence.toDict()
                 with self.assertRaises(ValueError):
-                    sequence.editAnnotation(ID, **changes)
+                    sequence.editAnnotation(index, expectedFeature=deepcopy(sequence.features[index]), **changes)
                 self.assertEqual(sequence.toDict(), before)
 
-    def test_delete_removes_all_segments_of_one_id_and_retains_history(self):
+    def test_delete_removes_all_segments_at_checked_position_and_retains_history(self):
         sequence = self.compound_sequence()
         before = sequence.toDictWithoutHistory()
-        sequence.removeAnnotation('joined')
-        self.assertEqual([f['id'] for f in sequence.features], ['uncertain'])
+        target = deepcopy(sequence.features[0])
+        sequence.removeAnnotation(0, expectedFeature=target)
+        self.assertEqual(sequence.features, [before['features'][1]])
         self.assertEqual(sequence.regions, ())
         self.assertEqual(sequence.annotationHistory, [before])
         self.assertEqual(sequence.sourceFiles, before['sourceFiles'])
         removed = sequence.toDict()
-        with self.assertRaises(KeyError):
-            sequence.removeAnnotation('joined')
-        with self.assertRaises(KeyError):
-            sequence.editAnnotation('joined', label='changed')
+        with self.assertRaisesRegex(ValueError, 'changed'):
+            sequence.removeAnnotation(0, expectedFeature=target)
         self.assertEqual(sequence.toDict(), removed)
         sequence.updateSequence('ACGT')
         stale = sequence.toDictWithoutHistory()
-        sequence.removeAnnotation('uncertain')
+        sequence.removeAnnotation(0, expectedFeature=deepcopy(sequence.features[0]))
         self.assertEqual(sequence.features, [])
         self.assertEqual(sequence.annotationHistory[-1], stale)
         self.assertEqual(sequence.annotationHistory[0], before)
         self.assertEqual(PartSequence.fromDict(sequence.toDict()).toDict(), sequence.toDict())
 
-    def test_delete_rejects_ambiguous_identity_without_mutation(self):
+    def test_equal_annotations_can_be_removed_individually_by_position(self):
         fixture = self.compound_sequence()
         sequence = PartSequence(fixture.sequence, features=[fixture.features[0]] * 2)
-        before = sequence.toDict()
-        with self.assertRaisesRegex(ValueError, 'ambiguous'):
-            sequence.removeAnnotation('joined')
-        self.assertEqual(sequence.toDict(), before)
+        expected = deepcopy(sequence.features[1])
+        sequence.removeAnnotation(1, expectedFeature=expected)
+        self.assertEqual(sequence.features, [expected])
+        self.assertEqual(len(sequence.annotationHistory), 1)
 
     def test_simple_annotate_ignores_empty_reversed_and_noninteger_intervals(self):
         sequence = PartSequence('ACGT')

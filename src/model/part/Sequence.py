@@ -6,10 +6,9 @@ Created on Thu Jul 10 12:03:00 2025
 """
 
 
+from infrastructure.file.Annotations import normalizeSequenceData, UnsupportedSequenceData
 from copy import deepcopy
 from typing import NamedTuple
-from hashlib import sha256
-from uuid import uuid4
 from .Annotation import (AnnotationSnapshot, FeatureSegment, FeatureSource,
                          LegacyRegion, SequenceFeature, SourceFile)
 
@@ -67,7 +66,7 @@ class PartSequence:
                  insertStart = 0, insertStop = None, 
                  regions: list[RegionAnnotation] = None,
                  features: list[SequenceFeature] | None = None,
-                 featuresVersion: int = 1, sourceFiles: list[SourceFile] | None = None,
+                 sourceFiles: list[SourceFile] | None = None,
                  annotationHistory: list[AnnotationSnapshot] | None = None):
         """
         Initialize a PartSequence object.
@@ -102,7 +101,6 @@ class PartSequence:
         self.start = start
         self.insertStart = insertStart
         self.insertStop = insertStop
-        self.featuresVersion = featuresVersion
         self.featureCoordinateSystem = 'zero-based-half-open'
         self.sourceFiles = deepcopy(sourceFiles or [])
         self.annotationHistory = deepcopy(annotationHistory or [])
@@ -110,14 +108,11 @@ class PartSequence:
         if features is not None:
             self.features = deepcopy(features)
         else:
-            sequenceHash = self.sequenceSha256 if regions else ''
-            for index, region in enumerate(regions or []):
-                identity = repr((self.sequence, index, region.start, region.stop, region.text))
+            for region in regions or []:
                 self.features.append(SequenceFeature(
-                    id='legacy-' + sha256(identity.encode('utf-8')).hexdigest()[:24],
                     label=region.text, type='legacy', strand=0,
                     segments=[FeatureSegment(start=region.start, stop=region.stop)],
-                    coordinateSystem='unknown', qualifiers={}, sequenceSha256=sequenceHash,
+                    coordinateSystem='unknown', qualifiers={},
                     status='unverified', source=FeatureSource(format='legacy-regions')))
 
     
@@ -249,36 +244,32 @@ class PartSequence:
                for X in self.regions):
             return
         
-        self.features.append(SequenceFeature(id=str(uuid4()), label=text, type='manual',
+        self.features.append(SequenceFeature(label=text, type='manual',
             strand=0, segments=[FeatureSegment(start=start, stop=stop)],
             coordinateSystem=self.featureCoordinateSystem, qualifiers={},
-            sequenceSha256=self.sequenceSha256, status='imported', source=FeatureSource(format='manual')))
+            status='imported', source=FeatureSource(format='manual')))
 
     
-    def _annotationIndex(self, featureID: str) -> int:
-        if not isinstance(featureID, str) or not featureID:
-            raise ValueError('Annotation ID must be a nonempty string')
-        indexes = [index for index, feature in enumerate(self.features)
-                   if feature['id'] == featureID]
-        if not indexes:
-            raise KeyError(featureID)
-        if len(indexes) != 1:
-            raise ValueError('Annotation ID is ambiguous')
-        return indexes[0]
+    def _checkAnnotation(self, index: int, expectedFeature: SequenceFeature):
+        if type(index) is not int or not 0 <= index < len(self.features):
+            raise ValueError('Annotation index is outside the current collection')
+        if not isinstance(expectedFeature, dict) or self.features[index] != expectedFeature:
+            raise ValueError('Annotation has changed; read the current value before editing')
 
-    def editAnnotation(self, featureID: str, *, label: str | None = None,
+    def editAnnotation(self, index: int, *, expectedFeature: SequenceFeature,
+                       label: str | None = None,
                        segments: list[FeatureSegment] | None = None, strand: int | None = None,
                        featureType: str | None = None, qualifiers: dict[str, list[str]] | None = None):
         """Edit one complete feature; None leaves a field unchanged.
 
-        ID, origin and sequence binding are preserved. Stale features cannot be
+        The original value must match the current position. Stale features cannot be
         edited. Coordinate edits require an imported, locally mapped feature;
         editing text never confirms an uncertain location. Invalid input leaves
         both annotations and history untouched.
         """
-        index = self._annotationIndex(featureID)
+        self._checkAnnotation(index, expectedFeature)
         feature = self.features[index]
-        if feature['status'] == 'stale' or feature['sequenceSha256'] != self.sequenceSha256:
+        if feature['status'] == 'stale':
             raise ValueError('Cannot edit a stale annotation')
         if segments is not None or strand is not None:
             if (feature['status'] != 'imported' or
@@ -321,9 +312,9 @@ class PartSequence:
         self.annotationHistory.append(self.toDictWithoutHistory())
         self.features[index] = changed
 
-    def removeAnnotation(self, featureID: str):
-        """Remove one uniquely identified feature, including stale ones, with history."""
-        index = self._annotationIndex(featureID)
+    def removeAnnotation(self, index: int, *, expectedFeature: SequenceFeature):
+        """Remove one value at its checked position, including stale annotations."""
+        self._checkAnnotation(index, expectedFeature)
         self.annotationHistory.append(self.toDictWithoutHistory())
         del self.features[index]
 
@@ -365,27 +356,21 @@ class PartSequence:
         BasePart
             A BasePart object constructed from the given dictionary.
         """
+        if not isinstance(classData, dict) or not isinstance(classData.get('sequence', ''), str):
+            raise UnsupportedSequenceData('Stored sequence must contain text')
+        classData = normalizeSequenceData(classData, ClassType.regularizeSequence(classData.get('sequence', '')))
         regions = []
         if 'features' not in classData:
             # Legacy JSON is normalized here; the domain consumes one input type.
-            for region in classData.get('regions', []):
-                if isinstance(region, dict):
-                    if all(key in region for key in ('start', 'stop', 'text')):
-                        regions.append(RegionAnnotation(region['start'], region['stop'], region['text']))
-                else:
-                    regions.append(region)
+            regions = [RegionAnnotation(region['start'], region['stop'], region['text'])
+                       for region in classData.get('regions', [])]
         return ClassType(sequence=classData.get('sequence', ''),
                          start=classData.get('start'),
                          insertStart=classData.get('insertStart', 0),
                          insertStop=classData.get('insertStop'), regions=regions,
                          features=classData.get('features'),
-                         featuresVersion=classData.get('featuresVersion', 1),
                          sourceFiles=classData.get('sourceFiles'),
                          annotationHistory=classData.get('annotationHistory'))
-
-    @property
-    def sequenceSha256(self):
-        return sha256(self.sequence.encode('ascii')).hexdigest()
 
     @property
     def regions(self) -> tuple[RegionView, ...]:
@@ -407,9 +392,9 @@ class PartSequence:
         return AnnotationSnapshot(sequence=self.sequence, start=self.start,
                     insertStart=self.insertStart, insertStop=self.insertStop,
                     regions=[r.toDict() for r in self.regions],
-                    featuresVersion=self.featuresVersion, features=deepcopy(self.features),
+                    features=deepcopy(self.features),
                     featureCoordinateSystem=self.featureCoordinateSystem,
-                    sequenceSha256=self.sequenceSha256, sourceFiles=deepcopy(self.sourceFiles))
+                    sourceFiles=deepcopy(self.sourceFiles))
 
     def toDict(self) -> dict:
         """

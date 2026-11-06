@@ -1,4 +1,4 @@
-"""Content-v1 identity of response-shaped measurements, not scientific IDs."""
+"""Content identity of response-shaped measurements."""
 from collections.abc import Mapping
 from decimal import Decimal
 import hashlib
@@ -28,7 +28,7 @@ def _canonical(value):
 
 
 def encodeCanonicalContent(value) -> str:
-    """Encode the existing content-v1 canonical form for hashing and comparison."""
+    """Encode measurement content deterministically for hashing and comparison."""
     return json.dumps(_canonical(value), sort_keys=True, separators=(',', ':'),
                       ensure_ascii=False, allow_nan=False)
 
@@ -47,4 +47,4 @@ def measurementIdentity(partID: int, record: Mapping) -> str:
         if key in record:
             content[key] = record[key]
     digest = hashlib.sha256(encodeCanonicalContent(content).encode('utf-8')).hexdigest()
-    return 'content-v1:' + digest
+    return digest

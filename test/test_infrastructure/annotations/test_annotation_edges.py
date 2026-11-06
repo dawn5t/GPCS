@@ -59,8 +59,12 @@ class AnnotationEdgeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'exceeds the source sequence'):
                 PartSequenceFactory.createFromSequenceFile(str(path), 'genbank', 'parent')
 
-    def test_legacy_ids_are_stable_across_independent_reads_and_distinguish_duplicates(self):
+    def test_legacy_duplicate_values_remain_independent_entries(self):
         data = {'sequence': 'ACGT', 'regions': [{'start': 0, 'stop': 2, 'text': 'legacy'}] * 2}
         first, second = PartSequence.fromDict(data), PartSequence.fromDict(data)
         self.assertEqual(first.features, second.features)
-        self.assertNotEqual(first.features[0]['id'], first.features[1]['id'])
+        self.assertEqual(len(first.features), 2)
+        self.assertEqual(first.features[0], first.features[1])
+        first.removeAnnotation(1, expectedFeature=second.features[1])
+        self.assertEqual(first.features, [second.features[0]])
+        self.assertEqual(len(second.features), 2)

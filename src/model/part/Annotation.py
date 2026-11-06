@@ -1,4 +1,4 @@
-"""Declared annotation records shared by domain, import and query code.
+"""Domain annotation values owned by their part sequence.
 
 These are JSON-shaped records, not a runtime validation framework. Existing
 stored metadata (including unknown extension keys) remains lossless. New edits
@@ -23,14 +23,12 @@ class FeatureSource(TypedDict, total=False):
 
 
 class SequenceFeature(TypedDict):
-    id: str
     label: str
     type: str
     strand: int
     segments: list[FeatureSegment]
     coordinateSystem: str
     qualifiers: dict[str, list[str]]
-    sequenceSha256: str
     status: Literal['imported', 'partial', 'unverified', 'stale']
     source: FeatureSource
 
@@ -53,8 +51,6 @@ class AnnotationSnapshot(TypedDict):
     insertStart: int
     insertStop: int | None
     regions: list[LegacyRegion]
-    featuresVersion: int
     features: list[SequenceFeature]
     featureCoordinateSystem: str
-    sequenceSha256: str
     sourceFiles: list[SourceFile]

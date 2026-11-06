@@ -30,12 +30,12 @@ class PartSequenceQueryTests(unittest.TestCase):
         result = self.query.view(pagination=PaginationOption(0, 1))
 
         self.assertTrue(result.successful)
-        view = result.strengthDetails[0].sequence
+        view = result.propertyDetails[0].sequence
         self.assertEqual(view.sequence, 'ATCGA')
-        self.assertEqual(view.featuresVersion, 1)
+        self.assertFalse(hasattr(view, 'featuresVersion'))
         self.assertEqual(view.features, [])
         self.assertEqual(view.featureCoordinateSystem, 'zero-based-half-open')
-        self.assertEqual(view.sequenceSha256, '')
+        self.assertFalse(hasattr(view, 'sequenceSha256'))
         self.assertEqual(view.sourceFiles, [])
         self.assertEqual(view.annotationHistory, [])
 
@@ -50,9 +50,9 @@ class PartSequenceQueryTests(unittest.TestCase):
 
         self.assertTrue(result.successful)
         view = result.sequence
-        self.assertEqual(view.featuresVersion, 1)
+        self.assertFalse(hasattr(view, 'featuresVersion'))
         self.assertEqual(view.featureCoordinateSystem, 'zero-based-half-open')
-        self.assertEqual(view.sequenceSha256, hashlib.sha256(b'ATCGA').hexdigest())
+        self.assertFalse(hasattr(view, 'sequenceSha256'))
         self.assertEqual(view.features[0]['label'], 'fixture')
         self.assertEqual(view.features[0]['status'], 'stale')
         self.assertEqual(view.sourceFiles, [{'format': 'synthetic', 'sha256': 'source-digest'}])
@@ -66,9 +66,9 @@ class PartSequenceQueryTests(unittest.TestCase):
 
         view = self.query.viewDetail(1).sequence
 
-        self.assertEqual(view.featuresVersion, 1)
+        self.assertFalse(hasattr(view, 'featuresVersion'))
         self.assertEqual(view.featureCoordinateSystem, 'zero-based-half-open')
-        self.assertEqual(view.sequenceSha256, hashlib.sha256(b'ATCG').hexdigest())
+        self.assertFalse(hasattr(view, 'sequenceSha256'))
         self.assertEqual(view.features, [])
         self.assertEqual(view.sourceFiles, [])
         self.assertEqual(view.annotationHistory, [])
@@ -91,6 +91,14 @@ class PartSequenceQueryTests(unittest.TestCase):
                          ('ATCG', 2, 1, 3))
         self.assertEqual(view.regions[0].annotation, 'fixture')
 
-
-if __name__ == '__main__':
-    unittest.main()
+    def test_view_owns_nested_annotation_values(self):
+        sequence = PartSequence('ATCG')
+        sequence.annotate(0, 2, 'fixture')
+        sequence.features[0]['source']['extension'] = {'notes': ['original']}
+        self.repository.deposit(BasePart(1, RbsFunctionality(), sequence=sequence))
+        first = self.query.viewDetail(1).sequence
+        first.features[0]['source']['extension']['notes'].append('changed')
+        first.features[0]['segments'][0]['stop'] = 3
+        later = self.query.viewDetail(1).sequence
+        self.assertEqual(later.features[0]['source']['extension']['notes'], ['original'])
+        self.assertEqual(later.features[0]['segments'], [{'start': 0, 'stop': 2}])

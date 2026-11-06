@@ -27,19 +27,19 @@ class PartCatalogTests(unittest.TestCase):
         with patch.object(self.repository, 'retrieveByID', wraps=self.repository.retrieveByID) as retrieve:
             result = self.query.view(pagination=PaginationOption(0, 1))
         self.assertEqual(retrieve.call_count, 1)
-        self.assertEqual(len(result.strengthDetails), 1)
+        self.assertEqual(len(result.propertyDetails), 1)
         self.assertEqual(result.sequences, ['TG'])
-        self.assertEqual(result.strengthDetails[0].sequence.sequence, 'ATGC')
-        self.assertEqual(result.strengthDetails[0].properties, [])
-        self.assertIsNone(result.strengthDetails[0].references)
+        self.assertEqual(result.propertyDetails[0].sequence.sequence, 'ATGC')
+        self.assertEqual(result.propertyDetails[0].properties, [])
+        self.assertIsNone(result.propertyDetails[0].references)
 
     def test_second_page_keeps_only_selected_entity(self):
         with patch.object(self.repository, 'retrieveByID', wraps=self.repository.retrieveByID) as retrieve:
             result = self.query.view(pagination=PaginationOption(1, 1))
         self.assertEqual(retrieve.call_count, 2)
-        self.assertEqual(len(result.strengthDetails), 1)
-        self.assertEqual(result.strengthDetails[0].name, 'Part 1')
-        self.assertEqual(result.strengthDetails[0].ID, result.IDs[0])
+        self.assertEqual(len(result.propertyDetails), 1)
+        self.assertEqual(result.propertyDetails[0].name, 'Part 1')
+        self.assertEqual(result.propertyDetails[0].ID, result.IDs[0])
 
     def test_property_preview_reuses_only_selected_page(self):
         predicate = Mock()
@@ -51,10 +51,36 @@ class PartCatalogTests(unittest.TestCase):
         self.assertEqual(len(result.parts), 1)
         self.assertEqual(result.parts[0].ID, result.IDs[0])
 
-    def test_out_of_range_page_has_no_strength_details(self):
+    def test_out_of_range_page_has_no_property_details(self):
         result = self.query.view(pagination=PaginationOption(9, 1))
         self.assertEqual(result.IDs, [])
-        self.assertEqual(result.strengthDetails, [])
+        self.assertEqual(result.propertyDetails, [])
+
+
+    def test_catalog_contains_all_property_kinds_for_the_selected_part(self):
+        from model.part.Property import BaseProperty
+        from model.part.PropertyCollection import ConditionalProperty, PropertyList
+        from model.part.PropertyModel import BasePropertyModel
+        from model.environment.Environment import BaseEnvironment
+        from model.quantity.Measure import BaseMeasure
+        part = self.repository.retrieveByID(1)
+        part.functionality.models = [BasePropertyModel('fixture', [
+            ConditionalProperty(name, {BaseEnvironment(): PropertyList({
+                BaseProperty(name, BaseMeasure(name, value, unit))})})
+            for name, value, unit in [('strength', 0, 'RPU'), ('length', 4, 'bp')]])]
+        self.repository.deposit(part)
+        result = self.query.view(pagination=PaginationOption(0, 1))
+        self.assertTrue(result.successful)
+        self.assertEqual({item.name: item.property.value
+                          for item in result.propertyDetails[0].properties},
+                         {'strength': 0, 'length': 4})
+        self.assertEqual(len(result.propertyDetails), 1)
+        self.assertEqual(result.propertyDetails[0].sequence.sequence, 'ATGC')
+
+    def test_measurement_identity_is_a_digest(self):
+        from application.query.MeasurementIdentity import measurementIdentity
+        identity = measurementIdentity(1, {'measure': {'value': 0, 'unit': 'RPU'}})
+        self.assertRegex(identity, r'^[0-9a-f]{64}$')
 
 
 if __name__ == '__main__':

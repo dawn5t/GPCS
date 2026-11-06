@@ -6,9 +6,11 @@ Created on Fri Sep 19 12:14:22 2025
 """
 
 from infrastructure.config.Service import BaseServiceConfig
+from infrastructure.file.Annotations import UnsupportedSequenceData
 from infrastructure.database.StaticResource import PartDB
 from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
-from model.part.Annotation import AnnotationSnapshot, SequenceFeature, SourceFile
+from copy import deepcopy
+from typing import TypedDict
 from model.part.PartRepository import BasePartRepository
 from model.part.Property import RelativeProperty
 from .Filter import QueryFilter
@@ -24,7 +26,7 @@ class PartsView(BaseQueryResult):
     def __init__(self, successful: bool = False, message: str = '', 
                  pagination: PaginationResult = None, IDs: list[int] = None, 
                  names: list[str] = None, functionalities: list[str] = None, 
-                 sequences: list[str] = None, strengthDetails: list = None):
+                 sequences: list[str] = None, propertyDetails: list['PartView'] | None = None):
         """
         Initialize a PartView object.
 
@@ -66,7 +68,7 @@ class PartsView(BaseQueryResult):
         self.names = names
         self.functionalities = functionalities
         self.sequences = sequences
-        self.strengthDetails = strengthDetails or []
+        self.propertyDetails = propertyDetails or []
 
 class PartPropertyView:
     """
@@ -135,16 +137,49 @@ class PartRegion:
         self.stop = stop
         self.annotation = annotation
 
+class FeatureSegmentView(TypedDict):
+    start: int
+    stop: int
+
+
+class FeatureView(TypedDict):
+    label: str
+    type: str
+    strand: int
+    segments: list[FeatureSegmentView]
+    coordinateSystem: str
+    qualifiers: dict[str, list[str]]
+    status: str
+    source: dict[str, object]
+
+
+class SourceFileView(TypedDict, total=False):
+    format: str
+    sha256: str
+    uploadID: str | None
+
+
+class AnnotationSnapshotView(TypedDict, total=False):
+    sequence: str
+    start: int | None
+    insertStart: int
+    insertStop: int | None
+    regions: list[dict[str, object]]
+    features: list[FeatureView]
+    featureCoordinateSystem: str
+    sourceFiles: list[SourceFileView]
+
+
 class PartSequenceView:
     """
     The container class holding the view of a part sequence.
     """
     def __init__(self, sequence: str, start: int = 0, insertStart: int = 0, 
                  insertStop: int = None, regions: list[PartRegion] = None, *,
-                 featuresVersion: int = 1, features: list[SequenceFeature] | None = None,
+                 features: list[FeatureView] | None = None,
                  featureCoordinateSystem: str = 'zero-based-half-open',
-                 sequenceSha256: str = '', sourceFiles: list[SourceFile] | None = None,
-                 annotationHistory: list[AnnotationSnapshot] | None = None):
+                 sourceFiles: list[SourceFileView] | None = None,
+                 annotationHistory: list[AnnotationSnapshotView] | None = None):
         """
         Initialize a PartSequenceView object.
 
@@ -169,14 +204,10 @@ class PartSequenceView:
             annotation about its regions.
             The default is None.
 
-        featuresVersion : int, optional
-            Annotation schema version. The default is 1.
         features : list[dict] or NoneType, optional
             Sequence annotations; omitted for lightweight catalog views.
         featureCoordinateSystem : str, optional
             Coordinate convention used by features.
-        sequenceSha256 : str, optional
-            Sequence digest, or an empty string when not assembled.
         sourceFiles : list[dict] or NoneType, optional
             Source file metadata; omitted for lightweight catalog views.
         annotationHistory : list[dict] or NoneType, optional
@@ -184,7 +215,7 @@ class PartSequenceView:
 
         Notes
         -----
-        Provided annotation collections are borrowed for read-only use.
+        Annotation collections are owned by this view.
         Omitted collections are independent empty lists for each instance.
 
         Returns
@@ -196,12 +227,10 @@ class PartSequenceView:
         self.insertStart = insertStart
         self.insertStop = insertStop
         self.regions = regions
-        self.featuresVersion = featuresVersion
-        self.features = features if features is not None else []
+        self.features = deepcopy(features) if features is not None else []
         self.featureCoordinateSystem = featureCoordinateSystem
-        self.sequenceSha256 = sequenceSha256
-        self.sourceFiles = sourceFiles if sourceFiles is not None else []
-        self.annotationHistory = annotationHistory if annotationHistory is not None else []
+        self.sourceFiles = deepcopy(sourceFiles) if sourceFiles is not None else []
+        self.annotationHistory = deepcopy(annotationHistory) if annotationHistory is not None else []
         
 class PartView(BaseQueryResult):
     """
@@ -310,7 +339,7 @@ class PartQuery(BaseQuery):
                          IDs = preview.IDs, names = preview.names,  
                          functionalities = preview.functionalities, 
                          sequences = preview.sequences,
-                         strengthDetails = [self._strengthDetail(part)
+                         propertyDetails = [self._propertyDetail(part)
                                             for part in preview.parts])
     
     def viewByProperty(self, propertyFilters: list[QueryFilter], 
@@ -333,6 +362,8 @@ class PartQuery(BaseQuery):
                                                         basicFilter, 
                                                         pagination.start(),
                                                         pagination.size)
+        except UnsupportedSequenceData:
+            raise
         except:
             return PartsView()
         
@@ -343,7 +374,7 @@ class PartQuery(BaseQuery):
                          IDs = preview.IDs, names = preview.names,  
                          functionalities = preview.functionalities, 
                          sequences = preview.sequences,
-                         strengthDetails = [self._strengthDetail(part)
+                         propertyDetails = [self._propertyDetail(part)
                                             for part in preview.parts])
     
     @staticmethod
@@ -361,12 +392,12 @@ class PartQuery(BaseQuery):
                 for prop in props]
 
     @classmethod
-    def _strengthDetail(cls, part):
-        # Full sequence identifies configured defaults. No features, references,
-        # or other properties are assembled for the catalog.
+    def _propertyDetail(cls, part):
+        # Full sequence supports default selection. All property kinds are
+        # available from the page entities without loading detail annotations.
         return PartView(successful=True, ID=part.ID, name=part.name,
                         sequence=PartSequenceView(str(part.sequence)),
-                        properties=cls._properties(part, 'strength'))
+                        properties=cls._properties(part))
 
     def viewDetail(self, ID: int) -> PartView:
         """
@@ -392,12 +423,17 @@ class PartQuery(BaseQuery):
                                           else part.sequence.insertStop, 
                              regions = [PartRegion(X.start, X.stop, X.text)
                                         for X in part.sequence.regions],
-                             featuresVersion = part.sequence.featuresVersion,
-                             features = part.sequence.features,
+                             features = [FeatureView(
+                                 label=f['label'], type=f['type'], strand=f['strand'],
+                                 segments=[FeatureSegmentView(start=s['start'], stop=s['stop'])
+                                           for s in f['segments']],
+                                 coordinateSystem=f['coordinateSystem'], qualifiers=f['qualifiers'],
+                                 status=f['status'], source=f['source'])
+                                 for f in part.sequence.features],
                              featureCoordinateSystem = part.sequence.featureCoordinateSystem,
-                             sequenceSha256 = part.sequence.sequenceSha256,
-                             sourceFiles = part.sequence.sourceFiles,
-                             annotationHistory = part.sequence.annotationHistory)
+                             sourceFiles = [SourceFileView(**source) for source in part.sequence.sourceFiles],
+                             annotationHistory = [AnnotationSnapshotView(**snapshot)
+                                                  for snapshot in part.sequence.annotationHistory])
         result.references = self._resolveReferences(part.references)
         
         result.setSuccessful()
