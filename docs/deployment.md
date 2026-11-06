@@ -10,6 +10,10 @@ Core 与 GPCS-API 需要使用配套版本。本说明针对已有服务的升�
 4. 为每个已有数据集重建关系索引，确认成功后再启动服务。
 5. 用一个已有元件检查详情和关系分页；查看 API 时还应检查原件下载。
 
+## 数据与索引的分工
+
+业务数据继续保存在数据集文件中。每个数据集的 `.relationships/index.sqlite3` 保存可重建的关系索引，`coordination.sqlite3` 协调跨进程读写，`state.json` 记录发布状态。DELETE 日志模式的要求针对 SQLite 协调库。
+
 ## 初始化和重建索引
 
 在 Core 的 `src` 已加入 `PYTHONPATH` 的环境中运行：
@@ -30,11 +34,19 @@ python -m cli.rebuild_relationships --static-path /path/to/dataset
 python -m application.maintenance.RebuildRelationships --static-path /path/to/dataset
 ```
 
-Python 调用入口仍是 `rebuildRelationships(config)`，不负责命令行输出。
+Python 重建入口是 `application.maintenance.RebuildRelationships.rebuildRelationships(config)`。直接使用基础设施索引的写入脚本需迁移到此入口，或用 `model.relationship.Maintenance.createRelationshipIndex(config.staticResource)` 组装扫描回调。只读索引可以直接构造；缺少扫描回调的重建和修改会在写入前报错。
+
+新 generation 采用 UTC 时间及随机后缀，例如 `20261106T082005123456Z-` 后接完整 UUID 十六进制值。旧纯 UUID 标识仍可读取。时间用于人工核查，相等比较和写入协调决定发布状态。
 
 重建失败时先检查数据路径、权限和源文件是否完整。源保存曾中断时，应先修复或恢复源数据，再重建；不能靠反复重建掩盖不完整源数据。
 
 ## 兼容与回退
+
+本次需要同步更新 Core、API 和网页消费者。Core 列表查询使用 `propertyDetails` 返回当前页的全部属性，替代 `strengthDetails`。API 在通用属性中选取默认强度，继续返回列表 strengthSummary 和详情 strengthDisplayDefault。
+
+measurementID 改为十六进制摘要，移除 `content-v1:` 前缀。保存过旧标识的外部调用者需要重新获取当前标识。strength-display.json 按元件与测量条件配置，现有条件配置可继续使用。
+
+活动标注及详情响应移除 feature.id、featuresVersion 和 sequenceSha256。旧文件读取时转换，显式保存时写入新格式；旧 feature 摘要失配转换为 stale。未知版本或非法结构明确报错，API 返回 422。转换前先备份源数据。
 
 旧脚本如果直接追加或修改 `sequence.regions`，需按[序列标注说明](sequence-annotations.md)迁移到显式编辑方法。HTTP 中的 regions 仍为数组。
 
