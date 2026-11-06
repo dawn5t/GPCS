@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-Created on Fri Jul 18 22:00:14 2025
-@author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
-"""
 
 import os
 from infrastructure.database.StaticResource import ExperimentDB
