@@ -53,3 +53,5 @@ measurementID 改为十六进制摘要，移除 `content-v1:` 前缀。保存过
 回退前同样停止相关进程，先保留当前数据副本，再配套恢复旧版本和升级前的数据、配置及原件。旧版本写入新数据可能丢失新增的标注和历史字段。恢复升级前备份会撤销升级后的数据改动，这些改动需先另行保存和处理。
 
 关系索引是可重建的派生数据，不能代替源数据备份。原件目录的位置及备份要求见配套 API 的 `docs/deployment.md`。
+
+StrengthSelection.reason 已改名为 selectionOutcome，表示默认强度的选择结果。直接调用该 Python 接口的脚本需更新属性名，并配套升级 API。HTTP 的 strengthSummary.reason 保持兼容；数据文件无需迁移。

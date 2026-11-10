@@ -35,7 +35,7 @@ def _decision(status, ruleID=None, measurementID=None):
 class StrengthSelection:
     """One decision and a position in the supplied eligible response records."""
     default: dict
-    reason: str
+    selectionOutcome: str
     index: int | None
     measurementIDs: list[str | None]
 
@@ -180,15 +180,15 @@ class StrengthDisplayPreferences:
             matches = [i for i, identity in enumerate(identities)
                        if identity == default['measurementID']]
             if len(matches) == 1:
-                index, reason = matches[0], 'display-default'
+                index, selectionOutcome = matches[0], 'display-default'
             else:
-                reason = 'default-ambiguous' if len(matches) > 1 else 'default-unavailable'
+                selectionOutcome = 'default-ambiguous' if len(matches) > 1 else 'default-unavailable'
         elif status == 'unconfigured':
             index = 0 if strengths else None
-            reason = 'first-valid-default' if index is not None else 'no-valid-measurements'
+            selectionOutcome = 'first-valid-default' if index is not None else 'no-valid-measurements'
         else:
-            reason = 'default-ambiguous' if status == 'ambiguous' else 'default-unavailable'
-        return StrengthSelection(default, reason, index, identities)
+            selectionOutcome = 'default-ambiguous' if status == 'ambiguous' else 'default-unavailable'
+        return StrengthSelection(default, selectionOutcome, index, identities)
 
 
 def resolveStrengthDisplayDefault(staticPath: str, partID: int, partName: str,

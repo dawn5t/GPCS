@@ -45,40 +45,40 @@ class StrengthDisplayTests(unittest.TestCase):
         preferences = StrengthDisplayPreferences(str(self.root))
         def selected(snapshot):
             return snapshot.select(8, 'example', 'ATGC', [self.record])
-        self.assertEqual(selected(preferences).reason, 'display-default')
+        self.assertEqual(selected(preferences).selectionOutcome, 'display-default')
         self.file.write_text('{bad', encoding='utf-8')
         invalid = StrengthDisplayPreferences(str(self.root))
-        self.assertEqual(selected(preferences).reason, 'display-default')
+        self.assertEqual(selected(preferences).selectionOutcome, 'display-default')
         self.assertEqual(selected(invalid).default['status'], 'invalid')
         self.assertEqual(self.resolve()['status'], 'invalid')
         self.file.unlink()
         absent = StrengthDisplayPreferences(str(self.root))
         self.write()
-        self.assertEqual(selected(absent).reason, 'first-valid-default')
+        self.assertEqual(selected(absent).selectionOutcome, 'first-valid-default')
         self.assertEqual(selected(invalid).default['status'], 'invalid')
-        self.assertEqual(selected(StrengthDisplayPreferences(str(self.root))).reason, 'display-default')
+        self.assertEqual(selected(StrengthDisplayPreferences(str(self.root))).selectionOutcome, 'display-default')
         changed = selected(preferences)
         changed.default['status'] = 'changed'
         self.assertEqual(selected(preferences).default['status'], 'selected')
         with tempfile.TemporaryDirectory() as other:
-            self.assertEqual(selected(StrengthDisplayPreferences(other)).reason, 'first-valid-default')
+            self.assertEqual(selected(StrengthDisplayPreferences(other)).selectionOutcome, 'first-valid-default')
 
     def test_complete_selection_preserves_fallback_and_configured_failures(self):
         from application.query.StrengthDisplay import selectStrengthMeasurement
         def select(records):
             return selectStrengthMeasurement(str(self.root), 8, 'example', 'ATGC', records)
         chosen = select([self.record])
-        self.assertEqual((chosen.reason, chosen.index), ('first-valid-default', 0))
+        self.assertEqual((chosen.selectionOutcome, chosen.index), ('first-valid-default', 0))
         self.assertEqual(chosen.measurementIDs, [measurementIdentity(8, self.record)])
-        self.assertEqual(select([]).reason, 'no-valid-measurements')
+        self.assertEqual(select([]).selectionOutcome, 'no-valid-measurements')
         self.write()
-        self.assertEqual(select([self.record]).reason, 'display-default')
-        self.assertEqual(select([]).reason, 'default-unavailable')
+        self.assertEqual(select([self.record]).selectionOutcome, 'display-default')
+        self.assertEqual(select([]).selectionOutcome, 'default-unavailable')
         duplicate = select([self.record, deepcopy(self.record)])
-        self.assertEqual((duplicate.reason, duplicate.index), ('default-ambiguous', None))
+        self.assertEqual((duplicate.selectionOutcome, duplicate.index), ('default-ambiguous', None))
         self.file.write_text('{bad', encoding='utf-8')
         invalid = select([self.record])
-        self.assertEqual((invalid.reason, invalid.index), ('default-unavailable', None))
+        self.assertEqual((invalid.selectionOutcome, invalid.index), ('default-unavailable', None))
 
     def test_no_file_is_unconfigured_and_does_not_write(self):
         self.assertEqual(self.resolve(), {'version': 1, 'status': 'unconfigured',
