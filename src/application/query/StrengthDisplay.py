@@ -1,4 +1,5 @@
-"""Server-owned display preferences, independent of scientific certification.
+"""
+Server-owned display preferences, independent of scientific certification.
 
 The optional static-root/strength-display.json is read only. Content identities
 are hashes of the detail payload, not persisted database or scientific IDs.
@@ -41,7 +42,8 @@ class StrengthSelection:
 
 
 class StrengthDisplayPreferences:
-    """One validated configuration read, owned by a request or explicit caller.
+    """
+    One validated configuration read, owned by a request or explicit caller.
 
     Methods reuse this read even if the file changes. Construct a new instance
     for the next request; there is no process-wide cache or mutable config output.
@@ -115,7 +117,8 @@ class StrengthDisplayPreferences:
 
     def resolveDefault(self, partID: int, partName: str,
                        sequence: str, strengths: Sequence[Mapping]) -> dict:
-        """Resolve only this Part's supplied measurements; never scan or write data.
+        """
+        Resolve only this Part's supplied measurements; never scan or write data.
 
         An enabled rule targets a Part ID. Changed name/hash means a missing match,
         and competing rules for that ID are ambiguous. Invalid files fail closed
@@ -161,7 +164,8 @@ class StrengthDisplayPreferences:
 
     def select(self, partID: int, partName: str,
                sequence: str, strengths: Sequence[Mapping]) -> StrengthSelection:
-        """Select from eligible records in display order without changing their content.
+        """
+        Select from eligible records in display order without changing their content.
 
         The adapter checks raw values before response coercion. A record whose
         optional provenance cannot be hashed can still be the unconfigured first
