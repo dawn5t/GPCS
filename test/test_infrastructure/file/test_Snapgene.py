@@ -197,8 +197,9 @@ class TestSnapgeneFile(unittest.TestCase):
     def test_getFeaturesByLocation_promoter(self):
         """Test extracting features within a location range."""
         snap_file = SnapgeneFile(self.sampleFile)
-        # Promoter is at 0..9 (0-based in SnapGene format)
-        location = LocationRange(0, 9)
+        # LocationRange uses 1-based inclusive coordinates.
+        # The parsed promoter [0:10) therefore occupies bases 1..10.
+        location = LocationRange(1, 10)
         features = snap_file.getFeaturesByLocation('<unknown name>', location)
         
         self.assertGreater(len(features), 1)  # Should find source and promoter
@@ -210,8 +211,8 @@ class TestSnapgeneFile(unittest.TestCase):
     def test_getFeaturesByLocation_terminator(self):
         """Test extracting terminator feature."""
         snap_file = SnapgeneFile(self.sampleFile)
-        # Terminator is at 14..19 (0-based, corresponding to 15..20 1-based)
-        location = LocationRange(14, 19)
+        # The parsed terminator [14:20) occupies bases 15..20.
+        location = LocationRange(15, 20)
         features = snap_file.getFeaturesByLocation('<unknown name>', location)
         
         self.assertGreater(len(features), 0)

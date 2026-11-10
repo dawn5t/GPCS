@@ -6,6 +6,8 @@ Created on Sun Sep 14 10:49:14 2025
 """
 
 import os
+from .ContextReader import ContextReader
+from model.relationship.Maintenance import relationshipMutation
 from infrastructure.database.StaticResource import ContextDB
 from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.filter.FilteredQuery import BaseFilteredQuery
@@ -18,32 +20,22 @@ from .ContextRepresentation import ContextsPreview
 from .Unit import BaseUnitIterator
 
 
-class BaseContextRepository(BaseEntitySearch, BaseFilteredQuery):
+class BaseContextRepository(ContextReader, BaseEntitySearch, BaseFilteredQuery):
     """
     The base class of repositories for BaseContext.
     """
-    metaFilename = 'meta.txt'
-    unitFilename = 'unit.json'
-    referenceFilename = 'reference.json'
     filterNames = ['ID', 'name', 'contextType', 'host', 'partID']
     filterTypeMap = {'ID': int, 'name': str, 'contextType': str, 'host': str, 
                      'partID': int}
     
-    def __init__(self, database: ContextDB):
-        """
-        Initialize a BaseContextRepository object.
+    def exists(self, ID: int) -> bool:
+        """Determine whether this repository contains the requested entity."""
+        return super().exists(ID)
 
-        Parameters
-        ----------
-        database : ContextDB
-            A database of genetic contexts.
+    def retrieveByID(self, ID: int) -> BaseContext:
+        """Retrieve an entity, raising its not-found exception when absent."""
+        return super().retrieveByID(ID)
 
-        Returns
-        -------
-        None.
-        """
-        self.database = database
-    
     def count(self) -> int:
         """
         Count all genetic contexts in the database
@@ -54,23 +46,6 @@ class BaseContextRepository(BaseEntitySearch, BaseFilteredQuery):
             Total number of contexts in the database.
         """
         return self.database.count()
-    
-    def exists(self, ID: int) -> bool:
-        """
-        Determine if a genetic context of given identity already exists in 
-        the database
-        
-        Parameters
-        ----------
-        ID : int
-            The identity of the context to search.
-        
-        Returns
-        -------
-        bool
-            Whether the specified context exists.
-        """
-        return self.database.exists(ID)
     
     def availableFilters(self) -> list[str]:
         """
@@ -107,82 +82,35 @@ class BaseContextRepository(BaseEntitySearch, BaseFilteredQuery):
             A ContextsPreview object holding the meta-information about 
             the specified subset of contexts.
         """
-        IDs = self.database.idList()
-        currentIndex = 0
-        matchedCount = 0
         matchedItems = []
-        while len(matchedItems) < size and currentIndex < len(IDs):
-            item = self.retrieveByID(IDs[currentIndex])
-            if filter is None:
-                matched = True
-            else:
-                unitIterator = BaseUnitIterator(item.unit)
-                matched = filter.evaluate(self.filterNames, 
-                                          (item.ID, item.name, 
-                                           item.contextType, item.host, 
-                                           (int(Y.ID) 
-                                            for X in unitIterator
-                                            for Y in X.references 
-                                            if Y.referenceType == 'internal' 
-                                               and Y.namespace == 'part')))
+        matchedCount = 0
+        for ID in self.database.idList():
+            if filter is None and not startIndex <= matchedCount < startIndex + size:
+                matchedCount += 1
+                continue
+            item = self.retrieveByID(ID)
+            partIDs = [int(reference.ID)
+                       for unit in (BaseUnitIterator(item.unit)
+                                    if item.unit is not None else [])
+                       for reference in unit.references
+                       if reference.referenceType == 'internal'
+                       and reference.namespace == 'part'] if (filter is not None
+                       and 'partID' in filter.names()) else []
+            matched = filter is None or filter.matchAny(
+                self.filterNames,
+                ([item.ID], [item.name], [item.contextType], [item.host], partIDs))
             if matched:
-                if matchedCount >= startIndex:
+                if startIndex <= matchedCount < startIndex + size:
                     matchedItems.append(item)
                 matchedCount += 1
-            currentIndex += 1
-        
-        return ContextsPreview([X.ID for X in matchedItems], 
-                               [X.name for X in matchedItems], 
-                               [X.contextType for X in matchedItems], 
-                               [X.host for X in matchedItems])
-    
-    def retrieveByID(self, ID: int) -> BaseContext:
-        """
-        Retrieve a genetic context with given ID from database
+        return ContextsPreview([X.ID for X in matchedItems],
+                               [X.name for X in matchedItems],
+                               [X.contextType for X in matchedItems],
+                               [X.host for X in matchedItems],
+                               totalCount=matchedCount)
 
-        Parameters
-        ----------
-        ID : int
-            The identity of a genetic context.
-        
-        Raises
-        ------
-        ContextNotFoundException
-            Raised when the context of specified ID does not exist.
-
-        Returns
-        -------
-        BaseContext
-            A BaseContext object containing the parameter space 
-            for optimization.
-        """
-        if not self.exists(ID):
-            raise ContextNotFoundException(ID)
-        
-        # Read the metadata
-        dataDir = self.database.dataDirectory(ID)
-        metaFile = BaseMetafile(os.path.join(dataDir, self.metaFilename))
-        metaInformation = metaFile.get(['contextType', 'host', 'name'])
-        contextType = metaInformation['contextType']
-        host = metaInformation['host']
-        
-        # Read the component units and references
-        unitFilename = os.path.join(dataDir, self.unitFilename)
-        referenceFilename = os.path.join(dataDir, self.referenceFilename)
-        if os.path.isfile(unitFilename) and \
-           os.path.isfile(referenceFilename):
-            context = BaseContextFactory.createFromFile(contextType,
-                                                        unitFilename, 
-                                                        referenceFilename)
-            context.host = host
-        else:
-            context = BaseContext(ID, contextType, host)
-        
-        context.ID = ID
-        context.name = metaInformation['name']
-        
-        return context
     
+    @relationshipMutation
     def deposit(self, context: BaseContext) -> int:
         """
         Deposit a genetic context into the database
@@ -221,6 +149,7 @@ class BaseContextRepository(BaseEntitySearch, BaseFilteredQuery):
         
         return ID
     
+    @relationshipMutation
     def discard(self, ID: int):
         """
         Remove a BaseContext from database.

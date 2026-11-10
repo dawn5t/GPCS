@@ -1,0 +1,295 @@
+"""Rebuildable relationship projections; source repositories remain authoritative.
+
+All repository writes and explicit rebuilds share a per-dataset SQLite lock.
+A durable dirty generation is published BEFORE touching source files. Readers
+never scan source folders or build an index, and fail closed while dirty/busy.
+"""
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import json
+import threading
+import os
+from pathlib import Path
+import sqlite3
+import uuid
+from .Mutation import MutationBatch
+
+
+class RelationshipNotFound(LookupError):
+    pass
+
+
+class RelationshipIndexUnavailable(RuntimeError):
+    pass
+
+
+class RelationshipInvalidQuery(ValueError):
+    pass
+
+
+_batches = threading.local()
+
+
+SCHEMA_VERSION = 1
+KINDS = {
+    "part": {"direct-records": "directRecords",
+             "structural-contexts": "structuralContexts",
+             "context-records": "contextRecords"},
+    "context": {"records": "records", "structural-parts": "structuralParts"},
+}
+
+
+def normalizeID(value: object) -> str | None:
+    return None if value is None or value == "" else str(value)
+
+
+def identityOrder(value: object) -> tuple:
+    text = str(value)
+    try:
+        return (0, int(text), text)
+    except ValueError:
+        return (1, 0, text)
+
+
+class RelationshipIndex:
+    def __init__(self, config, scanner=None):
+        self.scanner = scanner
+        self.root = Path(config.staticPath).resolve()
+        self.directory = self.root / ".relationships"
+        self.filename = self.directory / "index.sqlite3"
+        self.stateFile = self.directory / "state.json"
+        self.lockFile = self.directory / "coordination.sqlite3"
+
+    @staticmethod
+    def newGeneration() -> str:
+        timestamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+        return timestamp + '-' + uuid.uuid4().hex
+
+    @contextmanager
+    def coordinate(self, writing: bool = False):
+        """Share readers and exclude writers using rollback-mode SQLite locks.
+
+        All processes for a dataset must use this protocol together. WAL cannot
+        provide the reader exclusion needed while source/index files change.
+        """
+        connection = None
+        try:
+            if writing:
+                self.directory.mkdir(parents=True, exist_ok=True)
+                connection = sqlite3.connect(self.lockFile, timeout=30)
+            else:
+                connection = sqlite3.connect(
+                    self.lockFile.as_uri() + "?mode=rw", uri=True, timeout=0.05)
+            if connection.execute("PRAGMA journal_mode").fetchone()[0] != "delete":
+                raise sqlite3.OperationalError("Relationship coordination requires DELETE journal mode.")
+            connection.execute("BEGIN EXCLUSIVE" if writing else "BEGIN")
+            if not writing:
+                # BEGIN alone is deferred. Reading the schema acquires a shared
+                # lock, including on legacy empty coordination databases.
+                connection.execute("SELECT name FROM sqlite_schema").fetchall()
+        except (OSError, sqlite3.Error) as error:
+            if connection is not None:
+                connection.close()
+            raise RelationshipIndexUnavailable(
+                "Relationship index is unavailable or busy; rebuild explicitly.") from error
+        try:
+            yield
+        finally:
+            try:
+                connection.rollback()
+            finally:
+                connection.close()
+
+    def writeState(self, status: str, generation: str) -> None:
+        temporary = self.directory / ("state-" + uuid.uuid4().hex + ".tmp")
+        try:
+            with temporary.open("w", encoding="utf-8") as output:
+                json.dump({"status": status, "generation": generation,
+                           "source": os.path.normcase(str(self.root)),
+                           "schema": SCHEMA_VERSION}, output)
+                output.flush()
+                os.fsync(output.fileno())
+            os.replace(temporary, self.stateFile)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    @contextmanager
+    def batch(self, *, eager: bool = False):
+        """Synchronous, same-thread batch; never span an await.
+
+        The default lazy mode has no filesystem effects for no-write batches.
+        Eager mode locks before source reads for a complete read-modify-write
+        operation, but only actual mutations invalidate or rebuild the index.
+        SQLite retains coordination with other processes.
+        """
+        if self.scanner is None:
+            raise ValueError("A relationship scanner is required for writes")
+        batches = getattr(_batches, "active", None)
+        if batches is None:
+            batches = _batches.active = {}
+        key = os.path.normcase(str(self.root))
+        if key in batches:
+            batch = batches[key]
+            try:
+                if eager:
+                    batch.acquire()
+                yield
+            except BaseException:
+                batch.failed = True
+                raise
+            return
+        batch = MutationBatch(self)
+        batches[key] = batch
+        try:
+            try:
+                if eager:
+                    batch.acquire()
+                yield
+            except BaseException:
+                batch.failed = True
+                raise
+            finally:
+                batch.finish()
+        finally:
+            del batches[key]
+
+    @contextmanager
+    def mutation(self):
+        with self.batch():
+            batch = _batches.active[os.path.normcase(str(self.root))]
+            batch.begin()
+            try:
+                yield
+            except BaseException:
+                batch.failed = True
+                raise
+
+    def view(self, entityType: str, ID: object, kind: str,
+             page: int = 1, pageSize: int = 10) -> dict:
+        if entityType not in KINDS or kind not in KINDS[entityType]:
+            raise RelationshipInvalidQuery("Invalid relationship entity type or kind.")
+        if isinstance(ID, bool) or not isinstance(ID, (str, int)):
+            raise RelationshipInvalidQuery("Entity ID must be a positive integer.")
+        textID = str(ID)
+        if not textID.isascii() or not textID.isdigit() or int(textID) <= 0:
+            raise RelationshipInvalidQuery("Entity ID must be a positive integer.")
+        textID = str(int(textID))
+        if type(page) is not int or page < 1 or type(pageSize) is not int or not 1 <= pageSize <= 50:
+            raise RelationshipInvalidQuery("Page must be positive; pageSize must be 1 through 50.")
+        if (page - 1) * pageSize > 9223372036854775807:
+            raise RelationshipInvalidQuery("Page exceeds the supported range.")
+        with self.coordinate():
+            connection = None
+            try:
+                state = json.loads(self.stateFile.read_text(encoding="utf-8"))
+                source = os.path.normcase(str(self.root))
+                if (state["status"] != "ready" or state["schema"] != SCHEMA_VERSION
+                        or state["source"] != source):
+                    raise RelationshipIndexUnavailable("Relationship index requires an explicit rebuild.")
+                connection = sqlite3.connect(self.filename.as_uri() + "?mode=ro", uri=True)
+                metadata = dict(connection.execute("SELECT name, value FROM metadata"))
+                if (metadata.get("generation") != state["generation"]
+                        or metadata.get("source") != source
+                        or metadata.get("schema") != str(SCHEMA_VERSION)):
+                    raise RelationshipIndexUnavailable("Relationship index generation does not match.")
+                entity = connection.execute(
+                    "SELECT counts, partial FROM entities WHERE entityType=? AND entityID=?",
+                    (entityType, textID)).fetchone()
+                if entity is None:
+                    raise RelationshipNotFound(f"{entityType} {textID} was not found.")
+                counts = json.loads(entity[0])
+                total = counts[KINDS[entityType][kind]]
+                rows = connection.execute(
+                    "SELECT payload FROM links WHERE entityType=? AND entityID=? AND kind=? "
+                    "ORDER BY ordinal LIMIT ? OFFSET ?",
+                    (entityType, textID, kind, pageSize, (page - 1) * pageSize)).fetchall()
+                return {"entityType": entityType, "entityID": textID, "kind": kind,
+                        "indexVersion": state["generation"], "counts": counts,
+                        "items": [json.loads(row[0]) for row in rows],
+                        "pagination": {"page": page, "pageSize": pageSize,
+                                       "total": total, "hasMore": page * pageSize < total},
+                        "partial": bool(entity[1])}
+            except (OSError, sqlite3.Error, ValueError, KeyError, TypeError) as error:
+                raise RelationshipIndexUnavailable(
+                    "Relationship index is missing or corrupt; rebuild explicitly.") from error
+            finally:
+                if connection is not None:
+                    connection.close()
+
+    def rebuild(self) -> dict:
+        """Publish one complete generation atomically; failure leaves it dirty."""
+        if self.scanner is None:
+            raise ValueError("A relationship scanner is required for rebuilds")
+        if os.path.normcase(str(self.root)) in getattr(_batches, "active", {}):
+            raise RelationshipIndexUnavailable("Cannot explicitly rebuild inside a mutation batch.")
+        with self.coordinate(writing=True):
+            failureStatus = "source-failed" if self._sourceUncertain() else "rebuild-failed"
+            return self._rebuildLocked(failureStatus)
+
+    def _sourceUncertain(self) -> bool:
+        try:
+            state = json.loads(self.stateFile.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return False
+        except (OSError, ValueError):
+            return True
+        return (not isinstance(state, dict)
+                or state.get("status") not in ("ready", "rebuild-failed")
+                or state.get("source") != os.path.normcase(str(self.root))
+                or state.get("schema") != SCHEMA_VERSION)
+
+    def _rebuildLocked(self, failureStatus="rebuild-failed") -> dict:
+        """Caller owns coordination; publishing never reacquires the lock."""
+        generation = self.newGeneration()
+        self.writeState(failureStatus, generation)
+        temporary = self.directory / ("build-" + generation + ".sqlite3")
+        connection = None
+        try:
+            connection = sqlite3.connect(temporary)
+            connection.executescript("""
+                CREATE TABLE metadata(name TEXT PRIMARY KEY, value TEXT NOT NULL);
+                CREATE TABLE entities(entityType TEXT, entityID TEXT,
+                    counts TEXT NOT NULL, partial INTEGER NOT NULL,
+                    PRIMARY KEY(entityType, entityID));
+                CREATE TABLE links(entityType TEXT, entityID TEXT, kind TEXT,
+                    ordinal INTEGER, payload TEXT NOT NULL,
+                    PRIMARY KEY(entityType, entityID, kind, ordinal));
+            """)
+            connection.executemany("INSERT INTO metadata VALUES (?,?)", [
+                ("generation", generation), ("schema", str(SCHEMA_VERSION)),
+                ("source", os.path.normcase(str(self.root)))])
+            entityCount, recordCount = self._populate(connection)
+            connection.commit()
+            if connection.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise RelationshipIndexUnavailable("Built index failed integrity check.")
+            connection.close()
+            connection = None
+            os.replace(temporary, self.filename)
+            self.writeState("ready", generation)
+            return {"indexVersion": generation, "entities": entityCount,
+                    "records": recordCount, "status": "ready"}
+        except Exception as error:
+            if isinstance(error, RelationshipIndexUnavailable):
+                raise
+            raise RelationshipIndexUnavailable(
+                "Relationship rebuild failed; index remains dirty.") from error
+        finally:
+            if connection is not None:
+                connection.close()
+            temporary.unlink(missing_ok=True)
+
+    def _populate(self, connection: sqlite3.Connection) -> tuple[int, int]:
+        def publish(entityType, entityID, groups):
+            counts = {}
+            partial = False
+            for kind, rows in groups.items():
+                counts[KINDS[entityType][kind]] = len(rows)
+                partial |= any(bool(row["missing"]) for row in rows)
+                connection.executemany("INSERT INTO links VALUES (?,?,?,?,?)", [
+                    (entityType, entityID, kind, ordinal,
+                     json.dumps(row, ensure_ascii=False, allow_nan=False))
+                    for ordinal, row in enumerate(rows)])
+            connection.execute("INSERT INTO entities VALUES (?,?,?,?)",
+                               (entityType, entityID, json.dumps(counts), int(partial)))
+
+        return self.scanner(self.root, publish)

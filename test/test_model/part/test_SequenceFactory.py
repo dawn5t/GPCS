@@ -7,6 +7,7 @@ Created on Sat Apr 11 10:30:11 2026
 """
 
 import json
+from pathlib import Path
 import os
 import shutil
 import tempfile
@@ -77,7 +78,7 @@ class TestPartSequenceFactory(unittest.TestCase):
         self.assertEqual(result.regions[0].text, 'promoter')
 
     def test_create_from_json_file_missing_regions_fields(self):
-        """Test that regions with missing fields are ignored."""
+        """Reject malformed legacy regions before any writeback."""
         json_data = {
             'sequence': 'ATGC',
             'regions': [
@@ -90,10 +91,11 @@ class TestPartSequenceFactory(unittest.TestCase):
         with open(json_file, 'w') as f:
             json.dump(json_data, f)
 
-        result = PartSequenceFactory.createFromJsonFile(json_file)
-
-        self.assertEqual(len(result.regions), 1)
-        self.assertEqual(result.regions[0].text, 'valid')
+        from infrastructure.file.Annotations import UnsupportedSequenceData
+        before = Path(json_file).read_bytes()
+        with self.assertRaises(UnsupportedSequenceData):
+            PartSequenceFactory.createFromJsonFile(json_file)
+        self.assertEqual(Path(json_file).read_bytes(), before)
 
     def test_create_from_json_file_empty_regions(self):
         """

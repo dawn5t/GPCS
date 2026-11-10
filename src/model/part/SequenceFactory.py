@@ -6,9 +6,12 @@ Created on Sat Aug  9 11:11:22 2025
 """
 
 import json
-from infrastructure.file.Genbank import GenbankFile
-from infrastructure.file.Snapgene import SnapgeneFile
-from .Sequence import PartSequence, RegionAnnotation
+import os
+from pathlib import Path
+import tempfile
+from infrastructure.file.Annotations import readPartSequence, UnsupportedSequenceData
+from .Annotation import SequenceFeature, FeatureSegment, FeatureSource, SourceFile
+from .Sequence import PartSequence
 
 
 class PartSequenceFactory:
@@ -31,17 +34,13 @@ class PartSequenceFactory:
         PartSequence
             A new PartSequence object.
         """
-        with open(jsonFilename, 'r') as jsonFile:
-            data = json.loads(jsonFile.read())
-            regions = [RegionAnnotation(X['start'], X['stop'], X['text']) 
-                       for X in data.get('regions', []) 
-                       if all(Y in X for Y in ('start', 'stop', 'text'))]
-            return PartSequence(sequence = data.get('sequence', ''), 
-                                start = data.get('start', None), 
-                                insertStart = data.get('insertStart', 0), 
-                                insertStop = data.get('insertStop', None), 
-                                regions = regions)
-    
+        with open(jsonFilename, 'r', encoding='utf-8') as jsonFile:
+            try:
+                data = json.loads(jsonFile.read())
+            except json.JSONDecodeError as error:
+                raise UnsupportedSequenceData('Stored sequence document is invalid JSON') from error
+            return PartSequence.fromDict(data)
+
     @staticmethod
     def dumpToDataFile(sequence: PartSequence, jsonFilename: str):
         """
@@ -58,8 +57,20 @@ class PartSequenceFactory:
         -------
         None
         """
-        with open(jsonFilename, 'w') as jsonFile:
-            jsonFile.write(json.dumps(sequence.toDict()))
+        destination = Path(jsonFilename)
+        payload = json.dumps(sequence.toDict(), ensure_ascii=False, allow_nan=False)
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8',
+                                             dir=destination.parent, delete=False) as output:
+                temporary = Path(output.name)
+                output.write(payload)
+                output.flush()
+                os.fsync(output.fileno())
+            os.replace(temporary, destination)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
     
     @staticmethod
     def createFromSequenceFile(filename: str, fileType: str, name: str,
@@ -106,52 +117,16 @@ class PartSequenceFactory:
         PartSequence
             A new PartSequence object.
         """
-        # Extract the part sequence by file type
-        if fileType == 'snapgene':
-            file = SnapgeneFile(filename)
-        else:
-            file = GenbankFile(filename)
-        records = file.getSequencesByQualifier(name, qualifierKey)
-        if len(records) == 0 or len(records[0].features) == 0:
+        parsed = readPartSequence(filename, fileType, name, qualifierKey,
+                                  extraFeatureAsAnnotation)
+        if parsed is None:
             return PartSequence()
-        
-        matchedFeature = records[0].features[0]
-        reverseDirection = (matchedFeature.direction == '-')
-        if reverseDirection:
-            matchedStart = max(X.stop for X in matchedFeature.location)
-        else:
-            matchedStart = min(X.start for X in matchedFeature.location)
-        
-        # Extract the region annotations associated with the matched feature
-        regions = []
-        if extraFeatureAsAnnotation:
-            extraFeatures = [Y 
-                             for X in set(matchedFeature.location) 
-                             for Y in file.getFeaturesByLocation(records[0].
-                                                                 locus, X)]
-            for feature in extraFeatures:
-                if feature == matchedFeature or \
-                   len(feature.qualifiers) > 0 and \
-                   qualifierKey not in feature.qualifiers:
-                    continue
-                
-                # Calculate the relative position range
-                start = min(X.start for X in feature.location)
-                stop = max(X.stop for X in feature.location)
-                if reverseDirection:
-                    relativeStart = matchedStart - start
-                    relativeStop = matchedStart - stop + 1
-                else:
-                    relativeStart = start - matchedStart
-                    relativeStop = stop - matchedStart + 1
-                if relativeStart > relativeStop:
-                    (relativeStart,relativeStop) = (relativeStop,relativeStart)
-                
-                regions.append(
-                    RegionAnnotation(relativeStart, relativeStop, 
-                                     str(feature.qualifiers[qualifierKey]) 
-                                     if len(feature.qualifiers) > 0
-                                     else feature.key))
-        
-        return PartSequence(matchedFeature.sequence, start, 
-                            insertStart, insertStop, regions)
+        features = [SequenceFeature(
+            label=feature['label'], type=feature['type'], strand=feature['strand'],
+            segments=[FeatureSegment(start=s['start'], stop=s['stop']) for s in feature['segments']],
+            coordinateSystem=feature['coordinateSystem'], qualifiers=feature['qualifiers'],
+            status=feature['status'], source=FeatureSource(**feature['source']))
+            for feature in parsed['features']]
+        return PartSequence(parsed['sequence'], start, insertStart, insertStop,
+                            features=features,
+                            sourceFiles=[SourceFile(**source) for source in parsed['sourceFiles']])

@@ -10,7 +10,7 @@ class ContextsPreview:
     The container class holding the meta-information of multiple contexts.
     """
     def __init__(self, IDs: list[int], names: list[str], types: list[str], 
-                 hosts: list[str]):
+                 hosts: list[str], totalCount: int = None):
         """
         Initialize a ContextsPreview object.
 
@@ -36,3 +36,4 @@ class ContextsPreview:
         self.names = names
         self.types = types
         self.hosts = hosts
+        self.totalCount = totalCount

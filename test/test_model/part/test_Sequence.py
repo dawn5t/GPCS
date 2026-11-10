@@ -69,7 +69,7 @@ class TestPartSequence(unittest.TestCase):
         """Test creating a sequence with None regions."""
         seq = PartSequence('ATCG', regions=None)
 
-        self.assertIsInstance(seq.regions, list)
+        self.assertIsInstance(seq.regions, tuple)
         self.assertEqual(len(seq.regions), 0)
 
     # Tests for __eq__()
@@ -79,6 +79,33 @@ class TestPartSequence(unittest.TestCase):
         seq2 = PartSequence('ATCG')
 
         self.assertEqual(seq1, seq2)
+
+    def test_annotated_sequence_equals_itself(self):
+        sequence = PartSequence('ATCG', regions=[RegionAnnotation(0, 2, 'example')])
+
+        self.assertEqual(sequence, sequence)
+
+    def test_equivalent_annotations_survive_serialization(self):
+        sequence = PartSequence('ATCG', regions=[RegionAnnotation(0, 2, 'example')])
+        restored = PartSequence.fromDict(sequence.toDict())
+
+        self.assertEqual(sequence, restored)
+        self.assertEqual(restored, sequence)
+
+    def test_equality_compares_annotation_bounds_and_text(self):
+        sequence = PartSequence('ATCG', regions=[RegionAnnotation(0, 2, 'example')])
+        for start, stop, text in [(1, 2, 'example'), (0, 3, 'example'), (0, 2, 'other')]:
+            with self.subTest(start=start, stop=stop, text=text):
+                different = PartSequence('ATCG', regions=[RegionAnnotation(start, stop, text)])
+                self.assertNotEqual(sequence, different)
+
+    def test_equality_does_not_compare_annotation_source_identity(self):
+        first = PartSequence('ATCG')
+        second = PartSequence('ATCG')
+        first.annotate(0, 2, 'example')
+        second.annotate(0, 2, 'example')
+
+        self.assertEqual(first, second)
 
     def test_equality_different_sequence(self):
         """Test equality with different sequence strings."""

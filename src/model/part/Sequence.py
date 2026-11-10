@@ -6,6 +6,12 @@ Created on Thu Jul 10 12:03:00 2025
 """
 
 
+from infrastructure.file.Annotations import normalizeSequenceData, UnsupportedSequenceData
+from copy import deepcopy
+from typing import NamedTuple
+from .Annotation import (AnnotationSnapshot, FeatureSegment, FeatureSource,
+                         LegacyRegion, SequenceFeature, SourceFile)
+
 class RegionAnnotation:
     """
     The container class holding the annotation of a region in a sequence.
@@ -42,13 +48,26 @@ class RegionAnnotation:
         """
         return self.__dict__
 
+class RegionView(NamedTuple):
+    """Read-only snapshot of one segment; use PartSequence to edit annotations."""
+    start: int
+    stop: int
+    text: str
+
+    def toDict(self) -> dict:
+        return LegacyRegion(start=self.start, stop=self.stop, text=self.text)
+
+
 class PartSequence:
     """
     The container class for part sequences.
     """
     def __init__(self, sequence = '', start = None, 
                  insertStart = 0, insertStop = None, 
-                 regions: list[RegionAnnotation] = None):
+                 regions: list[RegionAnnotation] = None,
+                 features: list[SequenceFeature] | None = None,
+                 sourceFiles: list[SourceFile] | None = None,
+                 annotationHistory: list[AnnotationSnapshot] | None = None):
         """
         Initialize a PartSequence object.
 
@@ -82,7 +101,20 @@ class PartSequence:
         self.start = start
         self.insertStart = insertStart
         self.insertStop = insertStop
-        self.regions = regions or list()
+        self.featureCoordinateSystem = 'zero-based-half-open'
+        self.sourceFiles = deepcopy(sourceFiles or [])
+        self.annotationHistory = deepcopy(annotationHistory or [])
+        self.features: list[SequenceFeature] = []
+        if features is not None:
+            self.features = deepcopy(features)
+        else:
+            for region in regions or []:
+                self.features.append(SequenceFeature(
+                    label=region.text, type='legacy', strand=0,
+                    segments=[FeatureSegment(start=region.start, stop=region.stop)],
+                    coordinateSystem='unknown', qualifiers={},
+                    status='unverified', source=FeatureSource(format='legacy-regions')))
+
     
     def __eq__(self, other: object) -> bool:
         """
@@ -101,7 +133,8 @@ class PartSequence:
         return isinstance(other, self.__class__) and \
                self.sequence == other.sequence and \
                self.start == other.start and \
-               self.regions == other.regions
+               [(r.start, r.stop, r.text) for r in self.regions] == \
+               [(r.start, r.stop, r.text) for r in other.regions]
     
     def __getitem__(self, position: int) -> str:
         """
@@ -202,7 +235,8 @@ class PartSequence:
         None.
         """
         # Check for the validity of positions
-        if start < 0 or stop > len(self.sequence):
+        if (type(start) is not int or type(stop) is not int or
+                not 0 <= start < stop <= len(self.sequence)):
             return
         
         # Check for existing annotations
@@ -210,8 +244,80 @@ class PartSequence:
                for X in self.regions):
             return
         
-        self.regions.append(RegionAnnotation(start, stop, text))
+        self.features.append(SequenceFeature(label=text, type='manual',
+            strand=0, segments=[FeatureSegment(start=start, stop=stop)],
+            coordinateSystem=self.featureCoordinateSystem, qualifiers={},
+            status='imported', source=FeatureSource(format='manual')))
+
     
+    def _checkAnnotation(self, index: int, expectedFeature: SequenceFeature):
+        if type(index) is not int or not 0 <= index < len(self.features):
+            raise ValueError('Annotation index is outside the current collection')
+        if not isinstance(expectedFeature, dict) or self.features[index] != expectedFeature:
+            raise ValueError('Annotation has changed; read the current value before editing')
+
+    def editAnnotation(self, index: int, *, expectedFeature: SequenceFeature,
+                       label: str | None = None,
+                       segments: list[FeatureSegment] | None = None, strand: int | None = None,
+                       featureType: str | None = None, qualifiers: dict[str, list[str]] | None = None):
+        """Edit one complete feature; None leaves a field unchanged.
+
+        The original value must match the current position. Stale features cannot be
+        edited. Coordinate edits require an imported, locally mapped feature;
+        editing text never confirms an uncertain location. Invalid input leaves
+        both annotations and history untouched.
+        """
+        self._checkAnnotation(index, expectedFeature)
+        feature = self.features[index]
+        if feature['status'] == 'stale':
+            raise ValueError('Cannot edit a stale annotation')
+        if segments is not None or strand is not None:
+            if (feature['status'] != 'imported' or
+                    feature['coordinateSystem'] != self.featureCoordinateSystem):
+                raise ValueError('Cannot edit unverified annotation coordinates')
+        if label is not None and not isinstance(label, str):
+            raise TypeError('Annotation label must be a string')
+        if featureType is not None and not isinstance(featureType, str):
+            raise TypeError('Annotation type must be a string')
+        if strand is not None and (type(strand) is not int or strand not in (-1, 0, 1)):
+            raise ValueError('Annotation strand must be -1, 0 or 1')
+        if segments is not None:
+            if not isinstance(segments, list) or not segments:
+                raise ValueError('Annotation segments must be a nonempty list')
+            for segment in segments:
+                if (not isinstance(segment, dict) or
+                        type(segment.get('start')) is not int or
+                        type(segment.get('stop')) is not int or
+                        not 0 <= segment['start'] < segment['stop'] <= len(self.sequence)):
+                    raise ValueError('Annotation segment must be a nonempty local interval')
+        if qualifiers is not None:
+            if not isinstance(qualifiers, dict) or any(
+                    not isinstance(key, str) or not isinstance(values, list) or
+                    any(not isinstance(value, str) for value in values)
+                    for key, values in qualifiers.items()):
+                raise TypeError('Annotation qualifiers must map strings to lists of strings')
+        changed = deepcopy(feature)
+        if label is not None:
+            changed['label'] = label
+        if segments is not None:
+            changed['segments'] = deepcopy(segments)
+        if strand is not None:
+            changed['strand'] = strand
+        if featureType is not None:
+            changed['type'] = featureType
+        if qualifiers is not None:
+            changed['qualifiers'] = deepcopy(qualifiers)
+        if changed == feature:
+            return
+        self.annotationHistory.append(self.toDictWithoutHistory())
+        self.features[index] = changed
+
+    def removeAnnotation(self, index: int, *, expectedFeature: SequenceFeature):
+        """Remove one value at its checked position, including stale annotations."""
+        self._checkAnnotation(index, expectedFeature)
+        self.annotationHistory.append(self.toDictWithoutHistory())
+        del self.features[index]
+
     def insert(self) -> str:
         """
         Get the insert sequence of the part.
@@ -250,17 +356,46 @@ class PartSequence:
         BasePart
             A BasePart object constructed from the given dictionary.
         """
-        newObject = ClassType()
-        
-        if 'sequence' in classData:
-            newObject.sequence = classData['sequence']
-        if 'start' in classData:
-            newObject.start = classData['start']
-        if 'regions' in classData:
-            newObject.regions = classData['regions']
-        
-        return newObject
-    
+        if not isinstance(classData, dict) or not isinstance(classData.get('sequence', ''), str):
+            raise UnsupportedSequenceData('Stored sequence must contain text')
+        classData = normalizeSequenceData(classData, ClassType.regularizeSequence(classData.get('sequence', '')))
+        regions = []
+        if 'features' not in classData:
+            # Legacy JSON is normalized here; the domain consumes one input type.
+            regions = [RegionAnnotation(region['start'], region['stop'], region['text'])
+                       for region in classData.get('regions', [])]
+        return ClassType(sequence=classData.get('sequence', ''),
+                         start=classData.get('start'),
+                         insertStart=classData.get('insertStart', 0),
+                         insertStop=classData.get('insertStop'), regions=regions,
+                         features=classData.get('features'),
+                         sourceFiles=classData.get('sourceFiles'),
+                         annotationHistory=classData.get('annotationHistory'))
+
+    @property
+    def regions(self) -> tuple[RegionView, ...]:
+        # Legacy coordinates remain unverified and retain their old read API.
+        return tuple(RegionView(s['start'], s['stop'], f['label'])
+                for f in self.features if f['status'] == 'imported' or (f['status'] == 'unverified' and f['source'].get('format') == 'legacy-regions')
+                for s in f['segments'])
+
+    def updateSequence(self, sequence):
+        sequence = self.regularizeSequence(sequence)
+        if sequence == self.sequence:
+            return
+        self.annotationHistory.append(self.toDictWithoutHistory())
+        self.sequence = sequence
+        for feature in self.features:
+            feature['status'] = 'stale'
+
+    def toDictWithoutHistory(self) -> AnnotationSnapshot:
+        return AnnotationSnapshot(sequence=self.sequence, start=self.start,
+                    insertStart=self.insertStart, insertStop=self.insertStop,
+                    regions=[r.toDict() for r in self.regions],
+                    features=deepcopy(self.features),
+                    featureCoordinateSystem=self.featureCoordinateSystem,
+                    sourceFiles=deepcopy(self.sourceFiles))
+
     def toDict(self) -> dict:
         """
         Serialize the object to a dictionary.
@@ -270,10 +405,9 @@ class PartSequence:
         str
             A dictionary containing the class data.
         """
-        return {'sequence': self.sequence, 'start': self.start, 
-                'insertStart': self.insertStart, 'insertStop': self.insertStop,
-                'regions': [X.toDict() for X in self.regions]}
-    
+        return dict(self.toDictWithoutHistory(),
+                    annotationHistory=deepcopy(self.annotationHistory))
+
     def replace(self, sequence: str, start: int = 0, stop = None):
         """
         Replace a specific region of the part with a given sequence.
@@ -297,24 +431,13 @@ class PartSequence:
         if stop == None:
             stop = len(self.sequence)
         
-        # Update the start position if needed
+        sequence = self.regularizeSequence(sequence)
         lengthDifference = len(sequence) + start - stop
-        if self.start is not None and self.start >= stop:
-            self.start += lengthDifference
-        
-        # Update the region annotations if needed
-        for region in self.regions:
-            if region.start <= start and region.stop >= stop:
-                # The replaced region is included in the annotated region
-                region.stop += lengthDifference
-            elif region.start >= stop:
-                # The replaced region is upstream of the annotated region
-                region.start += lengthDifference
-                region.stop += lengthDifference
-        
-        # Update the sequence string
-        self.sequence = self.sequence[:start] + sequence + self.sequence[stop:]
-    
+        oldStart = self.start
+        self.updateSequence(self.sequence[:start] + sequence + self.sequence[stop:])
+        if oldStart is not None and oldStart >= stop:
+            self.start = oldStart + lengthDifference
+
     @staticmethod
     def regularizeSequence(sequence: str) -> str:
         """

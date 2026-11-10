@@ -6,6 +6,7 @@ Created on Fri Jul 18 22:16:25 2025
 """
 
 import os
+from model.relationship.Maintenance import relationshipMutation
 from infrastructure.database.StaticResource import PartDB
 from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.filter.FilteredQuery import BaseFilteredQuery
@@ -133,7 +134,8 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
         return PartsPreview([X.ID for X in matchedItems],
                             [X.name for X in matchedItems],
                             [X.functionality.name for X in matchedItems],
-                            [X.sequence.insert() for X in matchedItems])
+                            [X.sequence.insert() for X in matchedItems],
+                            parts=matchedItems)
 
     def previewByProperty(self, propertyFilter: CompoundValueFilter, 
                           basicfilter: CompoundValueFilter = None, 
@@ -199,7 +201,8 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
         return PartsPreview([X.ID for X in matchedItems],
                             [X.name for X in matchedItems],
                             [X.functionality.name for X in matchedItems],
-                            [X.sequence.insert() for X in matchedItems])
+                            [X.sequence.insert() for X in matchedItems],
+                            parts=matchedItems)
 
     def retrieveByID(self, ID: int) -> BasePart:
         """
@@ -258,6 +261,7 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
                         references = references)
         return part
     
+    @relationshipMutation
     def deposit(self, part: BasePart) -> int:
         """
         Deposit a genetic part into the database
@@ -308,6 +312,7 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
         
         return ID
     
+    @relationshipMutation
     def discard(self, ID: int):
         """
         Remove a BasePart from database.
