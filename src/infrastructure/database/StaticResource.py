@@ -176,6 +176,9 @@ class ExperimentDB(BaseStaticResource):
         """
         return self.index.metadata(ID)
     
+    def metadataEntries(self) -> dict[int, dict[str, object]]:
+        return self.index.metadataEntries()
+
     def clearMetadata(self):
         """
         Clear the metadata of all experiments.

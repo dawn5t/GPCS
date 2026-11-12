@@ -319,7 +319,7 @@ class PartQuery(BaseQuery):
         return self.repository.exists(ID)
     
     def view(self, filters: list[QueryFilter] = None, 
-             pagination: PaginationOption = None) -> PartsView:
+             pagination: PaginationOption = None, catalog=None) -> PartsView:
         """
         Overrides BaseQuery.view().
         """
@@ -330,11 +330,11 @@ class PartQuery(BaseQuery):
             filters = self._parseFilters(filters)
         
         preview = self.repository.preview(filters, pagination.start(),
-                                          pagination.size)
+                                          pagination.size, catalog=catalog)
         
         paginationResult = \
             PaginationResult.fromOptionAndResult(pagination, preview.IDs, 
-                                                 self.repository.count())
+                                                 preview.totalCount)
         return PartsView(True, pagination = paginationResult, 
                          IDs = preview.IDs, names = preview.names,  
                          functionalities = preview.functionalities, 
@@ -344,7 +344,7 @@ class PartQuery(BaseQuery):
     
     def viewByProperty(self, propertyFilters: list[QueryFilter], 
                        basicFilters: list[QueryFilter] = None, 
-                       pagination: PaginationOption = None) -> PartsView:
+                       pagination: PaginationOption = None, catalog=None) -> PartsView:
         """
         Overrides BaseQuery.view().
         """
@@ -354,22 +354,14 @@ class PartQuery(BaseQuery):
         propertyFilter = CompoundValueFilterFactory.createFromFilters(
                                         [(X.name, X.operator, X.value) 
                                          for X in propertyFilters])
-        if basicFilters is not None:
-            basicFilter = self._parseFilters(basicFilters)
-        
-        try:
-            preview = self.repository.previewByProperty(propertyFilter, 
-                                                        basicFilter, 
-                                                        pagination.start(),
-                                                        pagination.size)
-        except UnsupportedSequenceData:
-            raise
-        except:
-            return PartsView()
-        
+        basicFilter = self._parseFilters(basicFilters)
+        preview = self.repository.previewByProperty(propertyFilter, basicFilter,
+                                                     pagination.start(), pagination.size,
+                                                     catalog=catalog)
+
         paginationResult = \
             PaginationResult.fromOptionAndResult(pagination, preview.IDs, 
-                                                 self.repository.count())
+                                                 preview.totalCount)
         return PartsView(True, pagination = paginationResult, 
                          IDs = preview.IDs, names = preview.names,  
                          functionalities = preview.functionalities, 

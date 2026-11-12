@@ -89,120 +89,52 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
         """
         return self.filterTypeMap.get(name, None)
     
-    def preview(self, filter: CompoundValueFilter = None, startIndex: int = 0, 
-                size: int = 100) -> PartsPreview:
-        """
-        Preview a subset of parts in the database
-        
-        Parameters
-        ----------
-        filter : CompoundValueFilter or NoneType, optional
-            A CompoundValueFilter object holding the filtering criteria, or 
-            None if no filtering.
-            The default is None.
-        startIndex : int, optional
-            The index of the first matched item to include.
-            The default is 0, i.e. including from the first matched item.
-        size : int, optional
-            The size of each page. The default is 100.
-        
-        Returns
-        -------
-        PartsPreview
-            A PartsPreview object holding the meta-information about 
-            the specified subset of parts.
-        """
+    def preview(self, filter: CompoundValueFilter = None, startIndex: int = 0,
+                size: int = 100, catalog=None) -> PartsPreview:
+        return self._catalogPreview(filter, None, startIndex, size, catalog)
+
+    def previewByProperty(self, propertyFilter: CompoundValueFilter,
+                          basicfilter: CompoundValueFilter = None,
+                          startIndex: int = 0, size: int = 100, catalog=None) -> PartsPreview:
+        return self._catalogPreview(basicfilter, propertyFilter, startIndex, size, catalog)
+
+    def _catalogPreview(self, basicFilter, propertyFilter, startIndex, size, catalog):
         IDs = self.database.idList()
-        currentIndex = 0
-        matchedCount = 0
-        matchedItems = []
-        while len(matchedItems) < size and currentIndex < len(IDs):
-            item = self.retrieveByID(IDs[currentIndex])
-            if filter is None:
-                matched = True
-            else:
-                matched = filter.evaluate(self.filterNames, 
-                                          (item.ID, item.name, item.note, 
-                                           ','.join(item.functionality.names), 
-                                           item.sequence.insert()))
-            if matched:
-                if matchedCount >= startIndex:
-                    matchedItems.append(item)
-                matchedCount += 1
-            currentIndex += 1
-        
-        return PartsPreview([X.ID for X in matchedItems],
-                            [X.name for X in matchedItems],
-                            [X.functionality.name for X in matchedItems],
-                            [X.sequence.insert() for X in matchedItems],
-                            parts=matchedItems)
-
-    def previewByProperty(self, propertyFilter: CompoundValueFilter, 
-                          basicfilter: CompoundValueFilter = None, 
-                          startIndex: int = 0, size: int = 100) \
-                         -> PartsPreview:
-        """
-        Preview a subset of parts with property filtering.
-
-        Parameters
-        ----------
-        propertyFilter : CompoundValueFilter
-            A CompoundValueFilter object holding the filtering criteria for 
-            part properties.
-        basicfilter : CompoundValueFilter or NoneType, optional
-            A CompoundValueFilter object holding the filtering criteria for 
-            basic information (meta-information), or None if no filtering.
-            The default is None.
-        startIndex : int, optional
-            The index of the first matched item to include.
-            The default is 0, i.e. including from the first matched item.
-        size : int, optional
-            The size of each page. The default is 100.
-
-        Returns
-        -------
-        PartsPreview
-            A PartsPreview object holding the meta-information about
-            the specified subset of parts.
-        """
-        IDs = self.database.idList()
-        currentIndex = 0
-        matchedCount = 0
-        matchedItems = []
-
-        filterNames = propertyFilter.names()
-        while len(matchedItems) < size and currentIndex < len(IDs):
-            item = self.retrieveByID(IDs[currentIndex])
-            currentIndex += 1
-
-            propertyNames = item.functionality.allPropertyNames()
-            if any(X not in propertyNames for X in filterNames):
-                continue
-            
-            propertyNames = list(propertyNames)
-            propertyValues = [[Z.value.value.value 
-                               for Y in item.functionality.models 
-                               for Z in Y.getProperty(X).getAll()] 
-                              for X in propertyNames]
-            matched = propertyFilter.matchAny(propertyNames, propertyValues)
-            
-            if matched and basicfilter is not None:
-                matched &= basicfilter.evaluate(self.filterNames, 
-                                                (item.ID, item.name, item.note,
-                                                 ';'.join(item.functionality.
-                                                          names), 
-                                                 item.sequence.insert()))
-            
-            if matched:
-                if matchedCount >= startIndex:
-                    matchedItems.append(item)
-                matchedCount += 1
-
-        return PartsPreview([X.ID for X in matchedItems],
-                            [X.name for X in matchedItems],
-                            [X.functionality.name for X in matchedItems],
-                            [X.sequence.insert() for X in matchedItems],
-                            parts=matchedItems)
+        # Without predicates or name ordering, only page entities are needed.
+        if basicFilter is None and propertyFilter is None and (
+                catalog is None or catalog.sortBy in ('', 'ID')):
+            rows = [{'ID': ID} for ID in IDs]
+            if catalog is not None:
+                rows = catalog.order(rows)
+            total = len(rows)
+            items = [self.retrieveByID(row['ID']) for row in rows[startIndex:startIndex + size]]
+        else:
+            matches = []
+            for ID in IDs:
+                item = self.retrieveByID(ID)
+                if basicFilter is not None and not basicFilter.evaluate(self.filterNames,
+                        (item.ID, item.name, item.note, ','.join(item.functionality.names),
+                         item.sequence.insert())):
+                    continue
+                if propertyFilter is not None and propertyFilter.names():
+                    names = list(item.functionality.allPropertyNames())
+                    if any(name not in names for name in propertyFilter.names()):
+                        continue
+                    values = [[prop.value.value.value
+                               for model in item.functionality.models
+                               for prop in model.getProperty(name).getAll()]
+                              for name in names]
+                    if not propertyFilter.matchAny(names, values):
+                        continue
+                matches.append({'ID': item.ID, 'name': item.name, 'part': item})
+            if catalog is not None:
+                matches = catalog.order(matches)
+            total = len(matches)
+            items = [row['part'] for row in matches[startIndex:startIndex + size]]
+        return PartsPreview([item.ID for item in items], [item.name for item in items],
+                            [item.functionality.name for item in items],
+                            [item.sequence.insert() for item in items],
+                            parts=items, totalCount=total)
 
     def retrieveByID(self, ID: int) -> BasePart:
         """

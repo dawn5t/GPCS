@@ -158,7 +158,7 @@ class MethodQuery(BaseQuery):
         return self.repository.exists(ID)
     
     def view(self, filters: list[QueryFilter] = None, 
-             pagination: PaginationOption = None) -> MethodsView:
+             pagination: PaginationOption = None, catalog=None) -> MethodsView:
         """
         Overrides BaseQuery.view().
         """
@@ -169,11 +169,11 @@ class MethodQuery(BaseQuery):
             filters = self._parseFilters(filters)
         
         preview = self.repository.preview(filters, pagination.start(),
-                                          pagination.size)
+                                          pagination.size, catalog=catalog)
         
         paginationResult = \
             PaginationResult.fromOptionAndResult(pagination, preview.IDs, 
-                                                 self.repository.count())
+                                                 preview.totalCount)
         return MethodsView(True, pagination = paginationResult, 
                            IDs = preview.IDs, names = preview.names, 
                            dates = preview.dates, authors = preview.authors)

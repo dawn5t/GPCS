@@ -107,9 +107,7 @@ class PaginationResult:
         PaginationResult
             A PaginationResult object holding the pagination result.
         """
-        if len(items) == 0:
-            return PaginationResult(0)
         startIndex = option.index * option.size
-        return ClassType(pageCount = int((totalItemCount-1) / option.size) + 1,
+        return ClassType(pageCount = (totalItemCount + option.size - 1) // option.size,
                          pageIndex = option.index, itemCount = totalItemCount, 
                          start = startIndex, stop = startIndex + len(items))

@@ -373,6 +373,18 @@ class BaseStaticIndex:
                 else BaseStaticIndex.unserializePrimitive(X) 
                 for X in values]
     
+    def metadataEntries(self) -> dict[int, dict[str, object]]:
+        filename = os.path.join(self.path, self.metadataFilename)
+        if not os.path.isfile(filename):
+            return {}
+        with open(filename, 'r') as stream:
+            keys = stream.readline().rstrip('\r\n').split('\t')[1:]
+            entries = {}
+            for line in stream:
+                identity, values = line.rstrip('\r\n').split('\t', 1)
+                entries[int(identity)] = dict(zip(keys, self.unserializeMetadata(values)))
+            return entries
+
     def metadata(self, ID: int) -> dict[str, object]:
         """
         Get the metadata of an entry.

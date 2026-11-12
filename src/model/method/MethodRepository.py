@@ -85,7 +85,7 @@ class BaseMethodRepository(BaseFilteredQuery):
         return self.filterTypeMap.get(name, None)
     
     def preview(self, filter: CompoundValueFilter = None, startIndex: int = 0, 
-                size: int = 100) -> MethodsPreview:
+                size: int = 100, catalog=None) -> MethodsPreview:
         """
         Preview a subset of experimental methods in the database
 
@@ -111,24 +111,31 @@ class BaseMethodRepository(BaseFilteredQuery):
         currentIndex = 0
         matchedCount = 0
         matchedItems = []
-        while len(matchedItems) < size and currentIndex < len(IDs):
-            item = self.retrieveByID(IDs[currentIndex])
+        while currentIndex < len(IDs):
+            ID = IDs[currentIndex]
+            item = BaseMetafile(os.path.join(
+                self.database.dataDirectory(ID), self.metaFilename)).get(
+                    ['name', 'date', 'author'])
+            item['ID'] = ID
             if filter is None:
                 matched = True
             else:
                 matched = filter.evaluate(self.filterNames, 
-                                          (item.ID, item.name, str(item.date), 
-                                           item.author))
-            if matched:
-                if matchedCount >= startIndex:
-                    matchedItems.append(item)
+                                          (ID, item['name'], item['date'],
+                                           item['author']))
+            if matched and (catalog is None or catalog.matches(item)):
+                matchedItems.append(item)
                 matchedCount += 1
             currentIndex += 1
         
-        return MethodsPreview([X.ID for X in matchedItems], 
-                              [X.name for X in matchedItems], 
-                              [str(X.date) for X in matchedItems], 
-                              [X.author for X in matchedItems])
+        if catalog is not None:
+            matchedItems = catalog.order(matchedItems)
+        matchedItems = matchedItems[startIndex:startIndex + size]
+        return MethodsPreview([X['ID'] for X in matchedItems],
+                              [X['name'] for X in matchedItems],
+                              [X['date'] for X in matchedItems],
+                              [X['author'] for X in matchedItems],
+                              totalCount=matchedCount)
     
     def retrieveByID(self, ID: int) -> BaseMethod:
         """

@@ -18,6 +18,7 @@ from .ContextException import ContextNotFoundException
 from .ContextFactory import BaseContextFactory
 from .ContextRepresentation import ContextsPreview
 from .Unit import BaseUnitIterator
+from model.Catalog import normalizedHost, normalizedContextType
 
 
 class BaseContextRepository(ContextReader, BaseEntitySearch, BaseFilteredQuery):
@@ -60,7 +61,7 @@ class BaseContextRepository(ContextReader, BaseEntitySearch, BaseFilteredQuery):
         return self.filterTypeMap.get(name, None)
     
     def preview(self, filter: CompoundValueFilter = None, startIndex: int = 0, 
-                size: int = 100) -> ContextsPreview:
+                size: int = 100, catalog=None) -> ContextsPreview:
         """
         Preview a subset of genetic contexts in the database
 
@@ -85,29 +86,50 @@ class BaseContextRepository(ContextReader, BaseEntitySearch, BaseFilteredQuery):
         matchedItems = []
         matchedCount = 0
         for ID in self.database.idList():
-            if filter is None and not startIndex <= matchedCount < startIndex + size:
-                matchedCount += 1
+            item = BaseMetafile(os.path.join(
+                self.database.dataDirectory(ID), self.metaFilename)).get(
+                    ['name', 'contextType', 'host'])
+            item['ID'] = ID
+            if catalog is not None and not catalog.matches(item):
                 continue
-            item = self.retrieveByID(ID)
-            partIDs = [int(reference.ID)
-                       for unit in (BaseUnitIterator(item.unit)
-                                    if item.unit is not None else [])
-                       for reference in unit.references
-                       if reference.referenceType == 'internal'
-                       and reference.namespace == 'part'] if (filter is not None
-                       and 'partID' in filter.names()) else []
+            partIDs = []
+            if filter is not None and 'partID' in filter.names():
+                context = self.retrieveByID(ID)
+                partIDs = [int(reference.ID)
+                           for unit in (BaseUnitIterator(context.unit)
+                                        if context.unit is not None else [])
+                           for reference in unit.references
+                           if reference.referenceType == 'internal'
+                           and reference.namespace == 'part']
             matched = filter is None or filter.matchAny(
                 self.filterNames,
-                ([item.ID], [item.name], [item.contextType], [item.host], partIDs))
+                ([ID], [item['name']], [item['contextType']], [item['host']], partIDs))
             if matched:
-                if startIndex <= matchedCount < startIndex + size:
-                    matchedItems.append(item)
+                matchedItems.append(item)
                 matchedCount += 1
-        return ContextsPreview([X.ID for X in matchedItems],
-                               [X.name for X in matchedItems],
-                               [X.contextType for X in matchedItems],
-                               [X.host for X in matchedItems],
+        if catalog is not None:
+            matchedItems = catalog.order(matchedItems)
+        matchedItems = matchedItems[startIndex:startIndex + size]
+        return ContextsPreview([X['ID'] for X in matchedItems],
+                               [X['name'] for X in matchedItems],
+                               [X['contextType'] for X in matchedItems],
+                               [X['host'] for X in matchedItems],
                                totalCount=matchedCount)
+
+    def facetValues(self):
+        hosts = {}
+        types = set()
+        for ID in self.database.idList():
+            metadata = BaseMetafile(os.path.join(
+                self.database.dataDirectory(ID), self.metaFilename)).get(
+                    ['host', 'contextType'])
+            host = str(metadata['host'] or '').strip()
+            if host:
+                hosts.setdefault(normalizedHost(host), host)
+            kind = normalizedContextType(metadata['contextType'])
+            if kind:
+                types.add(kind)
+        return sorted(hosts.values(), key=str.casefold), sorted(types)
 
     
     @relationshipMutation

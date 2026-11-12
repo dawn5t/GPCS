@@ -5,6 +5,7 @@ Created on Fri Sep 19 19:41:37 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from dataclasses import dataclass
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ContextDB
 from model.context.ContextRepository import BaseContextRepository
@@ -13,6 +14,12 @@ from .Filter import QueryFilter
 from .Pagination import PaginationOption, PaginationResult
 from .Query import BaseQuery
 from .Result import BaseQueryResult, Reference
+
+
+@dataclass
+class ContextFacets:
+    hosts: list[str]
+    types: list[str]
 
 
 class ContextsView(BaseQueryResult):
@@ -199,7 +206,7 @@ class ContextQuery(BaseQuery):
                         self._resolveReferences(unit.references))
     
     def view(self, filters: list[QueryFilter] = None, 
-             pagination: PaginationOption = None) -> ContextsView:
+             pagination: PaginationOption = None, catalog=None) -> ContextsView:
         """
         Overrides BaseQuery.view().
         """
@@ -210,7 +217,7 @@ class ContextQuery(BaseQuery):
             filters = self._parseFilters(filters)
             
         preview = self.repository.preview(filters, pagination.start(),
-                                          pagination.size)
+                                          pagination.size, catalog=catalog)
         
         totalCount = preview.totalCount
         paginationResult = PaginationResult(
@@ -220,6 +227,10 @@ class ContextQuery(BaseQuery):
         return ContextsView(True, pagination = paginationResult, 
                             IDs = preview.IDs, names = preview.names,  
                             types = preview.types, hosts = preview.hosts)
+
+    def facets(self):
+        hosts, types = self.repository.facetValues()
+        return ContextFacets(hosts, types)
 
     def viewDetail(self, ID: int) -> ContextView:
         """

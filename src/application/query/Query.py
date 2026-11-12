@@ -105,10 +105,14 @@ class BaseQuery:
             A CompoundValueFilter object combined from the given filters.
         """
         availableFilters = self.repository.availableFilters()
+        if not filters:
+            return None
+        if any(X.name not in availableFilters for X in filters):
+            raise ValueError('Unsupported filter field.')
         return CompoundValueFilterFactory.createFromFilters(
-                [(X.name, X.operator, 
+                [(X.name, '=' if X.name in ('partID', 'contextID') and X.operator == '@' else X.operator,
                   self.repository.valueType(X.name)(X.value)) 
-                 for X in filters if X.name in availableFilters])
+                 for X in filters])
     
     def _resolveReferences(self, references: ReferenceList) -> list[Reference]:
         """

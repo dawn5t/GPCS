@@ -207,7 +207,7 @@ class ExperimentQuery(BaseQuery):
         return self.repository.exists(ID)
     
     def view(self, filters: list[QueryFilter] = None, 
-             pagination: PaginationOption = None) -> ExperimentsView:
+             pagination: PaginationOption = None, catalog=None) -> ExperimentsView:
         """
         Overrides BaseQuery.view().
         """
@@ -218,7 +218,7 @@ class ExperimentQuery(BaseQuery):
             filters = self._parseFilters(filters)
         
         preview = self.repository.preview(filters, pagination.start(),
-                                          pagination.size)
+                                          pagination.size, catalog=catalog)
         
         totalCount = preview.totalCount
         paginationResult = PaginationResult(
@@ -233,7 +233,7 @@ class ExperimentQuery(BaseQuery):
     
     def viewByEnvironment(self, environmentFilters: list[QueryFilter], 
                           basicFilters: list[QueryFilter] = None, 
-                          pagination: PaginationOption = None) \
+                          pagination: PaginationOption = None, catalog=None) \
                          -> ExperimentsView:
         """
         View the experimental datasets with specified conditions.
@@ -264,20 +264,12 @@ class ExperimentQuery(BaseQuery):
             CompoundValueFilterFactory.createFromFilters(
                                         [(X.name, X.operator, X.value) 
                                          for X in environmentFilters])
-        if basicFilters is not None:
-            basicFilter = self._parseFilters(basicFilters)
-        
-        try:
-            preview = self.repository.previewByEnvironment(environmentFilter, 
-                                                           basicFilter, 
-                                                           pagination.start(),
-                                                           pagination.size)
-        except:
-            return ExperimentsView()
-        
-        paginationResult = \
-            PaginationResult.fromOptionAndResult(pagination, preview.IDs, 
-                                                 self.repository.count())
+        basicFilter = self._parseFilters(basicFilters)
+        preview = self.repository.previewByEnvironment(
+            environmentFilter, basicFilter, pagination.start(), pagination.size,
+            catalog=catalog)
+        paginationResult = PaginationResult.fromOptionAndResult(
+            pagination, preview.IDs, preview.totalCount)
         return ExperimentsView(True, pagination = paginationResult, 
                                IDs = preview.IDs, names = preview.names, 
                                dates = preview.dates, 

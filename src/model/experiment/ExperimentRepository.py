@@ -67,7 +67,7 @@ class BaseExperimentRepository(ExperimentReader, BaseFilteredQuery):
         return self.filterTypeMap.get(name, None)
     
     def preview(self, filter: CompoundValueFilter = None, startIndex: int = 0, 
-                size: int = 100) -> ExperimentsPreview:
+                size: int = 100, catalog=None) -> ExperimentsPreview:
         """
         Preview a subset of experimental datasets in the database
 
@@ -91,21 +91,23 @@ class BaseExperimentRepository(ExperimentReader, BaseFilteredQuery):
         """
         matchedItems = []
         matchedCount = 0
+        entries = self.database.metadataEntries()
         for ID in self.database.idList():
-            if filter is None and not startIndex <= matchedCount < startIndex + size:
-                matchedCount += 1
+            metadata = entries[ID]
+            metadata['ID'] = ID
+            if catalog is not None and not catalog.matches(metadata):
                 continue
-            metadata = self.database.metadata(ID)
             matched = filter is None or filter.matchAny(
                 self.filterNames,
                 ([ID], [metadata['name']], [metadata['date']],
                  [metadata['author']], [metadata['recordCount']],
                  list(metadata['contextIDs']), list(metadata['partIDs'])))
             if matched:
-                if startIndex <= matchedCount < startIndex + size:
-                    metadata['ID'] = ID
-                    matchedItems.append(metadata)
+                matchedItems.append(metadata)
                 matchedCount += 1
+        if catalog is not None:
+            matchedItems = catalog.order(matchedItems)
+        matchedItems = matchedItems[startIndex:startIndex + size]
         return ExperimentsPreview([X['ID'] for X in matchedItems],
                                   [X['name'] for X in matchedItems],
                                   [X['date'] for X in matchedItems],
@@ -115,7 +117,7 @@ class BaseExperimentRepository(ExperimentReader, BaseFilteredQuery):
 
     def previewByEnvironment(self, environmentFilter: CompoundValueFilter, 
                              basicfilter: CompoundValueFilter = None, 
-                             startIndex: int = 0, size: int = 100) \
+                             startIndex: int = 0, size: int = 100, catalog=None) \
                             -> ExperimentsPreview:
         """
         Preview a subset of experiments with environmental condition filtering.
@@ -141,49 +143,26 @@ class BaseExperimentRepository(ExperimentReader, BaseFilteredQuery):
             An ExperimentsPreview object holding the meta-information about
             the specified subset of experiments.
         """
-        IDs = self.database.idList()
-        currentIndex = 0
-        matchedCount = 0
-        matchedItems = []
-
-        filterNames = environmentFilter.names()
-        while len(matchedItems) < size and currentIndex < len(IDs):
-            item = self.retrieveByID(IDs[currentIndex])
-            currentIndex += 1
-            
-            conditionNames = item.getConditionNames()
-            if any(X not in conditionNames for X in filterNames):
+        candidates = self.preview(basicfilter, 0, self.database.count(), catalog=catalog)
+        matched = []
+        names = environmentFilter.names()
+        for ID in candidates.IDs:
+            item = self.retrieveByID(ID)
+            conditionNames = list(item.getConditionNames())
+            if any(name not in conditionNames for name in names):
                 continue
-            
-            conditionMeasures = tuple([X.value for X in item.getConditions(Y)] 
-                                      for Y in conditionNames)
-            matched = environmentFilter.matchAny(conditionNames, 
-                                                 conditionMeasures)
-            
-            if matched and basicfilter is not None:
-                matched &= basicfilter.evaluate(self.filterNames, 
-                                                (item.ID, item.name, 
-                                                 str(item.date), item.author, 
-                                                 len(item.records), 
-                                                 (X.gene.contextID 
-                                                  for X in item.records 
-                                                  if X.gene is not None), 
-                                                 (Y 
-                                                  for X in item.records 
-                                                  if X.gene is not None
-                                                  for Y in X.gene.partIDs)))
-            
-            if matched:
-                if matchedCount >= startIndex:
-                    matchedItems.append(item)
-                matchedCount += 1
+            values = tuple([measure.value for measure in item.getConditions(name)]
+                           for name in conditionNames)
+            if environmentFilter.matchAny(conditionNames, values):
+                matched.append(item)
+        total = len(matched)
+        page = matched[startIndex:startIndex + size]
+        return ExperimentsPreview([item.ID for item in page],
+                                  [item.name for item in page],
+                                  [str(item.date) for item in page],
+                                  [item.author for item in page],
+                                  [len(item.records) for item in page], totalCount=total)
 
-        return ExperimentsPreview([X.ID for X in matchedItems], 
-                                  [X.name for X in matchedItems], 
-                                  [str(X.date) for X in matchedItems], 
-                                  [X.author for X in matchedItems], 
-                                  [len(X.records) for X in matchedItems])
-    
     @relationshipMutation
     def deposit(self, experiment: BaseExperiment) -> int:
         """
