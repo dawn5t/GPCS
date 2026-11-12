@@ -122,6 +122,11 @@ class CatalogQueryTests(unittest.TestCase):
         missing = query.view([QueryFilter('ID', '=', 99)])
         self.assertEqual(missing.IDs, [])
         self.assertEqual(missing.pagination.itemCount, 0)
+        byName = query.view([QueryFilter('name', '=', 'Part 1')])
+        self.assertEqual(byName.IDs, [1])
+        ordered = query.view(pagination=PaginationOption(0, 1), catalog=CatalogOptions(sortBy='name'))
+        self.assertEqual(ordered.IDs, [1])
+        self.assertEqual(ordered.pagination.itemCount, 2)
 
 
 if __name__ == '__main__':

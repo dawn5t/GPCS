@@ -108,10 +108,21 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
             if identityClauses:
                 identities = CompoundValueFilter(identityClauses)
                 IDs = [ID for ID in IDs if identities.evaluate(['ID'], (ID,))]
-        # Without predicates or name ordering, only page entities are needed.
-        if basicFilter is None and propertyFilter is None and (
-                catalog is None or catalog.sortBy in ('', 'ID')):
-            rows = [{'ID': ID} for ID in IDs]
+        metadataNames = ['ID', 'name', 'note']
+        filterNames = set(basicFilter.names()) if basicFilter is not None else set()
+        # Metadata predicates and ordering need full content only for the output page.
+        if propertyFilter is None and filterNames.issubset(metadataNames):
+            needsMetadata = bool(filterNames & {'name', 'note'}) or (
+                catalog is not None and catalog.sortBy == 'name')
+            rows = []
+            for ID in IDs:
+                row = {'ID': ID}
+                if needsMetadata:
+                    row.update(BaseMetafile(os.path.join(self.database.dataDirectory(ID),
+                        self.metaFilename)).get(['name', 'note']))
+                if basicFilter is None or basicFilter.evaluate(metadataNames,
+                        tuple(row.get(name, '') for name in metadataNames)):
+                    rows.append(row)
             if catalog is not None:
                 rows = catalog.order(rows)
             total = len(rows)
