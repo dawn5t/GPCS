@@ -100,6 +100,14 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
 
     def _catalogPreview(self, basicFilter, propertyFilter, startIndex, size, catalog):
         IDs = self.database.idList()
+        if basicFilter is not None:
+            # ID-only clauses can reject candidates without reading their content.
+            # Mixed-field OR clauses remain in the full predicate below.
+            identityClauses = [clause for clause in basicFilter.clauses
+                               if set(clause.names()) == {'ID'}]
+            if identityClauses:
+                identities = CompoundValueFilter(identityClauses)
+                IDs = [ID for ID in IDs if identities.evaluate(['ID'], (ID,))]
         # Without predicates or name ordering, only page entities are needed.
         if basicFilter is None and propertyFilter is None and (
                 catalog is None or catalog.sortBy in ('', 'ID')):

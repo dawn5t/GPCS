@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from pathlib import Path
 
 from application.query.Method import MethodQuery
 from application.query.Filter import QueryFilter
@@ -108,6 +109,19 @@ class CatalogQueryTests(unittest.TestCase):
                                                PaginationOption(1, 1))
         self.assertEqual(propertyResult.IDs, [])
         self.assertEqual(propertyResult.pagination.itemCount, 1)
+
+    def test_part_id_query_does_not_require_unrelated_sequence_content(self):
+        query = PartQuery(self.config)
+        for ID in (1, 2):
+            query.repository.deposit(BasePart(ID, RbsFunctionality(), name=f'Part {ID}', sequence=PartSequence('ATGC')))
+        unrelated = Path(query.repository.database.dataDirectory(2)) / 'sequence.json'
+        unrelated.write_text('unreadable unrelated sequence', encoding='utf-8')
+        result = query.view([QueryFilter('ID', '=', 1), QueryFilter('name', '#', 'Part')])
+        self.assertEqual(result.IDs, [1])
+        self.assertEqual(result.pagination.itemCount, 1)
+        missing = query.view([QueryFilter('ID', '=', 99)])
+        self.assertEqual(missing.IDs, [])
+        self.assertEqual(missing.pagination.itemCount, 0)
 
 
 if __name__ == '__main__':
