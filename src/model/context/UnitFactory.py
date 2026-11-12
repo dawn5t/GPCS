@@ -181,7 +181,7 @@ class BaseUnitFactory:
             A new BaseUnit object, or None if the given feature does not have 
             any supported unit type.
         """
-        valid = False
+        valid = parentType == 'other'
         featureType = feature.key.lower()
         if parentType == 'replication':
             if featureType in ('rep_origin', 'promoter', 'terminator', 
@@ -279,7 +279,7 @@ class BaseUnitFactory:
             unit = TranslationUnit(name, RBS = RBS, CDS = CDS)
         else:
             unit = BaseUnit(name, unitType = unitType)
-            unit.children = subunits
+            unit.children = children
         
         if len(unit.name) == 0 and len(unit.children) > 0:
             unit.name = '-'.join(X.name for X in unit.children 
