@@ -5,6 +5,7 @@ Created on Sun Jan 11 11:10:09 2026
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+import re
 from .Operation import BaseOperatingStep, BaseOperation
 
 
@@ -28,7 +29,7 @@ class BaseOperationFactory:
         BaseOperation
             A new BaseOperation object.
         """
-        with open(dataFilename, 'r') as dataFile:
+        with open(dataFilename, 'r', encoding='utf-8') as dataFile:
             while True:
                 line = dataFile.readline()
                 if len(line) == 0:
@@ -37,22 +38,28 @@ class BaseOperationFactory:
                     break
             
             steps = []
+            escaped = False
             while True:
                 line = dataFile.readline()
                 if len(line) == 0:
                     break
-                fields = line.split('.')
+                if line.strip() == '<!-- GPCS operation escapes v2 -->':
+                    escaped = True
+                    continue
+                fields = line.split('.', 1)
                 if fields[0].isdigit():
                     name = \
-                        BaseOperationFactory.unserializeText(fields[1]).strip()
+                        BaseOperationFactory.unserializeText(fields[1], escaped).strip()
                     description = ''
                     while True:
                         line = dataFile.readline()
                         if len(line.strip()) == 0:
                             break
                         description += line
+                    if escaped and description.endswith('\n'):
+                        description = description[:-1]
                     description = \
-                        BaseOperationFactory.unserializeText(description)
+                        BaseOperationFactory.unserializeText(description, escaped)
                     steps.append(BaseOperatingStep(name, description))
             
             return BaseOperation(steps)
@@ -73,19 +80,19 @@ class BaseOperationFactory:
         -------
         None
         """
-        dataFile = open(dataFilename, 'w')
-        dataFile.write('## Steps\n')
+        dataFile = open(dataFilename, 'w', encoding='utf-8')
+        dataFile.write('## Steps\n<!-- GPCS operation escapes v2 -->\n')
         dataFile.write('\n'.join('{}. {}\n{}\n'.
                                  format(i + 1, 
                                         BaseOperationFactory.
-                                        serializeText(X.name), 
+                                        serializeText(X.name, True), 
                                         BaseOperationFactory.
-                                        serializeText(X.description)) 
+                                        serializeText(X.description, True)) 
                                  for i, X in enumerate(operation.steps)))
         dataFile.close()
     
     @staticmethod
-    def serializeText(text: str) -> str:
+    def serializeText(text: str, escaped: bool = False) -> str:
         """
         Serialize a text string into a string.
 
@@ -99,10 +106,12 @@ class BaseOperationFactory:
         str
             A serialized string.
         """
+        if escaped:
+            text = text.replace('\\', '\\\\')
         return text.replace('\n', '\\n')
     
     @staticmethod
-    def unserializeText(value: str) -> str:
+    def unserializeText(value: str, escaped: bool = False) -> str:
         """
         Unserialize a string into a text string.
 
@@ -116,4 +125,6 @@ class BaseOperationFactory:
         str
             An unserialized string.
         """
+        if escaped:
+            return re.sub(r'\\([\\n])', lambda match: '\n' if match[1] == 'n' else '\\', value)
         return value.replace('\\n', '\n')
