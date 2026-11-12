@@ -45,13 +45,10 @@ class TestBaseContextFactory(unittest.TestCase):
         self.assertIn('transcription', result)
         self.assertIn('translation', result)
     
-    def test_available_type_matches_unit_factory(self):
-        """Test that availableType matches UnitFactory.availableUnit()."""
-        context_types = BaseContextFactory.availableType()
-        unit_types = BaseUnitFactory.availableUnit()
-        
-        self.assertEqual(set(context_types), set(unit_types))
-    
+    def test_available_types_include_the_four_upload_categories(self):
+        self.assertEqual(set(BaseContextFactory.availableType()),
+                         {'replication', 'transcription', 'translation', 'other'})
+
     # Tests for createFromFile()
     def test_create_from_file_replication(self):
         """Test creating ReplicationalContext from files."""
