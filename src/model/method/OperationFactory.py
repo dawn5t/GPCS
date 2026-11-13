@@ -28,6 +28,11 @@ class BaseOperationFactory:
         -------
         BaseOperation
             A new BaseOperation object.
+
+        Raises
+        ------
+        ValueError
+            The steps header declares an unsupported escape format version.
         """
         with open(dataFilename, 'r', encoding='utf-8') as dataFile:
             while True:
@@ -43,7 +48,11 @@ class BaseOperationFactory:
                 line = dataFile.readline()
                 if len(line) == 0:
                     break
-                if line.strip() == '<!-- GPCS operation escapes v2 -->':
+                version = re.fullmatch(r'<!-- GPCS operation escapes (\S+) -->',
+                                       line.strip()) if not steps else None
+                if version is not None:
+                    if version[1] != 'v2':
+                        raise ValueError('Unsupported operation escape version: ' + version[1])
                     escaped = True
                     continue
                 fields = line.split('.', 1)
