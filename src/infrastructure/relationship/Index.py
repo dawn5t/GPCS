@@ -5,6 +5,7 @@ A durable dirty generation is published BEFORE touching source files. Readers
 never scan source folders or build an index, and fail closed while dirty/busy.
 """
 from contextlib import contextmanager
+from collections.abc import Iterator
 from datetime import datetime, timezone
 import json
 import threading
@@ -30,7 +31,7 @@ class RelationshipInvalidQuery(ValueError):
 _batches = threading.local()
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 KINDS = {
     "part": {"direct-records": "directRecords",
              "structural-contexts": "structuralContexts",
@@ -216,6 +217,43 @@ class RelationshipIndex:
                 if connection is not None:
                     connection.close()
 
+    @contextmanager
+    def experimentSnapshot(self, hosts: list[str] | None = None) -> Iterator[tuple[str, Iterator[dict[str, object]]]]:
+        """
+        Hold a ready dataset generation and its experimental query projection.
+        The caller must consume the synchronous iterator inside this scope.
+        """
+        with self.coordinate():
+            connection = None
+            rows = None
+            try:
+                state = json.loads(self.stateFile.read_text(encoding="utf-8"))
+                source = os.path.normcase(str(self.root))
+                if (state["status"] != "ready" or state["schema"] != SCHEMA_VERSION
+                        or state["source"] != source):
+                    raise RelationshipIndexUnavailable("Experiment search requires an explicit index rebuild.")
+                connection = sqlite3.connect(self.filename.as_uri() + "?mode=ro", uri=True)
+                metadata = dict(connection.execute("SELECT name, value FROM metadata"))
+                if (metadata.get("generation") != state["generation"]
+                        or metadata.get("source") != source
+                        or metadata.get("schema") != str(SCHEMA_VERSION)):
+                    raise RelationshipIndexUnavailable("Experiment search generation does not match.")
+                if hosts:
+                    placeholders = ','.join('?' for host in hosts)
+                    rows = connection.execute(
+                        "SELECT payload FROM experiments WHERE EXISTS (SELECT 1 FROM json_each(hosts) "
+                        f"WHERE value IN ({placeholders})) ORDER BY ID", hosts)
+                else:
+                    rows = connection.execute("SELECT payload FROM experiments ORDER BY ID")
+                yield state["generation"], (json.loads(row[0]) for row in rows)
+            except (OSError, sqlite3.Error, KeyError, TypeError, json.JSONDecodeError) as error:
+                raise RelationshipIndexUnavailable("Experiment search index is missing or corrupt; rebuild explicitly.") from error
+            finally:
+                if rows is not None:
+                    rows.close()
+                if connection is not None:
+                    connection.close()
+
     def rebuild(self) -> dict:
         """Publish one complete generation atomically; failure leaves it dirty."""
         if self.scanner is None:
@@ -248,6 +286,7 @@ class RelationshipIndex:
             connection = sqlite3.connect(temporary)
             connection.executescript("""
                 CREATE TABLE metadata(name TEXT PRIMARY KEY, value TEXT NOT NULL);
+                CREATE TABLE experiments(ID INTEGER PRIMARY KEY, hosts TEXT NOT NULL, payload TEXT NOT NULL);
                 CREATE TABLE entities(entityType TEXT, entityID TEXT,
                     counts TEXT NOT NULL, partial INTEGER NOT NULL,
                     PRIMARY KEY(entityType, entityID));
@@ -280,6 +319,13 @@ class RelationshipIndex:
 
     def _populate(self, connection: sqlite3.Connection) -> tuple[int, int]:
         def publish(entityType, entityID, groups):
+            if entityType == "experiment":
+                hosts = sorted({record['host'].strip().casefold() for record in groups['records']
+                                if record['host']})
+                connection.execute("INSERT INTO experiments VALUES (?,?,?)", (
+                    int(entityID), json.dumps(hosts, ensure_ascii=False),
+                    json.dumps(groups, ensure_ascii=False, allow_nan=False)))
+                return
             counts = {}
             partial = False
             for kind, rows in groups.items():

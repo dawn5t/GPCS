@@ -7,9 +7,12 @@ Created on Fri Sep 19 19:31:44 2025
 
 from model.Catalog import CatalogOptions
 from infrastructure.config.Service import BaseServiceConfig
-from infrastructure.database.StaticResource import ExperimentDB
+from infrastructure.database.StaticResource import ExperimentDB, ContextDB
+from model.context.ContextRepository import BaseContextRepository
 from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
 from model.experiment.ExperimentRepository import BaseExperimentRepository
+from .ExperimentSearch import ExperimentCondition, ExperimentSearchPage, ExperimentSearchItem, searchExperiments
+from infrastructure.relationship.Index import RelationshipIndex, RelationshipIndexUnavailable
 from .Filter import QueryFilter
 from .Pagination import PaginationOption, PaginationResult
 from .Query import BaseQuery
@@ -201,6 +204,49 @@ class ExperimentQuery(BaseQuery):
         database = ExperimentDB(self.config.staticResource)
         self.repository = BaseExperimentRepository(database)
     
+    def search(self, hosts: list[str] | None = None,
+               conditions: list[ExperimentCondition] | None = None,
+               pageSize: int = 20, cursor: str | None = None) -> ExperimentSearchPage:
+        """Search one authorized dataset with same-record evidence and stable pagination."""
+        contexts = BaseContextRepository(ContextDB(self.config.staticResource))
+
+        def verify(item: ExperimentSearchItem) -> None:
+            if not self.repository.exists(item.experimentId):
+                raise RelationshipIndexUnavailable("Experiment source changed; rebuild the index.")
+            source = self.repository.retrieveByID(item.experimentId)
+            if source.name != item.name or source.methodID != item.methodId:
+                raise RelationshipIndexUnavailable("Experiment metadata changed; rebuild the index.")
+            records = {record.ID: record for record in source.records}
+            for recordID in item.recordIds:
+                if sum(record.ID == recordID for record in source.records) != 1:
+                    raise RelationshipIndexUnavailable("Experiment record changed; rebuild the index.")
+            for recordID in item.recordIds:
+                record = records[recordID]
+                actualContext = record.gene.contextID if record.gene else None
+                if actualContext is not None and not contexts.exists(actualContext):
+                    actualContext = None
+                if ([] if actualContext is None else [actualContext]) != item.contextIds:
+                    raise RelationshipIndexUnavailable("Experiment context changed; rebuild the index.")
+            for evidence in item.conditions:
+                record = records.get(evidence.recordId)
+                if evidence.scope == 'experiment' and record is not None:
+                    if any(value.name.casefold() == evidence.name.casefold() for value in record.environment):
+                        raise RelationshipIndexUnavailable("Experiment effective condition changed; rebuild the index.")
+                if evidence.scope == 'context':
+                    contextID = record.gene.contextID if record and record.gene else None
+                    if contextID not in item.contextIds or not contexts.exists(contextID):
+                        raise RelationshipIndexUnavailable("Experiment context changed; rebuild the index.")
+                    if contexts.retrieveByID(contextID).host != evidence.value:
+                        raise RelationshipIndexUnavailable("Experiment host changed; rebuild the index.")
+                else:
+                    environment = source.globalEnvironment if evidence.scope == 'experiment' else record.environment
+                    if not any(value.name == evidence.name and value.value.value == evidence.value
+                               and str(value.unit) == evidence.unit for value in environment):
+                        raise RelationshipIndexUnavailable("Experiment condition changed; rebuild the index.")
+
+        return searchExperiments(RelationshipIndex(self.config.staticResource),
+                                 hosts or [], conditions or [], pageSize, cursor, verify)
+
     def exists(self, ID: int) -> bool:
         """
         Overrides BaseQuery.exists().

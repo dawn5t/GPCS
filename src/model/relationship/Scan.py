@@ -1,4 +1,5 @@
 """Scan source data into relationship groups; caller holds dataset coordination."""
+import json
 from infrastructure.config.Database import BaseDatabaseConfig
 from infrastructure.database.StaticResource import ContextDB, ExperimentDB
 from infrastructure.file.Metafile import BaseMetafile
@@ -44,8 +45,10 @@ def scanRelationships(root, publish) -> tuple[int, int]:
     experimentReader = ExperimentReader(RebuildExperimentDB(config))
     structuralContexts = {}
     structuralParts = {}
+    contextHosts = {}
     for contextID in sorted(contextNames, key=identityOrder):
         context = contextReader.retrieveByID(int(contextID))
+        contextHosts[contextID] = context.host
         partIDs = set()
         if context.unit is not None:
             for unit in BaseUnitIterator(context.unit):
@@ -63,6 +66,28 @@ def scanRelationships(root, publish) -> tuple[int, int]:
     recordCount = 0
     for experimentID in experimentReader.database.idList():
         experiment = experimentReader.retrieveByID(experimentID)
+        # Search returns one verifiable matching record per experiment. Repeated
+        # measurements with the same context and environment are equivalent for
+        # these predicates; retain the first real record identity as evidence.
+        searchRecords = []
+        seenConditions = set()
+        for record in experiment.records:
+            contextID = record.gene.contextID if record.gene else None
+            environment = sorted([value.toDict() for value in record.environment],
+                                 key=lambda value: (value['name'], json.dumps(value, sort_keys=True)))
+            conditionKey = (contextID, json.dumps(environment, sort_keys=True, ensure_ascii=False))
+            if conditionKey in seenConditions:
+                continue
+            seenConditions.add(conditionKey)
+            searchRecords.append({"recordId": record.ID,
+                                  "contextId": contextID if normalizeID(contextID) in contextNames else None,
+                                  "host": contextHosts.get(normalizeID(contextID)),
+                                  "environment": environment})
+        publish("experiment", experimentID, {
+            "experimentId": experimentID, "name": experiment.name,
+            "methodId": experiment.methodID,
+            "environment": [value.toDict() for value in experiment.globalEnvironment],
+            "records": searchRecords})
         methodID = normalizeID(experiment.methodID)
         seen = set()
         sourceRecordIDs = {normalizeID(record.ID) for record in experiment.records}
