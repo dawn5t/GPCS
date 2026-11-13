@@ -9,6 +9,8 @@ from model.Catalog import CatalogOptions
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import MethodDB
 from model.method.MethodRepository import BaseMethodRepository
+from infrastructure.relationship.Index import RelationshipIndex
+from .MethodSearch import MethodSearchPage, searchMethods
 from .Filter import QueryFilter
 from .Pagination import PaginationOption, PaginationResult
 from .Query import BaseQuery
@@ -152,6 +154,11 @@ class MethodQuery(BaseQuery):
         database = MethodDB(self.config.staticResource)
         self.repository = BaseMethodRepository(database)
     
+    def search(self, text: str, pageSize: int = 20, cursor: str | None = None) -> MethodSearchPage:
+        """Search names and original operating-step text in the current dataset."""
+        return searchMethods(self.repository, RelationshipIndex(self.config.staticResource),
+                             text, pageSize, cursor)
+
     def exists(self, ID: int) -> bool:
         """
         Overrides BaseQuery.exists().

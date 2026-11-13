@@ -218,26 +218,40 @@ class RelationshipIndex:
                     connection.close()
 
     @contextmanager
-    def experimentSnapshot(self, hosts: list[str] | None = None) -> Iterator[tuple[str, Iterator[dict[str, object]]]]:
-        """
-        Hold a ready dataset generation and its experimental query projection.
-        The caller must consume the synchronous iterator inside this scope.
-        """
+    def generationSnapshot(self) -> Iterator[str]:
+        """Hold one ready dataset generation while synchronously reading source data."""
         with self.coordinate():
             connection = None
-            rows = None
             try:
                 state = json.loads(self.stateFile.read_text(encoding="utf-8"))
                 source = os.path.normcase(str(self.root))
                 if (state["status"] != "ready" or state["schema"] != SCHEMA_VERSION
                         or state["source"] != source):
-                    raise RelationshipIndexUnavailable("Experiment search requires an explicit index rebuild.")
+                    raise RelationshipIndexUnavailable("Dataset requires an explicit index rebuild.")
                 connection = sqlite3.connect(self.filename.as_uri() + "?mode=ro", uri=True)
                 metadata = dict(connection.execute("SELECT name, value FROM metadata"))
                 if (metadata.get("generation") != state["generation"]
                         or metadata.get("source") != source
                         or metadata.get("schema") != str(SCHEMA_VERSION)):
-                    raise RelationshipIndexUnavailable("Experiment search generation does not match.")
+                    raise RelationshipIndexUnavailable("Dataset generation does not match.")
+                yield state["generation"]
+            except (OSError, sqlite3.Error, KeyError, TypeError, json.JSONDecodeError) as error:
+                raise RelationshipIndexUnavailable("Dataset index is missing or corrupt; rebuild explicitly.") from error
+            finally:
+                if connection is not None:
+                    connection.close()
+
+    @contextmanager
+    def experimentSnapshot(self, hosts: list[str] | None = None) -> Iterator[tuple[str, Iterator[dict[str, object]]]]:
+        """
+        Hold a ready dataset generation and its experimental query projection.
+        The caller must consume the synchronous iterator inside this scope.
+        """
+        with self.generationSnapshot() as generation:
+            connection = None
+            rows = None
+            try:
+                connection = sqlite3.connect(self.filename.as_uri() + "?mode=ro", uri=True)
                 if hosts:
                     placeholders = ','.join('?' for host in hosts)
                     rows = connection.execute(
@@ -245,7 +259,7 @@ class RelationshipIndex:
                         f"WHERE value IN ({placeholders})) ORDER BY ID", hosts)
                 else:
                     rows = connection.execute("SELECT payload FROM experiments ORDER BY ID")
-                yield state["generation"], (json.loads(row[0]) for row in rows)
+                yield generation, (json.loads(row[0]) for row in rows)
             except (OSError, sqlite3.Error, KeyError, TypeError, json.JSONDecodeError) as error:
                 raise RelationshipIndexUnavailable("Experiment search index is missing or corrupt; rebuild explicitly.") from error
             finally:
