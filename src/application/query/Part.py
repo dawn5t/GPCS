@@ -5,6 +5,7 @@ Created on Fri Sep 19 12:14:22 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from model.Catalog import CatalogOptions
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.file.Annotations import UnsupportedSequenceData
 from infrastructure.database.StaticResource import PartDB
@@ -319,9 +320,13 @@ class PartQuery(BaseQuery):
         return self.repository.exists(ID)
     
     def view(self, filters: list[QueryFilter] = None, 
-             pagination: PaginationOption = None, catalog=None) -> PartsView:
+             pagination: PaginationOption = None,
+             catalog: CatalogOptions | None = None) -> PartsView:
         """
         Overrides BaseQuery.view().
+
+        Catalog criteria and ordering apply before pagination.
+        None preserves the existing filter and ordering behavior.
         """
         if pagination is None:
             pagination = PaginationOption()
@@ -344,9 +349,13 @@ class PartQuery(BaseQuery):
     
     def viewByProperty(self, propertyFilters: list[QueryFilter], 
                        basicFilters: list[QueryFilter] = None, 
-                       pagination: PaginationOption = None, catalog=None) -> PartsView:
+                       pagination: PaginationOption = None,
+                       catalog: CatalogOptions | None = None) -> PartsView:
         """
         Overrides BaseQuery.view().
+
+        Catalog criteria and ordering apply before pagination.
+        None preserves the existing filter and ordering behavior.
         """
         if pagination is None:
             pagination = PaginationOption()

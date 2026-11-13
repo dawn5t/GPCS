@@ -6,6 +6,7 @@ Created on Mon Jan 26 10:36:35 2026
 """
 
 import os
+from model.Catalog import CatalogOptions
 from model.relationship.Maintenance import relationshipMutation
 from infrastructure.database.StaticResource import MethodDB
 from infrastructure.file.Metafile import BaseMetafile
@@ -85,7 +86,8 @@ class BaseMethodRepository(BaseFilteredQuery):
         return self.filterTypeMap.get(name, None)
     
     def preview(self, filter: CompoundValueFilter = None, startIndex: int = 0, 
-                size: int = 100, catalog=None) -> MethodsPreview:
+                size: int = 100,
+                catalog: CatalogOptions | None = None) -> MethodsPreview:
         """
         Preview a subset of experimental methods in the database
 
@@ -101,6 +103,10 @@ class BaseMethodRepository(BaseFilteredQuery):
         size : int, optional
             The size of each page. The default is 100.
         
+        catalog : CatalogOptions or None, optional
+            Additional criteria and ordering applied before pagination.
+            None preserves the existing filter and ordering behavior.
+
         Returns
         -------
         MethodsPreview

@@ -18,7 +18,7 @@ from .ContextException import ContextNotFoundException
 from .ContextFactory import BaseContextFactory
 from .ContextRepresentation import ContextsPreview
 from .Unit import BaseUnitIterator
-from model.Catalog import normalizedHost, normalizedContextType
+from model.Catalog import CatalogOptions, normalizedHost, normalizedContextType
 
 
 class BaseContextRepository(ContextReader, BaseEntitySearch, BaseFilteredQuery):
@@ -61,7 +61,8 @@ class BaseContextRepository(ContextReader, BaseEntitySearch, BaseFilteredQuery):
         return self.filterTypeMap.get(name, None)
     
     def preview(self, filter: CompoundValueFilter = None, startIndex: int = 0, 
-                size: int = 100, catalog=None) -> ContextsPreview:
+                size: int = 100,
+                catalog: CatalogOptions | None = None) -> ContextsPreview:
         """
         Preview a subset of genetic contexts in the database
 
@@ -77,6 +78,10 @@ class BaseContextRepository(ContextReader, BaseEntitySearch, BaseFilteredQuery):
         size : int, optional
             The size of each page. The default is 100.
         
+        catalog : CatalogOptions or None, optional
+            Additional criteria and ordering applied before pagination.
+            None preserves the existing filter and ordering behavior.
+
         Returns
         -------
         ContextsPreview
@@ -116,7 +121,7 @@ class BaseContextRepository(ContextReader, BaseEntitySearch, BaseFilteredQuery):
                                [X['host'] for X in matchedItems],
                                totalCount=matchedCount)
 
-    def facetValues(self):
+    def facetValues(self) -> tuple[list[str], list[str]]:
         hosts = {}
         types = set()
         for ID in self.database.idList():

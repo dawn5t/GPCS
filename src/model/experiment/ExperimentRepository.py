@@ -6,6 +6,7 @@ Created on Fri Jul 18 22:00:14 2025
 """
 
 import os
+from model.Catalog import CatalogOptions
 from .ExperimentReader import ExperimentReader
 from model.relationship.Maintenance import relationshipMutation
 from infrastructure.database.StaticResource import ExperimentDB
@@ -67,7 +68,8 @@ class BaseExperimentRepository(ExperimentReader, BaseFilteredQuery):
         return self.filterTypeMap.get(name, None)
     
     def preview(self, filter: CompoundValueFilter = None, startIndex: int = 0, 
-                size: int = 100, catalog=None) -> ExperimentsPreview:
+                size: int = 100,
+                catalog: CatalogOptions | None = None) -> ExperimentsPreview:
         """
         Preview a subset of experimental datasets in the database
 
@@ -83,6 +85,10 @@ class BaseExperimentRepository(ExperimentReader, BaseFilteredQuery):
         size : int, optional
             The size of each page. The default is 100.
         
+        catalog : CatalogOptions or None, optional
+            Additional criteria and ordering applied before pagination.
+            None preserves the existing filter and ordering behavior.
+
         Returns
         -------
         ExperimentsPreview
@@ -117,7 +123,8 @@ class BaseExperimentRepository(ExperimentReader, BaseFilteredQuery):
 
     def previewByEnvironment(self, environmentFilter: CompoundValueFilter, 
                              basicfilter: CompoundValueFilter = None, 
-                             startIndex: int = 0, size: int = 100, catalog=None) \
+                             startIndex: int = 0, size: int = 100,
+                             catalog: CatalogOptions | None = None) \
                             -> ExperimentsPreview:
         """
         Preview a subset of experiments with environmental condition filtering.
@@ -136,6 +143,10 @@ class BaseExperimentRepository(ExperimentReader, BaseFilteredQuery):
             The default is 0, i.e. including from the first matched item.
         size : int, optional
             The size of each page. The default is 100.
+
+        catalog : CatalogOptions or None, optional
+            Additional criteria and ordering applied before pagination.
+            None preserves the existing filter and ordering behavior.
 
         Returns
         -------

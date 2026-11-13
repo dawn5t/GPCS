@@ -6,6 +6,7 @@ Created on Fri Jul 18 22:16:25 2025
 """
 
 import os
+from model.Catalog import CatalogOptions
 from model.relationship.Maintenance import relationshipMutation
 from infrastructure.database.StaticResource import PartDB
 from infrastructure.file.Metafile import BaseMetafile
@@ -90,12 +91,16 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
         return self.filterTypeMap.get(name, None)
     
     def preview(self, filter: CompoundValueFilter = None, startIndex: int = 0,
-                size: int = 100, catalog=None) -> PartsPreview:
+                size: int = 100,
+                catalog: CatalogOptions | None = None) -> PartsPreview:
+        """Apply catalog criteria and ordering before pagination; None keeps legacy behavior."""
         return self._catalogPreview(filter, None, startIndex, size, catalog)
 
     def previewByProperty(self, propertyFilter: CompoundValueFilter,
                           basicfilter: CompoundValueFilter = None,
-                          startIndex: int = 0, size: int = 100, catalog=None) -> PartsPreview:
+                          startIndex: int = 0, size: int = 100,
+                          catalog: CatalogOptions | None = None) -> PartsPreview:
+        """Apply catalog criteria and ordering before pagination; None keeps legacy behavior."""
         return self._catalogPreview(basicfilter, propertyFilter, startIndex, size, catalog)
 
     def _catalogPreview(self, basicFilter, propertyFilter, startIndex, size, catalog):

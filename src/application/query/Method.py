@@ -5,6 +5,7 @@ Created on Mon Jan 26 11:10:37 2026
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from model.Catalog import CatalogOptions
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import MethodDB
 from model.method.MethodRepository import BaseMethodRepository
@@ -158,9 +159,13 @@ class MethodQuery(BaseQuery):
         return self.repository.exists(ID)
     
     def view(self, filters: list[QueryFilter] = None, 
-             pagination: PaginationOption = None, catalog=None) -> MethodsView:
+             pagination: PaginationOption = None,
+             catalog: CatalogOptions | None = None) -> MethodsView:
         """
         Overrides BaseQuery.view().
+
+        Catalog criteria and ordering apply before pagination.
+        None preserves the existing filter and ordering behavior.
         """
         if pagination is None:
             pagination = PaginationOption()

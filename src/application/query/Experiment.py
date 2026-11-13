@@ -5,6 +5,7 @@ Created on Fri Sep 19 19:31:44 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from model.Catalog import CatalogOptions
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ExperimentDB
 from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
@@ -207,9 +208,13 @@ class ExperimentQuery(BaseQuery):
         return self.repository.exists(ID)
     
     def view(self, filters: list[QueryFilter] = None, 
-             pagination: PaginationOption = None, catalog=None) -> ExperimentsView:
+             pagination: PaginationOption = None,
+             catalog: CatalogOptions | None = None) -> ExperimentsView:
         """
         Overrides BaseQuery.view().
+
+        Catalog criteria and ordering apply before pagination.
+        None preserves the existing filter and ordering behavior.
         """
         if pagination is None:
             pagination = PaginationOption()
@@ -233,7 +238,8 @@ class ExperimentQuery(BaseQuery):
     
     def viewByEnvironment(self, environmentFilters: list[QueryFilter], 
                           basicFilters: list[QueryFilter] = None, 
-                          pagination: PaginationOption = None, catalog=None) \
+                          pagination: PaginationOption = None,
+                          catalog: CatalogOptions | None = None) \
                          -> ExperimentsView:
         """
         View the experimental datasets with specified conditions.
@@ -252,6 +258,10 @@ class ExperimentQuery(BaseQuery):
             or None if the default pagination shall be use.
             The default is None.
         
+        catalog : CatalogOptions or None, optional
+            Additional criteria and ordering applied before pagination.
+            None preserves the existing filter and ordering behavior.
+
         Returns
         -------
         BaseQueryResult

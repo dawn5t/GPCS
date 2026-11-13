@@ -6,6 +6,7 @@ Created on Fri Sep 19 19:41:37 2025
 """
 
 from dataclasses import dataclass
+from model.Catalog import CatalogOptions
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ContextDB
 from model.context.ContextRepository import BaseContextRepository
@@ -206,9 +207,13 @@ class ContextQuery(BaseQuery):
                         self._resolveReferences(unit.references))
     
     def view(self, filters: list[QueryFilter] = None, 
-             pagination: PaginationOption = None, catalog=None) -> ContextsView:
+             pagination: PaginationOption = None,
+             catalog: CatalogOptions | None = None) -> ContextsView:
         """
         Overrides BaseQuery.view().
+
+        Catalog criteria and ordering apply before pagination.
+        None preserves the existing filter and ordering behavior.
         """
         if pagination is None:
             pagination = PaginationOption()
@@ -228,7 +233,7 @@ class ContextQuery(BaseQuery):
                             IDs = preview.IDs, names = preview.names,  
                             types = preview.types, hosts = preview.hosts)
 
-    def facets(self):
+    def facets(self) -> ContextFacets:
         hosts, types = self.repository.facetValues()
         return ContextFacets(hosts, types)
 
