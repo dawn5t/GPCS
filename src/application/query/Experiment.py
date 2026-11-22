@@ -5,6 +5,8 @@ Created on Fri Sep 19 19:31:44 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from dataclasses import dataclass
+
 from model.Catalog import CatalogOptions
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ExperimentDB, ContextDB
@@ -13,6 +15,9 @@ from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
 from model.experiment.ExperimentRepository import BaseExperimentRepository
 from .ExperimentSearch import ExperimentCondition, ExperimentSearchPage, ExperimentSearchItem, searchExperiments
 from infrastructure.relationship.Index import RelationshipIndex, RelationshipIndexUnavailable
+from infrastructure.relationship.Index import RelationshipNotFound
+from infrastructure.relationship.Association import experimentSummariesSnapshot
+from infrastructure.database.ExperimentMetadata import readSourceName
 from .Filter import QueryFilter
 from .Pagination import PaginationOption, PaginationResult
 from .Query import BaseQuery
@@ -182,6 +187,19 @@ class ExperimentView(BaseQueryResult):
         self.records = records
         self.references = references
 
+@dataclass
+class ExperimentSummary:
+    ID: int
+    name: str
+    recordCount: int
+
+
+@dataclass
+class ExperimentSummaries:
+    generation: str
+    items: list[ExperimentSummary]
+
+
 class ExperimentQuery(BaseQuery):
     """
     The service class for querying experimental datasets.
@@ -203,6 +221,34 @@ class ExperimentQuery(BaseQuery):
         super().__init__(config)
         database = ExperimentDB(self.config.staticResource)
         self.repository = BaseExperimentRepository(database)
+
+    def summaries(self, IDs: list[int]) -> ExperimentSummaries:
+        """Check current source accessibility without loading experiment records."""
+        if not isinstance(IDs, list) or not 1 <= len(IDs) <= 50 or any(type(ID) is not int or ID <= 0 for ID in IDs):
+            raise ValueError('Expected 1 through 50 positive experiment IDs.')
+        identities = sorted(set(IDs))
+        index = RelationshipIndex(self.config.staticResource)
+        with experimentSummariesSnapshot(index, identities) as (generation, indexedRows):
+            try:
+                indexed = {row.ID: row for row in indexedRows}
+                metadata = self.repository.database.metadataEntries()
+                items = []
+                for ID in identities:
+                    if ID not in indexed:
+                        raise RelationshipNotFound(f'Experiment {ID} was not found.')
+                    sourceName = readSourceName(self.repository.database.dataDirectory(ID))
+                    if sourceName is None:
+                        raise RelationshipIndexUnavailable('Experiment source no longer exists.')
+                    entry = metadata.get(ID)
+                    if entry is None or sourceName != indexed[ID].name or entry.get('name') != sourceName:
+                        raise RelationshipIndexUnavailable('Experiment source metadata changed.')
+                    count = entry.get('recordCount')
+                    if type(count) is not int or count < 0 or count != indexed[ID].recordCount:
+                        raise RelationshipIndexUnavailable('Experiment record count requires an index rebuild.')
+                    items.append(ExperimentSummary(ID, sourceName, count))
+                return ExperimentSummaries(generation, items)
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                raise RelationshipIndexUnavailable('Experiment summaries are unavailable; rebuild explicitly.') from error
     
     def search(self, hosts: list[str] | None = None,
                conditions: list[ExperimentCondition] | None = None,

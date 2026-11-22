@@ -333,6 +333,9 @@ class RelationshipIndex:
 
     def _populate(self, connection: sqlite3.Connection) -> tuple[int, int]:
         def publish(entityType, entityID, groups):
+            if entityType == 'association-summary-status':
+                connection.executemany('INSERT INTO metadata VALUES (?,?)', groups.items())
+                return
             if entityType == "experiment":
                 hosts = sorted({record['host'].strip().casefold() for record in groups['records']
                                 if record['host']})

@@ -2,6 +2,7 @@
 import json
 from infrastructure.config.Database import BaseDatabaseConfig
 from infrastructure.database.StaticResource import ContextDB, ExperimentDB
+from infrastructure.database.ExperimentMetadata import readRecordIdentities
 from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.relationship.Index import normalizeID, identityOrder
 from model.context.ContextReader import ContextReader
@@ -64,8 +65,14 @@ def scanRelationships(root, publish) -> tuple[int, int]:
     directRecords = {}
     contextRecords = {}
     recordCount = 0
+    ambiguousRecords = False
+    unsupportedPositions = False
     for experimentID in experimentReader.database.idList():
+        rawIDs = readRecordIdentities(experimentReader.database.dataDirectory(experimentID))
         experiment = experimentReader.retrieveByID(experimentID)
+        identities = [identity for identity in rawIDs if identity is not None]
+        ambiguousRecords |= len(identities) != len(set(identities))
+        unsupportedPositions |= rawIDs != [normalizeID(record.ID) for record in experiment.records]
         # Search returns one verifiable matching record per experiment. Repeated
         # measurements with the same context and environment are equivalent for
         # these predicates; retain the first real record identity as evidence.
@@ -86,6 +93,7 @@ def scanRelationships(root, publish) -> tuple[int, int]:
         publish("experiment", experimentID, {
             "experimentId": experimentID, "name": experiment.name,
             "methodId": experiment.methodID,
+            "recordCount": len(experiment.records),
             "environment": [value.toDict() for value in experiment.globalEnvironment],
             "records": searchRecords})
         methodID = normalizeID(experiment.methodID)
@@ -159,4 +167,7 @@ def scanRelationships(root, publish) -> tuple[int, int]:
                 {"partID": partID, "partName": partNames.get(partID),
                  "missing": [] if partID in partNames else ["part"]}
                 for partID in structuralParts.get(contextID, [])]})
+    publish('association-summary-status', 1, {
+        'associationSummaryStatus': 'ambiguous-records' if ambiguousRecords else 'unsupported-record-positions' if unsupportedPositions else 'ready',
+        'associationSummaryRevision': '1'})
     return len(partNames) + len(contextNames), recordCount

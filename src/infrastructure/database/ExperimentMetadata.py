@@ -1,0 +1,88 @@
+"""Read method source state before the legacy domain reader normalizes empty values."""
+from dataclasses import dataclass
+import csv
+from pathlib import Path
+from typing import Literal
+
+from infrastructure.file.Metafile import BaseMetafile
+
+
+def readSourceName(directory: str) -> str | None:
+    """Return a present source's required name, or None when its metadata is absent."""
+    filename = Path(directory) / 'meta.txt'
+    if not filename.is_file():
+        return None
+    name = BaseMetafile(str(filename)).get(['name']).get('name')
+    if not isinstance(name, str):
+        raise ValueError('Source metadata name is missing.')
+    return name
+
+
+def readRecordIdentities(directory: str) -> list[str | None]:
+    """Preserve every raw row identity before legacy dictionary conversion."""
+    with (Path(directory) / 'result.tsv').open(newline='') as stream:
+        rows = csv.reader(stream, delimiter='\t')
+        columns = next(rows)
+        position = columns.index('ID')
+        return [row[position] or None for row in rows]
+
+
+def readRecordGeneIndex(directory: str, recordIndex: int, recordId: str | None) -> int | None:
+    """Verify all raw identities and read only the selected record's gene reference."""
+    with (Path(directory) / 'result.tsv').open(newline='') as stream:
+        rows = csv.reader(stream, delimiter='\t')
+        columns = next(rows)
+        required = ('ID', 'name', 'value', 'unit', 'sample', 'gene', 'environment')
+        if len(set(columns)) != len(columns) or any(name not in columns for name in required):
+            raise ValueError('Record source columns are invalid.')
+        identityColumn, geneColumn = columns.index('ID'), columns.index('gene')
+        identities: set[str | None] = set()
+        selected: str | None = None
+        for position, row in enumerate(rows):
+            if len(row) != len(columns):
+                raise ValueError('Record source row shape changed.')
+            identity = row[identityColumn] or None
+            if identity in identities:
+                raise ValueError('Raw record identity or position is ambiguous.')
+            identities.add(identity)
+            if position == recordIndex:
+                if identity != recordId:
+                    raise ValueError('Record identity changed.')
+                selected = row[geneColumn]
+        if selected is None:
+            raise ValueError('Record position is no longer present.')
+        if selected == 'None':
+            return None
+        if not selected.isascii() or not selected.isdigit() or len(selected) > 20:
+            raise ValueError('Invalid source gene reference.')
+        return int(selected)
+
+
+@dataclass
+class ExperimentMetadata:
+    name: str
+    methodId: int | None
+    methodSourceState: Literal['absent', 'null', 'empty', 'zero', 'id', 'unknown']
+    indexedMethod: str | None
+
+
+def readExperimentMetadata(directory: str) -> ExperimentMetadata:
+    filename = Path(directory) / 'meta.txt'
+    if not filename.is_file():
+        raise ValueError('Experiment metadata file is missing.')
+    data = BaseMetafile(str(filename)).get(['name', 'methodID'])
+    if not isinstance(data.get('name'), str):
+        raise ValueError('Experiment metadata name is missing.')
+    if 'methodID' not in data:
+        return ExperimentMetadata(data['name'], None, 'absent', None)
+    raw = data['methodID']
+    if raw == '':
+        return ExperimentMetadata(data['name'], None, 'empty', None)
+    # meta.txt stores scalar values as text, including integer IDs. Its None
+    # spelling cannot distinguish a serialized null from literal text.
+    if raw == 'None':
+        return ExperimentMetadata(data['name'], None, 'unknown', raw)
+    if not isinstance(raw, str) or not raw.isascii() or not raw.isdigit() or len(raw) > 20:
+        raise ValueError('Invalid method ID in experiment metadata.')
+    identity = int(raw)
+    return ExperimentMetadata(data['name'], identity, 'zero' if identity == 0 else 'id', raw)
