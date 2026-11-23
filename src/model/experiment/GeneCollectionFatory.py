@@ -31,6 +31,11 @@ class GeneListFactory:
         GeneList
             A new GeneList object.
         """
+        return GeneList(GeneListFactory.readSourceGenes(dataFilename))
+
+    @staticmethod
+    def readSourceGenes(dataFilename: str) -> list[BaseGene]:
+        """Read the physical rows before GeneList deduplicates their contents."""
         dataFile = BaseTabularfile(dataFilename)
         columnNames = dataFile.columnNames()
         missingColumnNames = [X for X in ('contextID', 'partIDs') 
@@ -42,9 +47,8 @@ class GeneListFactory:
         
         contextIdColumnIndex = columnNames.index('contextID')
         partIDsColumnIndex = columnNames.index('partIDs')
-        return GeneList([BaseGene(int(X[contextIdColumnIndex]), 
-                                  set(json.loads(X[partIDsColumnIndex]))) 
-                         for X in dataFile.getByRow(1)])
+        return [BaseGene(int(row[contextIdColumnIndex]), set(json.loads(row[partIDsColumnIndex])))
+                for row in dataFile.getByRow(1)]
     
     @staticmethod
     def dumpToFile(genes: GeneList, dataFilename: str):

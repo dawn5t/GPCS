@@ -1,13 +1,9 @@
 from collections import Counter, defaultdict
-from contextlib import closing
 from csv import Error as CSVError
 from dataclasses import dataclass, field
-from pathlib import Path
-from time import monotonic
 from typing import Literal
 
 from infrastructure.config.Service import BaseServiceConfig
-from infrastructure.database.ExperimentMetadata import iterRecordIdentities
 from infrastructure.database.StaticResource import ExistingStaticResource
 from infrastructure.relationship.Index import RelationshipIndex, RelationshipIndexUnavailable
 from infrastructure.relationship.PartSelection import (
@@ -24,6 +20,7 @@ from .Context import ContextQuery, ContextView
 from .Experiment import ExperimentQuery, ExperimentView
 from .Method import MethodQuery, MethodView
 from .Part import PartQuery, PartView
+from .SelectionRead import ExportBudgetExceeded, SelectionExportLimits, SelectionReadBudget
 from .StrengthDisplay import StrengthDisplayPreferences
 
 
@@ -32,26 +29,11 @@ _READ_FAILURES = (OSError, ValueError, KeyError, TypeError, IndexError, StopIter
                   RecursionError, ContextTypeUnsupportedException)
 
 
-class ExportBudgetExceeded(ValueError):
-    pass
-
-
 class ExportRootUnavailable(ValueError):
     def __init__(self, ID: int, code: str):
         super().__init__(code)
         self.ID = ID
         self.code = code
-
-
-@dataclass(frozen=True)
-class SelectionExportLimits:
-    maxLinks: int = 100_000
-    maxSourceRecords: int = 100_000
-    maxFileBytes: int = 32 * 1024**2
-    maxSourceBytes: int = 128 * 1024**2
-    maxDistributionEntries: int = 250_000
-    maxProjectionBytes: int = 32 * 1024**2
-    readSeconds: float = 10
 
 
 @dataclass(frozen=True)
@@ -114,76 +96,8 @@ class PartSelectionExport:
     expandedAdditions: ExpansionAdditions
 
 
-class _ReadBudget:
-    def __init__(self, limits: SelectionExportLimits):
-        self.limits = limits
-        self.deadline = monotonic() + limits.readSeconds
-        self.bytes = 0
-        self.records = 0
-        self.distributionEntries = 0
-        self.projectionBytes = 0
-
-    def checkTime(self) -> None:
-        if monotonic() > self.deadline:
-            raise ExportBudgetExceeded("read_deadline")
-
-    def checkFiles(self, directory: str, names: tuple[str, ...]) -> None:
-        self.checkTime()
-        folder = Path(directory)
-        for name in names:
-            try:
-                size = (folder / name).stat().st_size
-            except FileNotFoundError:
-                continue
-            self.bytes += size
-            if size > self.limits.maxFileBytes or self.bytes > self.limits.maxSourceBytes:
-                raise ExportBudgetExceeded("source_bytes")
-
-    def readIdentities(self, directory: str) -> list[str | None]:
-        identities = []
-        with closing(iterRecordIdentities(directory)) as rows:
-            for identity in rows:
-                self.records += 1
-                if self.records > self.limits.maxSourceRecords:
-                    raise ExportBudgetExceeded("source_records")
-                identities.append(identity)
-        self.checkTime()
-        return identities
-
-    def checkMeasureProjection(self, experiment, selected) -> None:
-        # Conditions and distributions can be shared in storage and copied in the export.
-        sizes = {}
-
-        def charge(measure):
-            identity = id(measure)
-            if identity not in sizes:
-                value = measure.value.value
-                width = 96 + 4 * (len(measure.name) + len(str(measure.unit)))
-                if isinstance(value, str):
-                    width += 4 * len(value)
-                distribution = measure.value.distribution
-                points = 0 if distribution is None else len(distribution.values())
-                sizes[identity] = (width + 32 * points, points)
-            width, points = sizes[identity]
-            self.distributionEntries += points
-            self.projectionBytes += width
-            if self.distributionEntries > self.limits.maxDistributionEntries:
-                raise ExportBudgetExceeded("measurement_distribution")
-            if self.projectionBytes > self.limits.maxProjectionBytes:
-                raise ExportBudgetExceeded("measurement_projection")
-
-        for measure in experiment.globalEnvironment:
-            charge(measure)
-        for record in selected:
-            self.checkTime()
-            charge(record.result)
-            for measure in record.environment:
-                charge(measure)
-        self.checkTime()
-
-
 def _scope(index: PartSelectionIndexReader, roots: tuple[int, ...], expanded: bool,
-           budget: _ReadBudget) -> tuple[dict[int, set[int]], list[SelectionRecord]]:
+           budget: SelectionReadBudget) -> tuple[dict[int, set[int]], list[SelectionRecord]]:
     structural = defaultdict(set)
     records = {}
     for row in index.links(roots, expanded, budget.limits.maxLinks):
@@ -216,7 +130,7 @@ def _scope(index: PartSelectionIndexReader, roots: tuple[int, ...], expanded: bo
     return structural, sorted(records.values(), key=lambda record: (record.experimentID, record.sourcePosition))
 
 
-def _detail(query, ID: int, filenames: tuple[str, ...], budget: _ReadBudget):
+def _detail(query, ID: int, filenames: tuple[str, ...], budget: SelectionReadBudget):
     if not query.exists(ID):
         return None, "missing"
     try:
@@ -239,7 +153,7 @@ def _sourceMatch(scope: SelectionRecord, record, methodID: int | None) -> bool:
 
 
 def _readExperiment(query: ExperimentQuery, ID: int, expected: list[SelectionRecord],
-                    budget: _ReadBudget, issues: list[SelectionIssue]) -> ExperimentView | None:
+                    budget: SelectionReadBudget, issues: list[SelectionIssue]) -> ExperimentView | None:
     repo = query.repository
     directory = repo.database.dataDirectory(ID)
     try:
@@ -349,7 +263,7 @@ class PartSelectionExportQuery:
 
     def _read(self, index: PartSelectionIndexReader, roots: tuple[int, ...],
               mode: RelationMode) -> PartSelectionExport:
-        budget = _ReadBudget(self.limits)
+        budget = SelectionReadBudget(self.limits)
         structural, records = _scope(index, roots, mode == "context-expanded", budget)
         expectedByExperiment = defaultdict(list)
         for record in records:

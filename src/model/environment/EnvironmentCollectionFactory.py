@@ -32,18 +32,24 @@ class EnvironmentListFactory:
         EnvironmentList
             A list of ordered collections of environmental conditions.
         """
+        return EnvironmentList(EnvironmentListFactory.readSourceEnvironments(dataFilename))
+
+    @staticmethod
+    def readSourceEnvironments(dataFilename: str) -> list[BaseEnvironment]:
+        """Read the physical rows before EnvironmentList deduplicates their contents."""
         dataFile = BaseTabularfile(dataFilename)
         columnNames = dataFile.columnNames()
         columnCount = len(columnNames)
         measureNames = columnNames[0::2]
-        return EnvironmentList(
-                [BaseEnvironment(set(BaseMeasure(name, values[j * 2], 
-                                                 unit = values[j * 2 + 1] 
-                                                 if j * 2 + 1 < columnCount 
-                                                 else '') 
-                                     for j, name in enumerate(measureNames)), 
-                                 name = 'condition {}'.format(str(i + 1))) 
-                 for i, values in enumerate(dataFile.getByRow(1))])
+        return [
+            BaseEnvironment(
+                {BaseMeasure(name, values[index * 2],
+                             values[index * 2 + 1] if index * 2 + 1 < columnCount else '')
+                 for index, name in enumerate(measureNames)},
+                name=f'condition {position + 1}',
+            )
+            for position, values in enumerate(dataFile.getByRow(1))
+        ]
     
     @staticmethod
     def dumpToWideTableFile(environments: EnvironmentList, dataFilename: str):

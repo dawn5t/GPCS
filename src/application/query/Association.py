@@ -7,10 +7,12 @@ import os
 from typing import Literal
 
 from infrastructure.config.Service import BaseServiceConfig
-from infrastructure.database.StaticResource import ExperimentDB, ContextDB
+from .SelectionRead import ExportBudgetExceeded, SelectionExportLimits, SelectionReadBudget
+from infrastructure.database.StaticResource import ContextDB, ExistingStaticResource, ExperimentDB
 from infrastructure.database.ExperimentMetadata import readExperimentMetadata, readRecordGeneIndex, readSourceName
 from infrastructure.relationship.Association import associationSnapshot, AssociationRow
 from infrastructure.relationship.Index import RelationshipIndex, RelationshipIndexUnavailable, normalizeID
+from infrastructure.relationship.PartSelection import SelectionIndexLimitExceeded
 from model.experiment.GeneCollectionFatory import GeneListFactory
 from model.context.ContextReader import ContextReader
 from model.context.Context import BaseContext
@@ -61,11 +63,17 @@ class AssociationPage:
 
 
 class AssociationQuery:
-    def __init__(self, config: BaseServiceConfig = None):
+    def __init__(self, config: BaseServiceConfig = None, *, readLimits: SelectionExportLimits | None = None):
         self.config = config or BaseServiceConfig()
-        self.index = RelationshipIndex(self.config.staticResource)
-        self.experimentsDB = ExperimentDB(self.config.staticResource)
-        self.contextsReader = ContextReader(ContextDB(self.config.staticResource))
+        static = self.config.staticResource
+        self.index = RelationshipIndex(static)
+        self.readLimits = readLimits
+        if readLimits is None:
+            self.experimentsDB = ExperimentDB(static)
+            self.contextsReader = ContextReader(ContextDB(static))
+        else:
+            self.experimentsDB = ExistingStaticResource(static, 'experiment')
+            self.contextsReader = ContextReader(ExistingStaticResource(static, 'context'))
 
     def experiments(self, partId: int, relation: str = 'all', pageSize: int = 20,
                     cursor: str | None = None) -> AssociationPage:
@@ -88,7 +96,15 @@ class AssociationQuery:
                 offset = previous['offset']
             except (ValueError, KeyError, TypeError, UnicodeError) as error:
                 raise ValueError('Invalid association cursor.') from error
-        with associationSnapshot(self.index, partId, relation, pageSize, offset) as page:
+        budget = SelectionReadBudget(self.readLimits) if self.readLimits is not None else None
+        maxLinks = self.readLimits.maxLinks if self.readLimits is not None else None
+        try:
+            return self._page(partId, relation, pageSize, offset, previous, scope, budget, maxLinks)
+        except SelectionIndexLimitExceeded as error:
+            raise ExportBudgetExceeded(str(error)) from error
+
+    def _page(self, partId, relation, pageSize, offset, previous, scope, budget, maxLinks) -> AssociationPage:
+        with associationSnapshot(self.index, partId, relation, pageSize, offset, maxLinks=maxLinks) as page:
             if previous and (previous['generation'] != page.generation or previous['scope'] != scope):
                 raise AssociationCursorExpired('Dataset changed; restart the query.')
             total = page.direct + page.context if relation == 'all' else page.direct if relation == 'direct' else page.context
@@ -96,9 +112,11 @@ class AssociationQuery:
                 raise ValueError('Cursor exceeds the result set.')
             contexts: dict[str, BaseContext | None] = {}
             try:
-                if readSourceName(str(self.index.root / 'part' / str(partId))) is None:
+                if self._sourceName('part', partId, budget) is None:
                     raise ValueError('Part source changed.')
-                items = [self.verify(partId, row, contexts) for row in page.items]
+                items = [self.verify(partId, row, contexts, budget=budget) for row in page.items]
+            except ExportBudgetExceeded:
+                raise
             except (OSError, ValueError, KeyError, TypeError, LookupError, StopIteration) as error:
                 raise RelationshipIndexUnavailable('Association source changed; rebuild explicitly.') from error
             hasMore = offset + len(items) < total
@@ -110,15 +128,26 @@ class AssociationQuery:
             return AssociationPage(partId, page.generation, items, total,
                 AssociationCounts(page.direct, page.context, page.direct + page.context), hasMore, continuation, page.partial)
 
-    def verify(self, partId: int, row: AssociationRow, contexts: dict[str, BaseContext | None]) -> AssociationItem:
+    def _sourceName(self, kind: str, ID: int | str, budget: SelectionReadBudget | None) -> str | None:
+        directory = str(self.index.root / kind / str(ID))
+        if budget is not None:
+            budget.checkFiles(directory, ('meta.txt',))
+        return readSourceName(directory)
+
+    def verify(self, partId: int, row: AssociationRow, contexts: dict[str, BaseContext | None],
+               *, budget: SelectionReadBudget | None = None) -> AssociationItem:
         database = self.experimentsDB
         if not database.exists(row.experimentId):
             raise ValueError('Experiment no longer exists.')
         directory = database.dataDirectory(row.experimentId)
+        onRow = None
+        if budget is not None:
+            budget.checkFiles(directory, ('meta.txt', 'result.tsv', 'gene.tsv'))
+            onRow = lambda: budget.checkSourceRows(1)
         metadata = readExperimentMetadata(directory)
         if metadata.name != row.name or metadata.indexedMethod != row.methodId:
             raise ValueError('Indexed experiment metadata changed.')
-        geneIndex = readRecordGeneIndex(directory, row.recordIndex, row.recordId)
+        geneIndex = readRecordGeneIndex(directory, row.recordIndex, row.recordId, onRow=onRow)
         # Keep the existing first-occurrence gene deduplication semantics.
         genes = GeneListFactory.createFromFile(os.path.join(directory, 'gene.tsv'))
         gene = genes[geneIndex] if geneIndex is not None else None
@@ -128,6 +157,10 @@ class AssociationQuery:
         missing = []
         if contextId is not None:
             if contextId not in contexts:
+                if budget is not None:
+                    reader = self.contextsReader
+                    budget.checkFiles(reader.database.dataDirectory(int(contextId)),
+                                      (reader.metaFilename, reader.unitFilename, reader.referenceFilename))
                 contexts[contextId] = self.contextsReader.retrieveByID(int(contextId)) if self.contextsReader.exists(int(contextId)) else None
             context = contexts[contextId]
             if context is None:
@@ -144,7 +177,7 @@ class AssociationQuery:
                     reference.referenceType == 'internal' and reference.namespace == 'part' and normalizeID(reference.ID) == str(partId)
                     for unit in BaseUnitIterator(context.unit) for reference in unit.references):
                 raise ValueError('Context relationship changed.')
-        if gene and any(readSourceName(str(self.index.root / 'part' / str(value))) is None for value in gene.partIDs):
+        if gene and any(self._sourceName('part', value, budget) is None for value in gene.partIDs):
             missing.append('part')
         methodName = None
         if metadata.methodSourceState in ('null', 'empty'):
@@ -154,7 +187,7 @@ class AssociationQuery:
             if row.methodId is not None and metadata.methodSourceState != 'absent':
                 missing.append('method')
         else:
-            methodName = readSourceName(str(self.index.root / 'method' / str(metadata.methodId)))
+            methodName = self._sourceName('method', metadata.methodId, budget)
             if methodName is not None:
                 methodState = 'registered'
             else:
@@ -162,6 +195,9 @@ class AssociationQuery:
                 methodState = 'missing'
         if methodName != row.methodName or set(missing) != set(row.missing):
             raise ValueError('Indexed source availability changed.')
+        if budget is not None:
+            budget.checkProjection(256 + 6 * (len(row.name) + len(methodName or '') + len(row.recordId or '')))
+            budget.checkTime()
         return AssociationItem(row.experimentId, row.name, row.relation, metadata.methodId,
             methodName, methodState, metadata.methodSourceState,
             AssociationEvidence(row.recordId, row.recordIndex, int(contextId) if contextId is not None else None), list(missing))
