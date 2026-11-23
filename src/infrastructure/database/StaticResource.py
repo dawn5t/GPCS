@@ -16,7 +16,7 @@ class BaseStaticResource:
     """
     The base class of database of static resource
     """
-    def __init__(self, config = BaseDatabaseConfig(), name = ''):
+    def __init__(self, config = BaseDatabaseConfig(), name = '', *, create = True):
         """
         Initialize a BaseStaticResource object
         
@@ -33,7 +33,7 @@ class BaseStaticResource:
         self.config = config
         self.clock = DatetimeVersioning()
         self.path = os.path.join(self.config.staticPath, name)
-        if not os.path.exists(self.path):
+        if create and not os.path.exists(self.path):
             os.mkdir(self.path)
     
     def dataDirectory(self, ID: int) -> str:
@@ -136,6 +136,16 @@ class BaseStaticResource:
             A datetime.datetime object corresponding to the given timestamp.
         """
         return self.clock.getDateTime(timestamp)
+
+class ExistingStaticResource(BaseStaticResource):
+    """Address existing objects directly without creating or listing a namespace."""
+
+    def __init__(self, config: BaseDatabaseConfig, name: str):
+        super().__init__(config, name, create=False)
+
+    def exists(self, ID: int) -> bool:
+        return type(ID) is int and ID > 0 and os.path.isdir(self.dataDirectory(ID))
+
 
 class CalibrationDB(BaseStaticResource):
     """

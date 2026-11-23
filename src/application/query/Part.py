@@ -295,7 +295,7 @@ class PartQuery(BaseQuery):
     """
     The service class for querying genetic parts.
     """
-    def __init__(self, config: BaseServiceConfig = None):
+    def __init__(self, config: BaseServiceConfig = None, *, repository: BasePartRepository | None = None):
         """
         Initialize a PartQuery object.
 
@@ -310,8 +310,7 @@ class PartQuery(BaseQuery):
         None.
         """
         super().__init__(config)
-        database = PartDB(self.config.staticResource)
-        self.repository = BasePartRepository(database)
+        self.repository = repository or BasePartRepository(PartDB(self.config.staticResource))
     
     def exists(self, ID: int) -> bool:
         """

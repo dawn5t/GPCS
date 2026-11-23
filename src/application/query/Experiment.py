@@ -11,6 +11,8 @@ from model.Catalog import CatalogOptions
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ExperimentDB, ContextDB
 from model.context.ContextRepository import BaseContextRepository
+from model.experiment.Experiment import BaseExperiment
+from model.experiment.Measurement import BaseMeasurement
 from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
 from model.experiment.ExperimentRepository import BaseExperimentRepository
 from .ExperimentSearch import ExperimentCondition, ExperimentSearchPage, ExperimentSearchItem, searchExperiments
@@ -204,7 +206,7 @@ class ExperimentQuery(BaseQuery):
     """
     The service class for querying experimental datasets.
     """
-    def __init__(self, config: BaseServiceConfig = None):
+    def __init__(self, config: BaseServiceConfig = None, *, repository: BaseExperimentRepository | None = None):
         """
         Initialize an ExperimentQuery object.
 
@@ -219,8 +221,7 @@ class ExperimentQuery(BaseQuery):
         None.
         """
         super().__init__(config)
-        database = ExperimentDB(self.config.staticResource)
-        self.repository = BaseExperimentRepository(database)
+        self.repository = repository or BaseExperimentRepository(ExperimentDB(self.config.staticResource))
 
     def summaries(self, IDs: list[int]) -> ExperimentSummaries:
         """Check current source accessibility without loading experiment records."""
@@ -390,7 +391,12 @@ class ExperimentQuery(BaseQuery):
             return result
         
         experiment = self.repository.retrieveByID(ID)
-        result.ID = ID
+        return self.projectDetail(experiment, experiment.getRecords())
+
+    def projectDetail(self, experiment: BaseExperiment, measurements: list[BaseMeasurement]) -> ExperimentView:
+        """Project the experiment metadata and the caller's selected source measurements."""
+        result = ExperimentView()
+        result.ID = experiment.ID
         result.name = experiment.name
         result.date = str(experiment.date)
         result.author = experiment.author
@@ -404,7 +410,7 @@ class ExperimentQuery(BaseQuery):
                                                else sorted(X.gene.partIDs),
                                      environment = [Measure.fromModel(Y) 
                                                     for Y in X.environment]) 
-                          for X in experiment.getRecords()]
+                          for X in measurements]
         result.methodID = experiment.methodID
         result.references = self._resolveReferences(experiment.references)
         

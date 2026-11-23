@@ -163,7 +163,7 @@ class ContextQuery(BaseQuery):
     """
     The service class for querying genetic contexts.
     """
-    def __init__(self, config: BaseServiceConfig = None):
+    def __init__(self, config: BaseServiceConfig = None, *, repository: BaseContextRepository | None = None):
         """
         Initialize a ContextQuery object.
 
@@ -178,8 +178,7 @@ class ContextQuery(BaseQuery):
         None.
         """
         super().__init__(config)
-        database = ContextDB(self.config.staticResource)
-        self.repository = BaseContextRepository(database)
+        self.repository = repository or BaseContextRepository(ContextDB(self.config.staticResource))
     
     def exists(self, ID: int) -> bool:
         """

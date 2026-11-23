@@ -136,7 +136,7 @@ class MethodQuery(BaseQuery):
     """
     The service class for querying experimental datasets.
     """
-    def __init__(self, config: BaseServiceConfig = None):
+    def __init__(self, config: BaseServiceConfig = None, *, repository: BaseMethodRepository | None = None):
         """
         Initialize a MethodQuery object.
 
@@ -151,8 +151,7 @@ class MethodQuery(BaseQuery):
         None.
         """
         super().__init__(config)
-        database = MethodDB(self.config.staticResource)
-        self.repository = BaseMethodRepository(database)
+        self.repository = repository or BaseMethodRepository(MethodDB(self.config.staticResource))
     
     def search(self, text: str, pageSize: int = 20, cursor: str | None = None) -> MethodSearchPage:
         """Search names and original operating-step text in the current dataset."""

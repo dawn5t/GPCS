@@ -82,8 +82,7 @@ class ContextReader:
         # Read the component units and references
         unitFilename = os.path.join(dataDir, self.unitFilename)
         referenceFilename = os.path.join(dataDir, self.referenceFilename)
-        if os.path.isfile(unitFilename) and \
-           os.path.isfile(referenceFilename):
+        if self.hasUnitFiles(dataDir):
             context = BaseContextFactory.createFromFile(contextType,
                                                         unitFilename,
                                                         referenceFilename)
@@ -95,3 +94,7 @@ class ContextReader:
         context.name = metaInformation['name']
 
         return context
+
+    def hasUnitFiles(self, directory: str) -> bool:
+        return (os.path.isfile(os.path.join(directory, self.unitFilename))
+                and os.path.isfile(os.path.join(directory, self.referenceFilename)))

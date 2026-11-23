@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 import csv
 from pathlib import Path
+from typing import Iterator
 from typing import Literal
 
 from infrastructure.file.Metafile import BaseMetafile
@@ -20,11 +21,19 @@ def readSourceName(directory: str) -> str | None:
 
 def readRecordIdentities(directory: str) -> list[str | None]:
     """Preserve every raw row identity before legacy dictionary conversion."""
+    return list(iterRecordIdentities(directory))
+
+
+def iterRecordIdentities(directory: str) -> Iterator[str | None]:
+    """Read raw identities once, with the caller free to stop at a read budget."""
     with (Path(directory) / 'result.tsv').open(newline='') as stream:
         rows = csv.reader(stream, delimiter='\t')
-        columns = next(rows)
+        columns = next(rows, [])
+        if columns.count('ID') != 1:
+            raise ValueError('Record source ID column is unavailable.')
         position = columns.index('ID')
-        return [row[position] or None for row in rows]
+        for row in rows:
+            yield row[position] or None
 
 
 def readRecordGeneIndex(directory: str, recordIndex: int, recordId: str | None) -> int | None:
