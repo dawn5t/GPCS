@@ -252,7 +252,8 @@ class ExperimentQuery(BaseQuery):
     
     def search(self, hosts: list[str] | None = None,
                conditions: list[ExperimentCondition] | None = None,
-               pageSize: int = 20, cursor: str | None = None) -> ExperimentSearchPage:
+               pageSize: int = 20, cursor: str | None = None, *,
+               checkConditionFields: bool = False) -> ExperimentSearchPage:
         """Search one authorized dataset with same-record evidence and stable pagination."""
         contexts = BaseContextRepository(ContextDB(self.config.staticResource))
 
@@ -291,7 +292,8 @@ class ExperimentQuery(BaseQuery):
                         raise RelationshipIndexUnavailable("Experiment condition changed; rebuild the index.")
 
         return searchExperiments(RelationshipIndex(self.config.staticResource),
-                                 hosts or [], conditions or [], pageSize, cursor, verify)
+                                 hosts or [], conditions or [], pageSize, cursor, verify,
+                                 checkConditionFields=checkConditionFields)
 
     def exists(self, ID: int) -> bool:
         """

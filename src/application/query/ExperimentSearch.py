@@ -3,10 +3,13 @@ import base64
 from dataclasses import dataclass, field
 import json
 import hashlib
+from itertools import chain
 import math
 from typing import Literal, Callable
 
-from infrastructure.relationship.Index import RelationshipIndex, RelationshipIndexUnavailable
+from infrastructure.relationship.Index import (
+    ExperimentProjectionReader, RelationshipIndex, RelationshipIndexUnavailable,
+)
 
 
 class ExperimentCursorExpired(ValueError):
@@ -60,18 +63,26 @@ class ExperimentSearchItem:
 
 
 @dataclass
+class ExperimentConditionFieldCheck:
+    field: str
+    state: Literal['present', 'absent', 'unverified']
+
+
+@dataclass
 class ExperimentSearchPage:
     items: list[ExperimentSearchItem]
     total: int
     hasMore: bool
     nextCursor: str | None
     generation: str
+    conditionFieldChecks: list[ExperimentConditionFieldCheck] | None = None
 
 
 def searchExperiments(index: RelationshipIndex, hosts: list[str],
                       conditions: list[ExperimentCondition], pageSize: int,
                       cursor: str | None,
-                      verify: Callable[[ExperimentSearchItem], None] | None = None) -> ExperimentSearchPage:
+                      verify: Callable[[ExperimentSearchItem], None] | None = None,
+                      *, checkConditionFields: bool = False) -> ExperimentSearchPage:
     if type(pageSize) is not int or not 1 <= pageSize <= 50:
         raise ValueError('pageSize must be 1 through 50.')
     if len(conditions) > 3 or any(not isinstance(item, ExperimentCondition) for item in conditions):
@@ -116,7 +127,39 @@ def searchExperiments(index: RelationshipIndex, hosts: list[str],
         if hasMore:
             payload = {'generation': generation, 'query': queryKey, 'offset': offset + len(items)}
             nextCursor = base64.urlsafe_b64encode(json.dumps(payload, ensure_ascii=False).encode('utf-8')).decode('ascii')
-        return ExperimentSearchPage(items, total, hasMore, nextCursor, generation)
+        fieldChecks = (_checkFields(experiments, conditions, matched=total > 0)
+                       if checkConditionFields else None)
+        return ExperimentSearchPage(items, total, hasMore, nextCursor, generation, fieldChecks)
+
+
+def _checkFields(experiments: ExperimentProjectionReader, conditions: list[ExperimentCondition],
+                 *, matched: bool) -> list[ExperimentConditionFieldCheck]:
+    names = {condition.field: condition.field.casefold() for condition in conditions}
+    if matched or not names:
+        return [ExperimentConditionFieldCheck(name, 'present') for name in names]
+
+    pending = set(names.values())
+
+    def visit(projection: dict[str, object]) -> bool:
+        records = projection['records']
+        if not isinstance(records, list):
+            raise TypeError("Invalid experiment record projection.")
+        environments = chain((projection['environment'],), (record['environment'] for record in records))
+        for environment in environments:
+            if not isinstance(environment, list):
+                raise TypeError("Invalid experiment environment projection.")
+            for measure in environment:
+                name = measure['name']
+                if not isinstance(name, str):
+                    raise TypeError("Invalid condition name in experiment projection.")
+                pending.discard(name.casefold())
+                if not pending:
+                    return True
+        return False
+
+    missingState = 'absent' if experiments.scanFields(visit) else 'unverified'
+    return [ExperimentConditionFieldCheck(name, missingState if key in pending else 'present')
+            for name, key in names.items()]
 
 
 def matchingEvidence(values: list[dict], condition: ExperimentCondition,
