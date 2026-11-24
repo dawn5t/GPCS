@@ -11,6 +11,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from pathlib import Path
 from infrastructure.config.Database import BaseDatabaseConfig
 from infrastructure.database.StaticResource import BaseStaticResource
 
@@ -31,8 +32,10 @@ class TestStaticResource(unittest.TestCase):
         
         database = BaseStaticResource(self.config, 'name')
         itemID = 1
-        self.assertEqual(database.dataDirectory(itemID), 
-                         '{}/name/{}'.format(self.config.staticPath, itemID))
+        directory = database.dataDirectory(itemID)
+        self.assertIsInstance(directory, str)
+        self.assertEqual(Path(directory),
+                         Path(self.config.staticPath) / 'name' / str(itemID))
     
     def test_dataDirectory_invalidID(self):
         database = BaseStaticResource(self.config, 'name')
