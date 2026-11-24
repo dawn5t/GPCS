@@ -69,6 +69,9 @@ class Date:
         """
         Construct a Date object from a string.
 
+        When local midnight on the epoch day cannot be represented, restore
+        that ISO calendar date using the existing default timestamp.
+
         Parameters
         ----------
         dateString : str
@@ -83,8 +86,14 @@ class Date:
             A new Date object constructed from the give date string.
         """
         try:
-            timestamp = datetime.datetime.strptime(dateString, 
-                                                   formatString).timestamp()
+            parsedDate = datetime.datetime.strptime(dateString, formatString)
+            try:
+                timestamp = parsedDate.timestamp()
+            except (OSError, OverflowError):
+                if (formatString != '%Y-%m-%d' or
+                        parsedDate.date() != datetime.datetime.fromtimestamp(0).date()):
+                    raise
+                timestamp = 0
         except ValueError:
             raise DateInvalidException(dateString, formatString)
         return Date(timestamp, formatString)

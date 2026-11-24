@@ -10,6 +10,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from pathlib import Path
 from infrastructure.config.Database import BaseDatabaseConfig
 from infrastructure.database.StaticResource import MethodDB
 from model.method.MethodRepository import BaseMethodRepository
@@ -155,9 +156,13 @@ class TestBaseMethodRepository(unittest.TestCase):
         
         method = BaseMethod(2, 'Op_Test', operation)
         self.repository.deposit(method)
-        
+        metadata = Path(self.database.dataDirectory(2)) / 'meta.txt'
+        stored = metadata.read_bytes()
+
         retrieved = self.repository.retrieveByID(2)
-        
+
+        self.assertEqual(str(retrieved.date), str(method.date))
+        self.assertEqual(metadata.read_bytes(), stored)
         self.assertEqual(len(retrieved.operation.steps), 2)
         self.assertEqual(retrieved.operation.steps[0].name, 'Prepare')
         self.assertEqual(retrieved.operation.steps[1].name, 'Execute')

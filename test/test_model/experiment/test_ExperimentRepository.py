@@ -10,6 +10,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from pathlib import Path
 from infrastructure.config.Database import BaseDatabaseConfig
 from infrastructure.database.StaticResource import ExperimentDB
 from model.experiment.ExperimentRepository import BaseExperimentRepository
@@ -170,6 +171,18 @@ class TestBaseExperimentRepository(unittest.TestCase):
         self.assertEqual(retrieved.name, 'Test_Exp')
         self.assertEqual(str(retrieved.date), '2026-01-15')
         self.assertEqual(retrieved.author, 'John Doe')
+
+    def test_deposit_and_retrieve_default_date(self):
+        experiment = BaseExperiment(1, name='Default date')
+        itemID = self.repository.deposit(experiment)
+        metadata = Path(self.database.dataDirectory(itemID)) / 'meta.txt'
+        stored = metadata.read_bytes()
+
+        retrieved = self.repository.retrieveByID(itemID)
+
+        self.assertEqual(str(retrieved.date), str(experiment.date))
+        self.assertEqual(retrieved.name, experiment.name)
+        self.assertEqual(metadata.read_bytes(), stored)
     
     def test_deposit_and_retrieve_experiment_with_records(self):
         """
