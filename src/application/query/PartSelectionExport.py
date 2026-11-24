@@ -1,17 +1,17 @@
 from collections import Counter, defaultdict
-from contextlib import closing
+from contextlib import closing, contextmanager
 from csv import Error as CSVError
 from dataclasses import dataclass, field
 from pathlib import Path
 from time import monotonic
-from typing import Literal
+from typing import Iterable, Literal
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.ExperimentMetadata import iterRecordIdentities
 from infrastructure.database.StaticResource import ExistingStaticResource
 from infrastructure.relationship.Index import RelationshipIndex, RelationshipIndexUnavailable
 from infrastructure.relationship.PartSelection import (
-    PartSelectionIndexReader, SelectionIndexLimitExceeded, SelectionRootNotFound,
+    IndexedSelectionLink, PartSelectionIndexReader, SelectionIndexLimitExceeded, SelectionRootNotFound,
     methodReferenceID, partSelectionSnapshot, positiveID,
 )
 from model.context.ContextException import ContextTypeUnsupportedException
@@ -28,6 +28,14 @@ from .StrengthDisplay import StrengthDisplayPreferences
 
 
 RelationMode = Literal["direct", "context-expanded"]
+BatchEntity = Literal["parts", "experiments", "contexts", "methods"]
+MAX_BATCH_EXPERIMENTS = 8
+MAX_BATCH_OBJECTS = 32
+SPLITTABLE_READ_LIMITS = frozenset({
+    "measurement_projection", "measurement_distribution", "source_bytes", "source_records", "read_deadline",
+})
+_BATCH_RECORD_THRESHOLD = 8_192
+_BATCH_SOURCE_THRESHOLD = 16_384
 _READ_FAILURES = (OSError, ValueError, KeyError, TypeError, IndexError, StopIteration, CSVError,
                   RecursionError, ContextTypeUnsupportedException)
 
@@ -41,6 +49,14 @@ class ExportRootUnavailable(ValueError):
         super().__init__(code)
         self.ID = ID
         self.code = code
+
+
+class SelectionVersionChanged(ValueError):
+    pass
+
+
+class SelectionBatchOutOfScope(ValueError):
+    pass
 
 
 @dataclass(frozen=True)
@@ -93,6 +109,61 @@ class ExpansionAdditions:
     experiments: int
     contexts: int
     methods: int
+
+
+@dataclass(frozen=True)
+class RelatedSelectionIDs:
+    experiments: tuple[int, ...] = ()
+    contexts: tuple[int, ...] = ()
+    methods: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True)
+class ExpectedSelection:
+    parts: tuple[int, ...]
+    related: RelatedSelectionIDs
+
+
+MatchEvidence = tuple[int, Literal["direct", "context"], int | None]
+RecordEvidence = tuple[int, str | None, int | None, int | None, tuple[MatchEvidence, ...]]
+
+
+@dataclass(frozen=True)
+class ExperimentSelectionEvidence:
+    ID: int
+    sourceRecords: int | None
+    records: tuple[RecordEvidence, ...]
+
+
+@dataclass(frozen=True)
+class PartSelectionPlan:
+    version: SelectionVersion
+    rootPartIDs: tuple[int, ...]
+    relationMode: RelationMode
+    expected: ExpectedSelection
+    directExpected: RelatedSelectionIDs
+    experimentEvidence: tuple[ExperimentSelectionEvidence, ...]
+    coverageIssues: tuple[SelectionIssue, ...]
+
+
+@dataclass
+class PartSelectionDetails:
+    parts: list[PartView]
+    experiments: list[ExperimentView]
+    contexts: list[ContextView]
+    methods: list[MethodView]
+    recordScope: list[SelectionRecord]
+    issues: list[SelectionIssue]
+    coverageIssues: list[SelectionIssue]
+
+
+@dataclass
+class PartSelectionBatch:
+    version: SelectionVersion
+    rootPartIDs: tuple[int, ...]
+    strengthPreferences: StrengthDisplayPreferences
+    details: PartSelectionDetails
+    structuralContextIDs: set[int]
 
 
 @dataclass
@@ -182,11 +253,11 @@ class _ReadBudget:
         self.checkTime()
 
 
-def _scope(index: PartSelectionIndexReader, roots: tuple[int, ...], expanded: bool,
+def _scope(links: Iterable[IndexedSelectionLink],
            budget: _ReadBudget) -> tuple[dict[int, set[int]], list[SelectionRecord]]:
     structural = defaultdict(set)
     records = {}
-    for row in index.links(roots, expanded, budget.limits.maxLinks):
+    for row in links:
         budget.checkTime()
         if row.kind == "structural-contexts":
             if row.contextID is None:
@@ -309,9 +380,10 @@ def _contextFiles(repo, ID: int) -> tuple[str, ...]:
 
 def _additions(records, structuralIDs, experiments, contexts, methods) -> ExpansionAdditions:
     direct = [record for record in records if any(match.kind == "direct" for match in record.matches)]
-    directExperiments = {record.experimentID for record in direct}
-    directContexts = structuralIDs | {record.contextID for record in direct}
-    directMethods = {record.methodID for record in direct}
+    directIDs = _relatedIDs(direct, structuralIDs)
+    directExperiments = set(directIDs.experiments)
+    directContexts = set(directIDs.contexts)
+    directMethods = set(directIDs.methods)
     return ExpansionAdditions(
         sum(record.recordIndex is not None for record in records)
         - sum(record.recordIndex is not None for record in direct),
@@ -319,6 +391,36 @@ def _additions(records, structuralIDs, experiments, contexts, methods) -> Expans
         sum(item.ID not in directContexts for item in contexts),
         sum(item.ID not in directMethods for item in methods),
     )
+
+
+def _relatedIDs(records: list[SelectionRecord], structuralIDs: set[int]) -> RelatedSelectionIDs:
+    return RelatedSelectionIDs(
+        tuple(sorted({record.experimentID for record in records})),
+        tuple(sorted(structuralIDs | {record.contextID for record in records if record.contextID is not None})),
+        tuple(sorted({record.methodID for record in records if record.methodID is not None})),
+    )
+
+
+def _groupRecords(records: list[SelectionRecord]) -> dict[int, list[SelectionRecord]]:
+    grouped = defaultdict(list)
+    for record in records:
+        grouped[record.experimentID].append(record)
+    return grouped
+
+
+def _experimentEvidence(records: list[SelectionRecord],
+                        sourceCounts: dict[int, int]) -> tuple[ExperimentSelectionEvidence, ...]:
+    def evidence(record: SelectionRecord) -> RecordEvidence:
+        matches = ((match.rootPartID, match.kind, match.contextID) for match in record.matches)
+        return (record.sourcePosition, record.recordID, record.contextID, record.methodID,
+                tuple(sorted(matches, key=lambda match: (match[0], match[1], match[2] or 0))))
+
+    return tuple(ExperimentSelectionEvidence(ID, sourceCounts.get(ID), tuple(map(evidence, rows)))
+                 for ID, rows in _groupRecords(records).items())
+
+
+def _indexCoverage(index: PartSelectionIndexReader) -> list[SelectionIssue]:
+    return [] if index.identityCoverageReady() else [SelectionIssue("scope", None, "identity_coverage_unknown")]
 
 
 class PartSelectionExportQuery:
@@ -334,32 +436,114 @@ class PartSelectionExportQuery:
         with self.index.generationSnapshot() as generation:
             return SelectionVersion(generation, self._preferences().version)
 
-    def prepare(self, rootPartIDs: list[int], relationMode: RelationMode) -> PartSelectionExport:
+    @contextmanager
+    def _snapshot(self, rootPartIDs: list[int], relationMode: RelationMode):
         if (not rootPartIDs or any(type(ID) is not int or ID <= 0 for ID in rootPartIDs)
                 or relationMode not in {"direct", "context-expanded"}):
             raise ValueError("Invalid part selection.")
         roots = tuple(sorted(set(rootPartIDs)))
         try:
             with partSelectionSnapshot(self.index) as index:
-                return self._read(index, roots, relationMode)
+                yield index, roots, _ReadBudget(self.limits)
         except SelectionIndexLimitExceeded as error:
             raise ExportBudgetExceeded(str(error)) from error
         except SelectionRootNotFound as error:
             raise ExportRootUnavailable(error.ID, "missing") from error
 
-    def _read(self, index: PartSelectionIndexReader, roots: tuple[int, ...],
-              mode: RelationMode) -> PartSelectionExport:
-        budget = _ReadBudget(self.limits)
-        structural, records = _scope(index, roots, mode == "context-expanded", budget)
-        expectedByExperiment = defaultdict(list)
-        for record in records:
-            expectedByExperiment[record.experimentID].append(record)
-        if index.experimentRecordCount(list(expectedByExperiment)) > self.limits.maxSourceRecords:
+    def prepare(self, rootPartIDs: list[int], relationMode: RelationMode) -> PartSelectionExport:
+        with self._snapshot(rootPartIDs, relationMode) as (index, roots, budget):
+            structural, records = _scope(index.links(roots, relationMode == "context-expanded",
+                                                     self.limits.maxLinks), budget)
+            return self._read(index, roots, relationMode, structural, records, self._preferences(), budget)
+
+    def begin(self, rootPartIDs: list[int], relationMode: RelationMode
+              ) -> tuple[PartSelectionPlan, PartSelectionExport | None]:
+        with self._snapshot(rootPartIDs, relationMode) as (index, roots, budget):
+            structural, records = _scope(index.links(roots, relationMode == "context-expanded",
+                                                     self.limits.maxLinks), budget)
+            preferences = self._preferences()
+            structuralIDs = set().union(*structural.values())
+            related = _relatedIDs(records, structuralIDs)
+            sourceCounts = index.experimentRecordCounts(related.experiments)
+            direct = [record for record in records if any(match.kind == "direct" for match in record.matches)]
+            plan = PartSelectionPlan(
+                SelectionVersion(index.generation, preferences.version), roots, relationMode,
+                ExpectedSelection(roots, related), _relatedIDs(direct, structuralIDs),
+                _experimentEvidence(records, sourceCounts), tuple(_indexCoverage(index)),
+            )
+            budget.checkTime()
+            if len(records) > _BATCH_RECORD_THRESHOLD or sum(sourceCounts.values()) > _BATCH_SOURCE_THRESHOLD:
+                return plan, None
+            try:
+                return plan, self._read(index, roots, relationMode, structural, records, preferences, budget)
+            except ExportBudgetExceeded as error:
+                if str(error) not in SPLITTABLE_READ_LIMITS:
+                    raise
+                return plan, None
+
+    def readBatch(self, rootPartIDs: list[int], relationMode: RelationMode, version: SelectionVersion,
+                  entity: BatchEntity, ids: list[int]) -> PartSelectionBatch:
+        maximum = MAX_BATCH_EXPERIMENTS if entity == "experiments" else MAX_BATCH_OBJECTS
+        if (entity not in {"parts", "experiments", "contexts", "methods"} or not ids or len(ids) > maximum
+                or any(type(ID) is not int or ID <= 0 for ID in ids) or ids != sorted(set(ids))):
+            raise SelectionBatchOutOfScope("Invalid selection batch.")
+        IDs = tuple(ids)
+        expanded = relationMode == "context-expanded"
+        with self._snapshot(rootPartIDs, relationMode) as (index, roots, budget):
+            preferences = self._preferences()
+            current = SelectionVersion(index.generation, preferences.version)
+            if current != version:
+                raise SelectionVersionChanged("The selected data has changed.")
+            index.checkBatchScope(roots, expanded, self.limits.maxLinks)
+            budget.checkTime()
+            parts = ()
+            related = RelatedSelectionIDs()
+            records = []
+            structural = defaultdict(set)
+            if entity == "parts":
+                members = set(roots)
+                parts = IDs
+            elif entity == "experiments":
+                _, records = _scope(index.batchExperimentLinks(roots, expanded, IDs), budget)
+                members = {record.experimentID for record in records}
+                related = RelatedSelectionIDs(experiments=IDs)
+            else:
+                field = "contextID" if entity == "contexts" else "methodID"
+                members = set()
+                for root, kind, ID in index.batchRelatedMembers(roots, expanded, field, IDs):
+                    budget.checkTime()
+                    members.add(ID)
+                    if kind == "structural-contexts":
+                        structural[root].add(ID)
+                related = (RelatedSelectionIDs(contexts=IDs) if entity == "contexts"
+                           else RelatedSelectionIDs(methods=IDs))
+            if not members.issuperset(IDs):
+                raise SelectionBatchOutOfScope("Batch objects are outside the selected relationships.")
+            details = self._readDetails(index, parts, records, related, structural, budget)
+            return PartSelectionBatch(current, roots, preferences, details, set().union(*structural.values()))
+
+    def _read(self, index: PartSelectionIndexReader, roots: tuple[int, ...], mode: RelationMode,
+              structural: dict[int, set[int]], records: list[SelectionRecord],
+              preferences: StrengthDisplayPreferences, budget: _ReadBudget) -> PartSelectionExport:
+        structuralIDs = set().union(*structural.values())
+        related = _relatedIDs(records, structuralIDs)
+        coverageIssues = _indexCoverage(index)
+        details = self._readDetails(index, roots, records, related, structural, budget)
+        coverageIssues.extend(details.coverageIssues)
+        additions = (_additions(records, structuralIDs, details.experiments, details.contexts, details.methods)
+                     if mode == "context-expanded" else ExpansionAdditions(0, 0, 0, 0))
+        budget.checkTime()
+        return PartSelectionExport(index.generation, preferences, roots, mode,
+                                   details.parts, details.experiments, details.contexts, details.methods,
+                                   related.contexts, structuralIDs, related.methods, records, details.issues,
+                                   coverageIssues, additions)
+
+    def _readDetails(self, index: PartSelectionIndexReader, partIDs: tuple[int, ...],
+                     records: list[SelectionRecord], related: RelatedSelectionIDs,
+                     structural: dict[int, set[int]], budget: _ReadBudget) -> PartSelectionDetails:
+        if (related.experiments
+                and sum(index.experimentRecordCounts(related.experiments).values()) > self.limits.maxSourceRecords):
             raise ExportBudgetExceeded("source_records")
-        coverageIssues = [] if index.identityCoverageReady() else [
-            SelectionIssue("scope", None, "identity_coverage_unknown"),
-        ]
-        preferences = self._preferences()
         config = self.config
         static = config.staticResource
         parts = PartQuery(config, repository=BasePartRepository(ExistingStaticResource(static, "part")))
@@ -370,24 +554,22 @@ class PartSelectionExportQuery:
         partFiles = (partRepo.metaFilename, partRepo.functionalityFilename, partRepo.measureFilename,
                      partRepo.sequenceFilename, partRepo.referenceFilename)
         rootParts = []
-        for ID in roots:
+        for ID in partIDs:
             part, failure = _detail(parts, ID, partFiles, budget)
             if part is None or part.ID != ID:
                 raise ExportRootUnavailable(ID, failure or "identity_mismatch")
             rootParts.append(part)
         issues = []
         selectedExperiments = []
-        for ID, expected in expectedByExperiment.items():
+        for ID, expected in _groupRecords(records).items():
             experiment = _readExperiment(experiments, ID, expected, budget, issues)
             if experiment is not None:
                 selectedExperiments.append(experiment)
-        coverageIssues.extend(issue for issue in issues if issue.code == "unverified_record")
+        coverageIssues = [issue for issue in issues if issue.code == "unverified_record"]
         structuralIDs = set().union(*structural.values())
-        contextIDs = tuple(sorted(structuralIDs | {record.contextID for record in records if record.contextID}))
-        methodIDs = tuple(sorted({record.methodID for record in records if record.methodID}))
         contextRepo = contexts.repository
         methodRepo = methods.repository
-        selectedContexts = self._related(contexts, "context", contextIDs, issues, budget,
+        selectedContexts = self._related(contexts, "context", related.contexts, issues, budget,
                                          lambda ID: _contextFiles(contextRepo, ID))
         foundContextPartIDs = {item.ID: _unitPartIDs(item.unit) for item in selectedContexts
                                if item.ID in structuralIDs}
@@ -397,15 +579,12 @@ class PartSelectionExportQuery:
             issue = SelectionIssue("context", contextID, "unverified_structure")
             issues.append(issue)
             coverageIssues.append(issue)
-        selectedMethods = self._related(methods, "method", methodIDs, issues, budget,
+        selectedMethods = self._related(methods, "method", related.methods, issues, budget,
                                         lambda ID: (methodRepo.metaFilename, methodRepo.operationFilename,
                                                     methodRepo.referenceFilename))
-        additions = (_additions(records, structuralIDs, selectedExperiments, selectedContexts, selectedMethods)
-                     if mode == "context-expanded" else ExpansionAdditions(0, 0, 0, 0))
         budget.checkTime()
-        return PartSelectionExport(index.generation, preferences, roots, mode, rootParts,
-                                   selectedExperiments, selectedContexts, selectedMethods,
-                                   contextIDs, structuralIDs, methodIDs, records, issues, coverageIssues, additions)
+        return PartSelectionDetails(rootParts, selectedExperiments, selectedContexts, selectedMethods,
+                                    records, issues, coverageIssues)
 
     @staticmethod
     def _related(query, entity, IDs, issues, budget, filenames):
