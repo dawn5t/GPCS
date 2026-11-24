@@ -2,8 +2,7 @@
 from dataclasses import dataclass
 import csv
 from pathlib import Path
-from typing import Iterator
-from typing import Literal
+from typing import Callable, Iterator, Literal
 
 from infrastructure.file.Metafile import BaseMetafile
 
@@ -36,7 +35,8 @@ def iterRecordIdentities(directory: str) -> Iterator[str | None]:
             yield row[position] or None
 
 
-def readRecordGeneIndex(directory: str, recordIndex: int, recordId: str | None) -> int | None:
+def readRecordGeneIndex(directory: str, recordIndex: int, recordId: str | None,
+                        *, onRow: Callable[[], None] | None = None) -> int | None:
     """Verify all raw identities and read only the selected record's gene reference."""
     with (Path(directory) / 'result.tsv').open(newline='') as stream:
         rows = csv.reader(stream, delimiter='\t')
@@ -48,6 +48,8 @@ def readRecordGeneIndex(directory: str, recordIndex: int, recordId: str | None) 
         identities: set[str | None] = set()
         selected: str | None = None
         for position, row in enumerate(rows):
+            if onRow is not None:
+                onRow()
             if len(row) != len(columns):
                 raise ValueError('Record source row shape changed.')
             identity = row[identityColumn] or None

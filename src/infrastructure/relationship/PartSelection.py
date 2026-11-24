@@ -27,6 +27,18 @@ class IndexedSelectionLink:
     methodID: int | None
 
 
+@dataclass(frozen=True)
+class IndexedExperimentRecord:
+    contextID: int | None
+    recordID: str | None
+    recordIndex: int
+    methodID: int | None
+    partIDs: tuple[int, ...]
+    name: str
+    unit: str
+    value: int | float | bool | str | None
+
+
 _GROUPS = (("direct-records", "directRecords"), ("structural-contexts", "structuralContexts"),
            ("context-records", "contextRecords"))
 _SELECTED_ROOTS = "entityType='part' AND entityID IN (SELECT value FROM json_each(?))"
@@ -166,6 +178,54 @@ class PartSelectionIndexReader:
             "WHERE ID IN (SELECT value FROM json_each(?))", (json.dumps(experimentIDs),),
         )) as rows:
             return {ID: count for ID, count in rows if type(count) is int and count >= 0}
+
+    def directExperimentRecords(self, partID: int, experimentID: int, maxLinks: int,
+                                *, firstOnly: bool = False) -> Iterator[IndexedExperimentRecord]:
+        """Read scoped direct links while bounding the range visited by SQLite."""
+        with closing(self._connection.execute(
+            "SELECT counts FROM entities WHERE entityType='part' AND entityID=?",
+            (str(partID),),
+        )) as rows:
+            counts = rows.fetchone()
+        if counts is None:
+            raise SelectionRootNotFound(partID)
+        count = json.loads(counts[0]).get("directRecords")
+        if type(count) is not int or count < 0:
+            raise RelationshipIndexUnavailable("Invalid direct relationship count.")
+        if count > maxLinks:
+            raise SelectionIndexLimitExceeded("relationship_rows")
+        with closing(self._connection.execute(
+            """SELECT payload FROM links
+            WHERE entityType='part' AND entityID=? AND kind='direct-records'
+                AND CASE WHEN json_valid(payload) THEN json_extract(payload, '$.experimentID') IN (?,?) ELSE 1 END
+            ORDER BY ordinal LIMIT ?""",
+            (str(partID), str(experimentID), experimentID, count + 1),
+        )) as rows:
+            for ordinal, (payload,) in enumerate(rows):
+                if ordinal >= count:
+                    raise RelationshipIndexUnavailable("Direct relationship rows exceed the published count.")
+                row = json.loads(payload)
+                try:
+                    # Older JSON payloads with nonfinite values can still carry a usable experiment ID.
+                    if positiveID(row["experimentID"]) != experimentID:
+                        continue
+                    parts = tuple(sorted(positiveID(value) for value in row["partIDs"]))
+                    contextID = positiveID(row["contextID"])
+                    methodID = methodReferenceID(row["methodID"])
+                    recordID, position = row["recordID"], row["recordIndex"]
+                    name, unit, value = row["name"], row["unit"], row["value"]
+                except (ValueError, TypeError, KeyError) as error:
+                    raise RelationshipIndexUnavailable("Invalid identity in a direct relationship.") from error
+                if (partID not in parts or any(value is None for value in parts)
+                        or type(position) is not int or position < 0
+                        or (recordID is not None and not isinstance(recordID, str))
+                        or not isinstance(name, str) or not isinstance(unit, str)
+                        or type(value) not in (int, float, bool, str, type(None))):
+                    raise RelationshipIndexUnavailable("Invalid record scope in a direct relationship.")
+                yield IndexedExperimentRecord(contextID, recordID, position, methodID, parts, name, unit, value)
+                if firstOnly:
+                    return
+
 
 @contextmanager
 def partSelectionSnapshot(index: RelationshipIndex) -> Iterator[PartSelectionIndexReader]:

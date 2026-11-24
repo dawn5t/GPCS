@@ -6,6 +6,7 @@ import sqlite3
 from typing import Iterator, Literal
 
 from .Index import RelationshipIndex, RelationshipIndexUnavailable, RelationshipNotFound
+from .PartSelection import SelectionIndexLimitExceeded
 
 
 class AssociationSummaryUnavailable(RelationshipIndexUnavailable):
@@ -63,7 +64,8 @@ def experimentSummariesSnapshot(index: RelationshipIndex, IDs: list[int]) -> Ite
 
 @contextmanager
 def associationSnapshot(index: RelationshipIndex, partId: int, relation: str,
-                        pageSize: int, offset: int) -> Iterator[AssociationIndexPage]:
+                        pageSize: int, offset: int, *,
+                        maxLinks: int | None = None) -> Iterator[AssociationIndexPage]:
     with index.generationSnapshot() as generation:
         connection = None
         try:
@@ -72,9 +74,16 @@ def associationSnapshot(index: RelationshipIndex, partId: int, relation: str,
             if (metadata.get('associationSummaryStatus') != 'ready'
                     or metadata.get('associationSummaryRevision') != '1'):
                 raise AssociationSummaryUnavailable('Association summaries require an unambiguous source rebuild.')
-            entity = connection.execute('SELECT partial FROM entities WHERE entityType=? AND entityID=?', ('part', str(partId))).fetchone()
+            entity = connection.execute('SELECT partial,counts FROM entities WHERE entityType=? AND entityID=?', ('part', str(partId))).fetchone()
             if entity is None:
                 raise RelationshipNotFound(f'part {partId} was not found.')
+            if maxLinks is not None:
+                published = json.loads(entity[1])
+                direct, context = published['directRecords'], published['contextRecords']
+                if any(type(count) is not int or count < 0 for count in (direct, context)):
+                    raise RelationshipIndexUnavailable('Association counts are unavailable.')
+                if direct + context > maxLinks:
+                    raise SelectionIndexLimitExceeded('relationship_rows')
             # Rank entire real rows, never combine independent MIN values into false evidence.
             cte = """
                 WITH ranked AS (
