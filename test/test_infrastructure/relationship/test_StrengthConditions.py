@@ -23,6 +23,8 @@ def test_sample_condition_display_uses_registered_fields_and_verified_labels(tmp
         fields.add(BaseMeasure("time", hours, "h"))
     repos["experiment"].deposit(experiment)
     query = sampleQuery(config)
-    group, = query.read(3, 1, query.version(3, 1)).groups
-    assert group.condition == label
-    assert (group.medium, group.cultureHours, group.conditionConflict) == expected
+    default = query.default(3)
+    group, = query.read(3, 1, default.generation).groups
+    for source in (group, default.candidate):
+        assert source.condition == label
+        assert (source.medium, source.cultureHours, source.conditionConflict) == expected

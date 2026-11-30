@@ -76,6 +76,17 @@ def sampleQuery(config, *, limits=None):
     return PartSampleStatisticsQuery(config, limits=limits, rule=SampleStatisticsRule(sha256(b"[]").hexdigest()))
 
 
+def test_default_summary_uses_same_verified_group_as_manual_selection(tmp_path):
+    config, _ = makeStatisticsDataset(tmp_path)
+    query = sampleQuery(config)
+    default = query.default(3)
+    assert default.status == "ready"
+    candidate = default.candidate
+    assert (candidate.experimentID, candidate.n, candidate.mean) == (1, 2, 1)
+    manual = query.read(3, 1, default.generation)
+    assert candidate.groupID == manual.groups[0].id
+
+
 def setCondition(record, name, value):
     record.environment.conditions = {measure for measure in record.environment if measure.name != name}
     if value is not None:

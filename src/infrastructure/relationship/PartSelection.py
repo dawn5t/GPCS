@@ -172,12 +172,31 @@ class PartSelectionIndexReader:
             for rootID, kind, ID in rows:
                 yield int(rootID), kind, int(ID)
 
+    def experimentMethodID(self, experimentID: int) -> int | None:
+        with closing(self._connection.execute(
+            "SELECT json_extract(payload,'$.methodId') FROM experiments WHERE ID=?", (experimentID,)
+        )) as rows:
+            row = rows.fetchone()
+        return methodReferenceID(row[0]) if row else None
+
     def experimentRecordCounts(self, experimentIDs: tuple[int, ...]) -> dict[int, int]:
         with closing(self._connection.execute(
             "SELECT ID, json_extract(payload, '$.recordCount') FROM experiments "
             "WHERE ID IN (SELECT value FROM json_each(?))", (json.dumps(experimentIDs),),
         )) as rows:
             return {ID: count for ID, count in rows if type(count) is int and count >= 0}
+
+    def hasDirectExperiments(self, partID: int) -> bool:
+        with closing(self._connection.execute(
+            "SELECT counts FROM entities WHERE entityType='part' AND entityID=?", (str(partID),)
+        )) as rows:
+            row = rows.fetchone()
+        if row is None:
+            raise SelectionRootNotFound(partID)
+        count = json.loads(row[0]).get("directRecords")
+        if type(count) is not int or count < 0:
+            raise RelationshipIndexUnavailable("Invalid direct relationship count.")
+        return count > 0
 
     def directExperimentRecords(self, partID: int, experimentID: int, maxLinks: int,
                                 *, firstOnly: bool = False) -> Iterator[IndexedExperimentRecord]:

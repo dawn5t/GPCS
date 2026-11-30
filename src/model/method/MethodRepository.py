@@ -185,7 +185,7 @@ class BaseMethodRepository(BaseFilteredQuery):
                           author = metaInformation['author'], 
                           references = references)
     
-    @relationshipMutation
+    @relationshipMutation("method")
     def deposit(self, method: BaseMethod) -> int:
         """
         Deposit a genetic part into the database
@@ -226,7 +226,7 @@ class BaseMethodRepository(BaseFilteredQuery):
         
         return ID
     
-    @relationshipMutation
+    @relationshipMutation("method")
     def discard(self, ID: int):
         """
         Remove a BaseMethod from database.

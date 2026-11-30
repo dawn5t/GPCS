@@ -121,7 +121,8 @@ class ExperimentProjectionReader:
 
 
 class RelationshipIndex:
-    def __init__(self, config, scanner=None):
+    def __init__(self, config, scanner=None, publishStrength=None):
+        self.publishStrength = publishStrength
         self.scanner = scanner
         self.root = Path(config.staticPath).resolve()
         self.directory = self.root / ".relationships"
@@ -223,12 +224,14 @@ class RelationshipIndex:
             del batches[key]
 
     @contextmanager
-    def mutation(self):
+    def mutation(self, *, trackChanges=False):
         with self.batch():
             batch = _batches.active[os.path.normcase(str(self.root))]
             batch.begin()
+            if not trackChanges:
+                batch.untrackedWrite = True
             try:
-                yield
+                yield batch
             except BaseException:
                 batch.failed = True
                 raise
@@ -357,7 +360,7 @@ class RelationshipIndex:
                 or state.get("source") != os.path.normcase(str(self.root))
                 or state.get("schema") != SCHEMA_VERSION)
 
-    def _rebuildLocked(self, failureStatus="rebuild-failed") -> dict:
+    def _rebuildLocked(self, failureStatus="rebuild-failed", *, changes=None, previousGeneration=None) -> dict:
         """Caller owns coordination; publishing never reacquires the lock."""
         generation = self.newGeneration()
         self.writeState(failureStatus, generation)
@@ -378,16 +381,24 @@ class RelationshipIndex:
             connection.executemany("INSERT INTO metadata VALUES (?,?)", [
                 ("generation", generation), ("schema", str(SCHEMA_VERSION)),
                 ("source", os.path.normcase(str(self.root)))])
-            entityCount, recordCount = self._populate(connection)
+            entityCount, recordCount, experimentParts = self._populate(connection)
             connection.commit()
             if connection.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                 raise RelationshipIndexUnavailable("Built index failed integrity check.")
+            strengthStatus = {}
+            if self.publishStrength is not None:
+                try:
+                    self.publishStrength(self.directory, connection, generation, previousGeneration, changes, experimentParts)
+                except Exception:
+                    # A stale sidecar fails its own generation check. The relationship service stays available.
+                    _logger.exception("Strength defaults publication failed for %s", self.root)
+                    strengthStatus["strengthDefaults"] = "unavailable"
             connection.close()
             connection = None
             os.replace(temporary, self.filename)
             self.writeState("ready", generation)
             return {"indexVersion": generation, "entities": entityCount,
-                    "records": recordCount, "status": "ready"}
+                    "records": recordCount, "status": "ready", **strengthStatus}
         except Exception as error:
             if isinstance(error, RelationshipIndexUnavailable):
                 raise
@@ -398,7 +409,9 @@ class RelationshipIndex:
                 connection.close()
             temporary.unlink(missing_ok=True)
 
-    def _populate(self, connection: sqlite3.Connection) -> tuple[int, int]:
+    def _populate(self, connection: sqlite3.Connection) -> tuple[int, int, dict[int, set[int]]]:
+        experimentParts = {}
+
         def publish(entityType, entityID, groups):
             if entityType == 'association-summary-status':
                 connection.executemany('INSERT INTO metadata VALUES (?,?)', groups.items())
@@ -410,6 +423,9 @@ class RelationshipIndex:
                     int(entityID), json.dumps(hosts, ensure_ascii=False),
                     json.dumps(groups, ensure_ascii=False, allow_nan=False)))
                 return
+            if entityType == "part" and self.publishStrength is not None:
+                for row in groups["direct-records"]:
+                    experimentParts.setdefault(int(row["experimentID"]), set()).add(int(entityID))
             counts = {}
             partial = False
             for kind, rows in groups.items():
@@ -422,4 +438,5 @@ class RelationshipIndex:
             connection.execute("INSERT INTO entities VALUES (?,?,?,?)",
                                (entityType, entityID, json.dumps(counts), int(partial)))
 
-        return self.scanner(self.root, publish)
+        entities, records = self.scanner(self.root, publish)
+        return entities, records, experimentParts

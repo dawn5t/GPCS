@@ -137,7 +137,7 @@ class BaseContextRepository(ContextReader, BaseEntitySearch, BaseFilteredQuery):
         return sorted(hosts.values(), key=str.casefold), sorted(types)
 
     
-    @relationshipMutation
+    @relationshipMutation("context")
     def deposit(self, context: BaseContext) -> int:
         """
         Deposit a genetic context into the database
@@ -176,7 +176,7 @@ class BaseContextRepository(ContextReader, BaseEntitySearch, BaseFilteredQuery):
         
         return ID
     
-    @relationshipMutation
+    @relationshipMutation("context")
     def discard(self, ID: int):
         """
         Remove a BaseContext from database.

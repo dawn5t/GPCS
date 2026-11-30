@@ -217,7 +217,7 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
                         references = references)
         return part
     
-    @relationshipMutation
+    @relationshipMutation("part")
     def deposit(self, part: BasePart) -> int:
         """
         Deposit a genetic part into the database
@@ -268,7 +268,7 @@ class BasePartRepository(BasePartSearch, BaseFilteredQuery):
         
         return ID
     
-    @relationshipMutation
+    @relationshipMutation("part")
     def discard(self, ID: int):
         """
         Remove a BasePart from database.

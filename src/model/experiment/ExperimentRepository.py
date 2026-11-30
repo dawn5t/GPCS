@@ -174,7 +174,7 @@ class BaseExperimentRepository(ExperimentReader, BaseFilteredQuery):
                                   [item.author for item in page],
                                   [len(item.records) for item in page], totalCount=total)
 
-    @relationshipMutation
+    @relationshipMutation("experiment")
     def deposit(self, experiment: BaseExperiment) -> int:
         """
         Deposit a genetic part into the database
@@ -251,7 +251,7 @@ class BaseExperimentRepository(ExperimentReader, BaseFilteredQuery):
         
         return ID
     
-    @relationshipMutation
+    @relationshipMutation("experiment")
     def discard(self, ID: int):
         """
         Remove a BaseExperiment from database.

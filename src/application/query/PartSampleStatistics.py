@@ -1,12 +1,14 @@
 """Read comparable, source-backed sample groups for one part and experiment."""
 from contextlib import closing
 from csv import Error as CSVError
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
 import json
+from typing import Literal
 
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ExistingStaticResource
+from infrastructure.relationship.StrengthDefaults import StrengthDefaults
 from infrastructure.relationship.Index import RelationshipIndex
 from infrastructure.relationship.PartSelection import (
     IndexedExperimentRecord, SelectionIndexLimitExceeded, SelectionRootNotFound,
@@ -43,6 +45,15 @@ class SampleStatisticsRule:
     methodFingerprint: str
 
 
+@dataclass(frozen=True)
+class PartSampleDefault:
+    partID: int
+    generation: str
+    status: Literal["ready", "empty", "incomplete"]
+    candidate: PartStrengthCandidate | None
+    hasExperiments: bool
+
+
 def sampleStatisticsMethodFingerprint(method) -> str:
     """Identify the ordered operation titles and descriptions of a stored method."""
     payload = [[step.name, step.description] for step in method.operation.steps]
@@ -60,6 +71,33 @@ class PartSampleStatisticsQuery:
         self.methods = BaseMethodRepository(ExistingStaticResource(static, "method"))
         self.limits = limits or SelectionExportLimits()
         self.rule = rule
+
+    def default(self, partID: int) -> PartSampleDefault:
+        """Read the published candidate under the same lock as its source generation."""
+        if type(partID) is not int or partID <= 0:
+            raise ValueError("A positive part identity is required.")
+        budget = SelectionReadBudget(self.limits)
+        with partSelectionSnapshot(self.index) as index:
+            if not self.parts.exists(partID):
+                raise SampleStatisticsScopeUnavailable("Part is unavailable.")
+            try:
+                hasExperiments = index.hasDirectExperiments(partID)
+            except SelectionRootNotFound as error:
+                raise SampleStatisticsScopeUnavailable("Part is outside the published scope.") from error
+            if self.rule is None or not hasExperiments:
+                return PartSampleDefault(partID, index.generation, "empty", None, hasExperiments)
+            status, payload = StrengthDefaults(self.index.directory).read(index.generation, partID)
+            if status != "empty":
+                fingerprint = self._methodFingerprint(40, budget)
+                if fingerprint is None:
+                    return PartSampleDefault(partID, index.generation, "incomplete", None, hasExperiments)
+                if fingerprint != self.rule.methodFingerprint.lower():
+                    return PartSampleDefault(partID, index.generation, "empty", None, hasExperiments)
+            candidate = PartStrengthCandidate(**payload) if payload is not None else None
+            if candidate:
+                name, host = self._context(candidate.contextID, budget)
+                candidate = replace(candidate, contextName=name, host=host)
+            return PartSampleDefault(partID, index.generation, status, candidate, hasExperiments)
 
     def version(self, partID: int, experimentID: int) -> str:
         """Confirm direct scope under the current generation without parsing source rows."""
