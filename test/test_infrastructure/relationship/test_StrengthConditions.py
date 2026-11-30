@@ -1,0 +1,28 @@
+import pytest
+
+from model.quantity.Measure import BaseMeasure
+from test_infrastructure.relationship.test_PartSampleStatistics import makeStatisticsDataset, sampleQuery
+
+
+@pytest.mark.parametrize(("label", "medium", "hours", "expected"), [
+    ("SC-Gal_16h", None, None, ("SC-Gal", 16, False)),
+    ("SC-Eth/Glu 0.2%_16h", None, None, ("SC-Eth/Glu 0.2%", 16, False)),
+    ("unmapped_16h", None, None, (None, None, False)),
+    ("unmapped_16h", "registered medium", 8, ("registered medium", 8, False)),
+    ("SC-Gal_16h", "different medium", 8, ("different medium", 8, True)),
+])
+def test_sample_condition_display_uses_registered_fields_and_verified_labels(tmp_path, label, medium, hours, expected):
+    config, repos = makeStatisticsDataset(tmp_path)
+    experiment = repos["experiment"].retrieveByID(1)
+    fields = experiment.globalEnvironment.conditions
+    fields.difference_update([field for field in fields if field.name == "Condition"])
+    fields.add(BaseMeasure("Condition", label, ""))
+    if medium is not None:
+        fields.add(BaseMeasure("medium", medium, ""))
+    if hours is not None:
+        fields.add(BaseMeasure("time", hours, "h"))
+    repos["experiment"].deposit(experiment)
+    query = sampleQuery(config)
+    group, = query.read(3, 1, query.version(3, 1)).groups
+    assert group.condition == label
+    assert (group.medium, group.cultureHours, group.conditionConflict) == expected
