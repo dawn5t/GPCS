@@ -32,7 +32,7 @@ class BaseContextFactory:
         list[str]
             A list of string representing the supported genetic contexts.
         """
-        return BaseUnitFactory.availableUnit()
+        return [*BaseUnitFactory.availableUnit(), 'other']
     
     @staticmethod
     def createFromFile(contextType: str, unitFilename: str, 
@@ -73,7 +73,7 @@ class BaseContextFactory:
         elif contextType == 'translation':
             return TranslationalContext(0, '', unit, '', references)
         else:
-            return BaseContext(0, '', unit, '', references)
+            return BaseContext(0, contextType, '', references=references, unit=unit)
     
     @staticmethod
     def dumpToDataFile(context: BaseContext, unitFilename: str, 

@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import os
+from collections.abc import Callable
 from infrastructure.database.StaticResource import ExperimentDB
 from infrastructure.file.Metafile import BaseMetafile
 from infrastructure.reference.ReferenceCollection import ReferenceList
@@ -12,6 +13,7 @@ from model.environment.EnvironmentFactory import BaseEnvironmentFactory
 from model.quantity.MeasureCollection import MeasureList
 from .Experiment import BaseExperiment
 from .ExperimentException import ExperimentNotFoundException
+from .ExperimentSource import ExperimentSource, readExperimentSource
 from .GeneCollectionFatory import GeneListFactory
 from .MeasurementFactory import BaseMeasurementFactory
 
@@ -133,3 +135,9 @@ class ExperimentReader:
         experiment.references = references
 
         return experiment
+
+    def retrieveSourceByID(self, ID: int, chargeRow: Callable[[int], None]) -> ExperimentSource:
+        """Return positional measurements and unresolved source evidence."""
+        if not self.exists(ID):
+            raise ExperimentNotFoundException(ID)
+        return readExperimentSource(self.database.dataDirectory(ID), chargeRow)

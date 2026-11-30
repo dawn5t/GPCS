@@ -5,9 +5,12 @@ Created on Mon Jan 26 11:10:37 2026
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from model.Catalog import CatalogOptions
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import MethodDB
 from model.method.MethodRepository import BaseMethodRepository
+from infrastructure.relationship.Index import RelationshipIndex
+from .MethodSearch import MethodSearchPage, searchMethods
 from .Filter import QueryFilter
 from .Pagination import PaginationOption, PaginationResult
 from .Query import BaseQuery
@@ -133,7 +136,7 @@ class MethodQuery(BaseQuery):
     """
     The service class for querying experimental datasets.
     """
-    def __init__(self, config: BaseServiceConfig = None):
+    def __init__(self, config: BaseServiceConfig = None, *, repository: BaseMethodRepository | None = None):
         """
         Initialize a MethodQuery object.
 
@@ -148,9 +151,13 @@ class MethodQuery(BaseQuery):
         None.
         """
         super().__init__(config)
-        database = MethodDB(self.config.staticResource)
-        self.repository = BaseMethodRepository(database)
+        self.repository = repository or BaseMethodRepository(MethodDB(self.config.staticResource))
     
+    def search(self, text: str, pageSize: int = 20, cursor: str | None = None) -> MethodSearchPage:
+        """Search names and original operating-step text in the current dataset."""
+        return searchMethods(self.repository, RelationshipIndex(self.config.staticResource),
+                             text, pageSize, cursor)
+
     def exists(self, ID: int) -> bool:
         """
         Overrides BaseQuery.exists().
@@ -158,9 +165,13 @@ class MethodQuery(BaseQuery):
         return self.repository.exists(ID)
     
     def view(self, filters: list[QueryFilter] = None, 
-             pagination: PaginationOption = None) -> MethodsView:
+             pagination: PaginationOption = None,
+             catalog: CatalogOptions | None = None) -> MethodsView:
         """
         Overrides BaseQuery.view().
+
+        Catalog criteria and ordering apply before pagination.
+        None preserves the existing filter and ordering behavior.
         """
         if pagination is None:
             pagination = PaginationOption()
@@ -169,11 +180,11 @@ class MethodQuery(BaseQuery):
             filters = self._parseFilters(filters)
         
         preview = self.repository.preview(filters, pagination.start(),
-                                          pagination.size)
+                                          pagination.size, catalog=catalog)
         
         paginationResult = \
             PaginationResult.fromOptionAndResult(pagination, preview.IDs, 
-                                                 self.repository.count())
+                                                 preview.totalCount)
         return MethodsView(True, pagination = paginationResult, 
                            IDs = preview.IDs, names = preview.names, 
                            dates = preview.dates, authors = preview.authors)

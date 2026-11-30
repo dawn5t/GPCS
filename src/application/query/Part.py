@@ -5,6 +5,7 @@ Created on Fri Sep 19 12:14:22 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from model.Catalog import CatalogOptions
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.file.Annotations import UnsupportedSequenceData
 from infrastructure.database.StaticResource import PartDB
@@ -294,7 +295,7 @@ class PartQuery(BaseQuery):
     """
     The service class for querying genetic parts.
     """
-    def __init__(self, config: BaseServiceConfig = None):
+    def __init__(self, config: BaseServiceConfig = None, *, repository: BasePartRepository | None = None):
         """
         Initialize a PartQuery object.
 
@@ -309,8 +310,7 @@ class PartQuery(BaseQuery):
         None.
         """
         super().__init__(config)
-        database = PartDB(self.config.staticResource)
-        self.repository = BasePartRepository(database)
+        self.repository = repository or BasePartRepository(PartDB(self.config.staticResource))
     
     def exists(self, ID: int) -> bool:
         """
@@ -319,9 +319,13 @@ class PartQuery(BaseQuery):
         return self.repository.exists(ID)
     
     def view(self, filters: list[QueryFilter] = None, 
-             pagination: PaginationOption = None) -> PartsView:
+             pagination: PaginationOption = None,
+             catalog: CatalogOptions | None = None) -> PartsView:
         """
         Overrides BaseQuery.view().
+
+        Catalog criteria and ordering apply before pagination.
+        None preserves the existing filter and ordering behavior.
         """
         if pagination is None:
             pagination = PaginationOption()
@@ -330,11 +334,11 @@ class PartQuery(BaseQuery):
             filters = self._parseFilters(filters)
         
         preview = self.repository.preview(filters, pagination.start(),
-                                          pagination.size)
+                                          pagination.size, catalog=catalog)
         
         paginationResult = \
             PaginationResult.fromOptionAndResult(pagination, preview.IDs, 
-                                                 self.repository.count())
+                                                 preview.totalCount)
         return PartsView(True, pagination = paginationResult, 
                          IDs = preview.IDs, names = preview.names,  
                          functionalities = preview.functionalities, 
@@ -344,9 +348,13 @@ class PartQuery(BaseQuery):
     
     def viewByProperty(self, propertyFilters: list[QueryFilter], 
                        basicFilters: list[QueryFilter] = None, 
-                       pagination: PaginationOption = None) -> PartsView:
+                       pagination: PaginationOption = None,
+                       catalog: CatalogOptions | None = None) -> PartsView:
         """
         Overrides BaseQuery.view().
+
+        Catalog criteria and ordering apply before pagination.
+        None preserves the existing filter and ordering behavior.
         """
         if pagination is None:
             pagination = PaginationOption()
@@ -354,22 +362,14 @@ class PartQuery(BaseQuery):
         propertyFilter = CompoundValueFilterFactory.createFromFilters(
                                         [(X.name, X.operator, X.value) 
                                          for X in propertyFilters])
-        if basicFilters is not None:
-            basicFilter = self._parseFilters(basicFilters)
-        
-        try:
-            preview = self.repository.previewByProperty(propertyFilter, 
-                                                        basicFilter, 
-                                                        pagination.start(),
-                                                        pagination.size)
-        except UnsupportedSequenceData:
-            raise
-        except:
-            return PartsView()
-        
+        basicFilter = self._parseFilters(basicFilters)
+        preview = self.repository.previewByProperty(propertyFilter, basicFilter,
+                                                     pagination.start(), pagination.size,
+                                                     catalog=catalog)
+
         paginationResult = \
             PaginationResult.fromOptionAndResult(pagination, preview.IDs, 
-                                                 self.repository.count())
+                                                 preview.totalCount)
         return PartsView(True, pagination = paginationResult, 
                          IDs = preview.IDs, names = preview.names,  
                          functionalities = preview.functionalities, 

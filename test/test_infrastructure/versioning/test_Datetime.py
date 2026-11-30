@@ -89,8 +89,7 @@ class TestDate(unittest.TestCase):
         result = str(date)
         
         self.assertIsInstance(result, str)
-        # Year should be 2024 due to timezone offset considerations
-        self.assertIn('20', result[:2])
+        self.assertEqual(result, datetime.datetime.fromtimestamp(ts).strftime('%Y-%m-%d'))
     
     def test_str_custom_format(self):
         """Test string representation with custom format."""
@@ -118,7 +117,7 @@ class TestDate(unittest.TestCase):
         date = Date.fromString(date_str)
         
         self.assertIsInstance(date, Date)
-        self.assertIsNotNone(date.timestamp)
+        self.assertEqual(date.timestamp, datetime.datetime.strptime(date_str, '%Y-%m-%d').timestamp())
         self.assertEqual(date.formatString, '%Y-%m-%d')
     
     def test_fromString_valid_date_custom_format(self):
@@ -129,6 +128,8 @@ class TestDate(unittest.TestCase):
         
         self.assertIsInstance(date, Date)
         self.assertEqual(date.formatString, custom_format)
+        self.assertEqual(date.timestamp, datetime.datetime.strptime(date_str, custom_format).timestamp())
+        self.assertEqual(str(date), date_str)
     
     def test_fromString_invalid_date_raises_exception(self):
         """Test fromString with invalid date raises DateInvalidException."""
@@ -161,6 +162,18 @@ class TestDate(unittest.TestCase):
         result = str(date)
         
         self.assertEqual(original, result)
+
+    def test_default_date_roundtrip(self):
+        day = str(Date(0))
+        localMidnight = datetime.datetime.strptime(day, '%Y-%m-%d')
+        try:
+            expectedTimestamp = localMidnight.timestamp()
+        except (OSError, OverflowError):
+            expectedTimestamp = 0
+
+        restored = Date.fromString(day)
+        self.assertEqual(str(restored), day)
+        self.assertEqual(restored.timestamp, expectedTimestamp)
     
     def test_fromString_then_equality(self):
         """Test equality after creating dates from strings."""

@@ -1,5 +1,6 @@
 """Lifecycle of one coordinated source-write batch, independent of source readers."""
 from contextlib import ExitStack
+import json
 import logging
 
 _logger = logging.getLogger("infrastructure.relationship.Index")
@@ -12,6 +13,9 @@ class MutationBatch:
         self.started = False
         self.acquired = False
         self.failed = False
+        self.changes = set()
+        self.untrackedWrite = False
+        self.previousGeneration = None
         self.blocked = False
         self.generation = index.newGeneration()
 
@@ -25,6 +29,12 @@ class MutationBatch:
             return
         self.acquire()
         self.blocked = self.index._sourceUncertain()
+        try:
+            state = json.loads(self.index.stateFile.read_text(encoding="utf-8"))
+            if state["status"] == "ready":
+                self.previousGeneration = state["generation"]
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
         # Survives process termination before/halfway through source IO.
         self.index.writeState("source-in-progress", self.generation)
         self.started = True
@@ -39,7 +49,8 @@ class MutationBatch:
                 # Unlike source failures this state may be retried automatically.
                 self.index.writeState("rebuild-failed", self.generation)
                 try:
-                    self.index._rebuildLocked()
+                    self.index._rebuildLocked(changes=None if self.untrackedWrite else self.changes,
+                                              previousGeneration=self.previousGeneration)
                 except Exception:
                     self.index.writeState("rebuild-failed", self.generation)
                     raise

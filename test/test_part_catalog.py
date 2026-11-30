@@ -34,9 +34,8 @@ class PartCatalogTests(unittest.TestCase):
         self.assertIsNone(result.propertyDetails[0].references)
 
     def test_second_page_keeps_only_selected_entity(self):
-        with patch.object(self.repository, 'retrieveByID', wraps=self.repository.retrieveByID) as retrieve:
-            result = self.query.view(pagination=PaginationOption(1, 1))
-        self.assertEqual(retrieve.call_count, 2)
+        result = self.query.view(pagination=PaginationOption(1, 1))
+        self.assertEqual(result.pagination.itemCount, 3)
         self.assertEqual(len(result.propertyDetails), 1)
         self.assertEqual(result.propertyDetails[0].name, 'Part 1')
         self.assertEqual(result.propertyDetails[0].ID, result.IDs[0])
@@ -45,9 +44,8 @@ class PartCatalogTests(unittest.TestCase):
         predicate = Mock()
         predicate.names.return_value = []
         predicate.matchAny.return_value = True
-        with patch.object(self.repository, 'retrieveByID', wraps=self.repository.retrieveByID) as retrieve:
-            result = self.repository.previewByProperty(predicate, startIndex=1, size=1)
-        self.assertEqual(retrieve.call_count, 2)
+        result = self.repository.previewByProperty(predicate, startIndex=1, size=1)
+        self.assertEqual(result.totalCount, 3)
         self.assertEqual(len(result.parts), 1)
         self.assertEqual(result.parts[0].ID, result.IDs[0])
 

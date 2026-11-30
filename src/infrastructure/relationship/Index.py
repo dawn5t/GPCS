@@ -4,13 +4,16 @@ All repository writes and explicit rebuilds share a per-dataset SQLite lock.
 A durable dirty generation is published BEFORE touching source files. Readers
 never scan source folders or build an index, and fail closed while dirty/busy.
 """
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
+from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
 import json
+import logging
 import threading
 import os
 from pathlib import Path
 import sqlite3
+from time import monotonic
 import uuid
 from .Mutation import MutationBatch
 
@@ -28,9 +31,15 @@ class RelationshipInvalidQuery(ValueError):
 
 
 _batches = threading.local()
+_logger = logging.getLogger(__name__)
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+# Bound the extra field scan on an empty search while the read lock is held.
+FIELD_SCAN_MAX_PROJECTIONS = 1024
+FIELD_SCAN_MAX_TOTAL_BYTES = 64 * 1024 * 1024
+FIELD_SCAN_MAX_PROJECTION_BYTES = 4 * 1024 * 1024
+FIELD_SCAN_MAX_SECONDS = 1.25
 KINDS = {
     "part": {"direct-records": "directRecords",
              "structural-contexts": "structuralContexts",
@@ -51,8 +60,69 @@ def identityOrder(value: object) -> tuple:
         return (1, 0, text)
 
 
+class ExperimentProjectionReader:
+    """Read experiment projections on the connection owned by the active snapshot."""
+
+    def __init__(self, connection: sqlite3.Connection, candidates: sqlite3.Cursor):
+        self._connection = connection
+        self._candidates = candidates
+
+    def __iter__(self) -> Iterator[dict[str, object]]:
+        return (json.loads(row[0]) for row in self._candidates)
+
+    def scanFields(self, visit: Callable[[dict[str, object]], bool]) -> bool:
+        """Check bounded projections and report whether the dataset was exhausted."""
+        started = monotonic()
+        deadline = started + FIELD_SCAN_MAX_SECONDS
+        sizeQuery = "SELECT ID, length(CAST(payload AS BLOB)) FROM experiments"
+        afterID = None
+        projectionsRead = 0
+        bytesRead = 0
+        reason = "time-limit"
+        with closing(self._connection.cursor()) as rows:
+            while monotonic() < deadline:
+                # Seek one marker at a time so completion at a limit requires no extra body.
+                if afterID is None:
+                    marker = rows.execute(sizeQuery + " ORDER BY ID LIMIT 1").fetchone()
+                else:
+                    marker = rows.execute(sizeQuery + " WHERE ID > ? ORDER BY ID LIMIT 1", (afterID,)).fetchone()
+                if monotonic() >= deadline:
+                    break
+                if marker is None:
+                    reason = "complete"
+                    break
+                if projectionsRead >= FIELD_SCAN_MAX_PROJECTIONS:
+                    reason = "row-limit"
+                    break
+                afterID, size = marker
+                if size > FIELD_SCAN_MAX_PROJECTION_BYTES:
+                    reason = "projection-bytes-limit"
+                    break
+                if bytesRead + size > FIELD_SCAN_MAX_TOTAL_BYTES:
+                    reason = "total-bytes-limit"
+                    break
+
+                (payload,) = rows.execute("SELECT payload FROM experiments WHERE ID=?", (afterID,)).fetchone()
+                projectionsRead += 1
+                bytesRead += size
+                if monotonic() >= deadline:
+                    break
+                projection = json.loads(payload)
+                if monotonic() >= deadline:
+                    break
+                if visit(projection):
+                    reason = "found"
+                    break
+        finished = monotonic()
+        _logger.debug(
+            "Experiment condition field scan: reason=%s rows=%d bytes=%d seconds=%.6f tailSeconds=%.6f",
+            reason, projectionsRead, bytesRead, finished - started, max(0.0, finished - deadline))
+        return reason == "complete"
+
+
 class RelationshipIndex:
-    def __init__(self, config, scanner=None):
+    def __init__(self, config, scanner=None, publishStrength=None):
+        self.publishStrength = publishStrength
         self.scanner = scanner
         self.root = Path(config.staticPath).resolve()
         self.directory = self.root / ".relationships"
@@ -154,12 +224,14 @@ class RelationshipIndex:
             del batches[key]
 
     @contextmanager
-    def mutation(self):
+    def mutation(self, *, trackChanges=False):
         with self.batch():
             batch = _batches.active[os.path.normcase(str(self.root))]
             batch.begin()
+            if not trackChanges:
+                batch.untrackedWrite = True
             try:
-                yield
+                yield batch
             except BaseException:
                 batch.failed = True
                 raise
@@ -216,6 +288,56 @@ class RelationshipIndex:
                 if connection is not None:
                     connection.close()
 
+    @contextmanager
+    def generationSnapshot(self) -> Iterator[str]:
+        """Hold one ready dataset generation while synchronously reading source data."""
+        with self._readySnapshot() as (generation, _):
+            yield generation
+
+    @contextmanager
+    def _readySnapshot(self) -> Iterator[tuple[str, sqlite3.Connection]]:
+        with self.coordinate():
+            connection = None
+            try:
+                state = json.loads(self.stateFile.read_text(encoding="utf-8"))
+                source = os.path.normcase(str(self.root))
+                if (state["status"] != "ready" or state["schema"] != SCHEMA_VERSION
+                        or state["source"] != source):
+                    raise RelationshipIndexUnavailable("Dataset requires an explicit index rebuild.")
+                connection = sqlite3.connect(self.filename.as_uri() + "?mode=ro", uri=True)
+                with closing(connection.execute("SELECT name, value FROM metadata")) as rows:
+                    metadata = dict(rows)
+                if (metadata.get("generation") != state["generation"]
+                        or metadata.get("source") != source
+                        or metadata.get("schema") != str(SCHEMA_VERSION)):
+                    raise RelationshipIndexUnavailable("Dataset generation does not match.")
+                yield state["generation"], connection
+            except (OSError, sqlite3.Error, KeyError, TypeError, json.JSONDecodeError) as error:
+                raise RelationshipIndexUnavailable("Dataset index is missing or corrupt; rebuild explicitly.") from error
+            finally:
+                if connection is not None:
+                    connection.close()
+
+    @contextmanager
+    def experimentSnapshot(self, hosts: list[str] | None = None) -> Iterator[tuple[str, ExperimentProjectionReader]]:
+        """
+        Hold a ready dataset generation and its experimental query projection.
+        The caller must use the projection reader inside this scope.
+        """
+        with self._readySnapshot() as (generation, connection):
+            try:
+                if hosts:
+                    placeholders = ','.join('?' for host in hosts)
+                    rows = connection.execute(
+                        "SELECT payload FROM experiments WHERE EXISTS (SELECT 1 FROM json_each(hosts) "
+                        f"WHERE value IN ({placeholders})) ORDER BY ID", hosts)
+                else:
+                    rows = connection.execute("SELECT payload FROM experiments ORDER BY ID")
+                with closing(rows):
+                    yield generation, ExperimentProjectionReader(connection, rows)
+            except (OSError, sqlite3.Error, KeyError, TypeError, json.JSONDecodeError) as error:
+                raise RelationshipIndexUnavailable("Experiment search index is missing or corrupt; rebuild explicitly.") from error
+
     def rebuild(self) -> dict:
         """Publish one complete generation atomically; failure leaves it dirty."""
         if self.scanner is None:
@@ -238,7 +360,7 @@ class RelationshipIndex:
                 or state.get("source") != os.path.normcase(str(self.root))
                 or state.get("schema") != SCHEMA_VERSION)
 
-    def _rebuildLocked(self, failureStatus="rebuild-failed") -> dict:
+    def _rebuildLocked(self, failureStatus="rebuild-failed", *, changes=None, previousGeneration=None) -> dict:
         """Caller owns coordination; publishing never reacquires the lock."""
         generation = self.newGeneration()
         self.writeState(failureStatus, generation)
@@ -248,6 +370,7 @@ class RelationshipIndex:
             connection = sqlite3.connect(temporary)
             connection.executescript("""
                 CREATE TABLE metadata(name TEXT PRIMARY KEY, value TEXT NOT NULL);
+                CREATE TABLE experiments(ID INTEGER PRIMARY KEY, hosts TEXT NOT NULL, payload TEXT NOT NULL);
                 CREATE TABLE entities(entityType TEXT, entityID TEXT,
                     counts TEXT NOT NULL, partial INTEGER NOT NULL,
                     PRIMARY KEY(entityType, entityID));
@@ -258,16 +381,24 @@ class RelationshipIndex:
             connection.executemany("INSERT INTO metadata VALUES (?,?)", [
                 ("generation", generation), ("schema", str(SCHEMA_VERSION)),
                 ("source", os.path.normcase(str(self.root)))])
-            entityCount, recordCount = self._populate(connection)
+            entityCount, recordCount, experimentParts = self._populate(connection)
             connection.commit()
             if connection.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                 raise RelationshipIndexUnavailable("Built index failed integrity check.")
+            strengthStatus = {}
+            if self.publishStrength is not None:
+                try:
+                    self.publishStrength(self.directory, connection, generation, previousGeneration, changes, experimentParts)
+                except Exception:
+                    # A stale sidecar fails its own generation check. The relationship service stays available.
+                    _logger.exception("Strength defaults publication failed for %s", self.root)
+                    strengthStatus["strengthDefaults"] = "unavailable"
             connection.close()
             connection = None
             os.replace(temporary, self.filename)
             self.writeState("ready", generation)
             return {"indexVersion": generation, "entities": entityCount,
-                    "records": recordCount, "status": "ready"}
+                    "records": recordCount, "status": "ready", **strengthStatus}
         except Exception as error:
             if isinstance(error, RelationshipIndexUnavailable):
                 raise
@@ -278,8 +409,23 @@ class RelationshipIndex:
                 connection.close()
             temporary.unlink(missing_ok=True)
 
-    def _populate(self, connection: sqlite3.Connection) -> tuple[int, int]:
+    def _populate(self, connection: sqlite3.Connection) -> tuple[int, int, dict[int, set[int]]]:
+        experimentParts = {}
+
         def publish(entityType, entityID, groups):
+            if entityType == 'association-summary-status':
+                connection.executemany('INSERT INTO metadata VALUES (?,?)', groups.items())
+                return
+            if entityType == "experiment":
+                hosts = sorted({record['host'].strip().casefold() for record in groups['records']
+                                if record['host']})
+                connection.execute("INSERT INTO experiments VALUES (?,?,?)", (
+                    int(entityID), json.dumps(hosts, ensure_ascii=False),
+                    json.dumps(groups, ensure_ascii=False, allow_nan=False)))
+                return
+            if entityType == "part" and self.publishStrength is not None:
+                for row in groups["direct-records"]:
+                    experimentParts.setdefault(int(row["experimentID"]), set()).add(int(entityID))
             counts = {}
             partial = False
             for kind, rows in groups.items():
@@ -292,4 +438,5 @@ class RelationshipIndex:
             connection.execute("INSERT INTO entities VALUES (?,?,?,?)",
                                (entityType, entityID, json.dumps(counts), int(partial)))
 
-        return self.scanner(self.root, publish)
+        entities, records = self.scanner(self.root, publish)
+        return entities, records, experimentParts

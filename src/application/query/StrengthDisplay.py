@@ -52,24 +52,27 @@ class StrengthDisplayPreferences:
     # Read one extra byte to distinguish a valid 1 MiB file from an oversized one.
     MAX_CONFIG_BYTES = 1024 * 1024
 
-    def __init__(self, staticPath: str):
-        self._config, self._status = self._readConfig(staticPath)
+    def __init__(self, staticPath: str, *, versioned: bool = False):
+        self._config, self._status, self.version = self._readConfig(staticPath, versioned)
 
-    def _readConfig(self, staticPath: str):
+    def _readConfig(self, staticPath: str, versioned: bool):
+        version = 'invalid' if versioned else None
         try:
             with (Path(staticPath) / 'strength-display.json').open('rb') as stream:
                 payload = stream.read(self.MAX_CONFIG_BYTES + 1)
             if len(payload) > self.MAX_CONFIG_BYTES:
-                return None, 'invalid'
+                return None, 'invalid', version
+            if versioned:
+                version = hashlib.sha256(payload).hexdigest()
             config = json.loads(payload.decode('utf-8'), object_pairs_hook=_unique_object,
                                 parse_constant=_reject_constant)
             self._validateConfig(config)
         except FileNotFoundError:
-            return None, 'unconfigured'
+            return None, 'unconfigured', 'unconfigured' if versioned else None
         except (OSError, UnicodeError, ValueError, TypeError, RecursionError):
-            return None, 'invalid'
+            return None, 'invalid', version
 
-        return config, None
+        return config, None, version
 
     def _validateConfig(self, config):
         self._checkKeys(config, ('version', 'rules'))

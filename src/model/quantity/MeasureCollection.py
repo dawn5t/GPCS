@@ -100,8 +100,12 @@ class MeasureList:
         MeasureList
             A MeasureList object constructed from the given JSON string.
         """
-        return ClassType([BaseMeasure.fromDict(X) 
-                          for X in json.loads(classData)])
+        return ClassType(ClassType.readSourceMeasures(classData))
+
+    @staticmethod
+    def readSourceMeasures(classData: str) -> list[BaseMeasure]:
+        """Read physical entries before MeasureList deduplicates their contents."""
+        return [BaseMeasure.fromDict(value) for value in json.loads(classData)]
     
     def toJSON(self) -> dict:
         """

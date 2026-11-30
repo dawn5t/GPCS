@@ -82,6 +82,7 @@ class MarkdownFile:
         content = ''
         subsections = []
         while True:
+            lineStart = file.tell()
             line = file.readline()
             if len(line) == 0:
                 break
@@ -110,11 +111,11 @@ class MarkdownFile:
                     subsections = []
                 elif level > currentLevel:
                     # Beginning of a subsection
-                    file.seek(file.tell() - len(line))
+                    file.seek(lineStart)
                     subsections += MarkdownFile.parseSubsections(file, level)
                 else:
                     # End of the section
-                    file.seek(file.tell() - len(line))
+                    file.seek(lineStart)
                     break
         
         # Save the previous section if it is not empty

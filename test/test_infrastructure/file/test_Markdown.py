@@ -7,6 +7,8 @@ Created on Sun Mar 29 18:34:00 2026
 """
 
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from infrastructure.file.Markdown import MarkdownFile
 
 
@@ -90,6 +92,28 @@ class TestMarkdownFile(unittest.TestCase):
         # Step 2 has "Operation 2. Some details."
         step2 = step2_sections[0]
         self.assertIn('Operation 2', step2.content)
+
+    def test_parseSections_with_explicit_line_endings(self):
+        text = (
+            '# Step A\nFirst body\n'
+            '## Detail one\nFirst detail\n'
+            '## Detail two\nSecond detail\n'
+            '# Step B\nSecond body'
+        )
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / 'nested.md'
+            for ending in ('\n', '\r\n'):
+                with self.subTest(ending=repr(ending)):
+                    path.write_bytes(text.replace('\n', ending).encode('ascii'))
+                    sections = MarkdownFile(str(path)).parseSections()
+                    self.assertEqual(
+                        [(section.title, section.content) for section in sections],
+                        [('Step A', 'First body\n'), ('Step B', 'Second body')])
+                    self.assertEqual(
+                        [(sub.title, sub.content) for sub in sections[0].subsections],
+                        [('Detail one', 'First detail\n'),
+                         ('Detail two', 'Second detail\n')])
+                    self.assertEqual(sections[1].subsections, [])
     
     def test_parseSections_substep_content(self):
         """Test extraction of content from subsections."""

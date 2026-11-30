@@ -5,6 +5,8 @@ Created on Fri Sep 19 19:41:37 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from dataclasses import dataclass
+from model.Catalog import CatalogOptions
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ContextDB
 from model.context.ContextRepository import BaseContextRepository
@@ -13,6 +15,12 @@ from .Filter import QueryFilter
 from .Pagination import PaginationOption, PaginationResult
 from .Query import BaseQuery
 from .Result import BaseQueryResult, Reference
+
+
+@dataclass
+class ContextFacets:
+    hosts: list[str]
+    types: list[str]
 
 
 class ContextsView(BaseQueryResult):
@@ -155,7 +163,7 @@ class ContextQuery(BaseQuery):
     """
     The service class for querying genetic contexts.
     """
-    def __init__(self, config: BaseServiceConfig = None):
+    def __init__(self, config: BaseServiceConfig = None, *, repository: BaseContextRepository | None = None):
         """
         Initialize a ContextQuery object.
 
@@ -170,8 +178,7 @@ class ContextQuery(BaseQuery):
         None.
         """
         super().__init__(config)
-        database = ContextDB(self.config.staticResource)
-        self.repository = BaseContextRepository(database)
+        self.repository = repository or BaseContextRepository(ContextDB(self.config.staticResource))
     
     def exists(self, ID: int) -> bool:
         """
@@ -199,9 +206,13 @@ class ContextQuery(BaseQuery):
                         self._resolveReferences(unit.references))
     
     def view(self, filters: list[QueryFilter] = None, 
-             pagination: PaginationOption = None) -> ContextsView:
+             pagination: PaginationOption = None,
+             catalog: CatalogOptions | None = None) -> ContextsView:
         """
         Overrides BaseQuery.view().
+
+        Catalog criteria and ordering apply before pagination.
+        None preserves the existing filter and ordering behavior.
         """
         if pagination is None:
             pagination = PaginationOption()
@@ -210,7 +221,7 @@ class ContextQuery(BaseQuery):
             filters = self._parseFilters(filters)
             
         preview = self.repository.preview(filters, pagination.start(),
-                                          pagination.size)
+                                          pagination.size, catalog=catalog)
         
         totalCount = preview.totalCount
         paginationResult = PaginationResult(
@@ -220,6 +231,10 @@ class ContextQuery(BaseQuery):
         return ContextsView(True, pagination = paginationResult, 
                             IDs = preview.IDs, names = preview.names,  
                             types = preview.types, hosts = preview.hosts)
+
+    def facets(self) -> ContextFacets:
+        hosts, types = self.repository.facetValues()
+        return ContextFacets(hosts, types)
 
     def viewDetail(self, ID: int) -> ContextView:
         """

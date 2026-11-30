@@ -12,7 +12,7 @@ class MethodsPreview:
     methods.
     """
     def __init__(self, IDs: list[int], names: list[str], dates: list[str], 
-                 authors: list[str]):
+                 authors: list[str], totalCount: int = 0):
         """
         Initialize a MethodsPreview object.
 
@@ -41,3 +41,4 @@ class MethodsPreview:
         self.names = names
         self.dates = dates
         self.authors = authors
+        self.totalCount = totalCount

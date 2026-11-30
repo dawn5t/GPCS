@@ -5,10 +5,21 @@ Created on Fri Sep 19 19:31:44 2025
 @author: Tz Wang <wangtianze23@mails.ucas.ac.cn>
 """
 
+from dataclasses import dataclass
+
+from model.Catalog import CatalogOptions
 from infrastructure.config.Service import BaseServiceConfig
-from infrastructure.database.StaticResource import ExperimentDB
+from infrastructure.database.StaticResource import ExperimentDB, ContextDB
+from model.context.ContextRepository import BaseContextRepository
+from model.experiment.Experiment import BaseExperiment
+from model.experiment.Measurement import BaseMeasurement
 from infrastructure.filter.ValueFilterFactory import CompoundValueFilterFactory
 from model.experiment.ExperimentRepository import BaseExperimentRepository
+from .ExperimentSearch import ExperimentCondition, ExperimentSearchPage, ExperimentSearchItem, searchExperiments
+from infrastructure.relationship.Index import RelationshipIndex, RelationshipIndexUnavailable
+from infrastructure.relationship.Index import RelationshipNotFound
+from infrastructure.relationship.Association import experimentSummariesSnapshot
+from infrastructure.database.ExperimentMetadata import readSourceName
 from .Filter import QueryFilter
 from .Pagination import PaginationOption, PaginationResult
 from .Query import BaseQuery
@@ -178,11 +189,24 @@ class ExperimentView(BaseQueryResult):
         self.records = records
         self.references = references
 
+@dataclass
+class ExperimentSummary:
+    ID: int
+    name: str
+    recordCount: int
+
+
+@dataclass
+class ExperimentSummaries:
+    generation: str
+    items: list[ExperimentSummary]
+
+
 class ExperimentQuery(BaseQuery):
     """
     The service class for querying experimental datasets.
     """
-    def __init__(self, config: BaseServiceConfig = None):
+    def __init__(self, config: BaseServiceConfig = None, *, repository: BaseExperimentRepository | None = None):
         """
         Initialize an ExperimentQuery object.
 
@@ -197,9 +221,81 @@ class ExperimentQuery(BaseQuery):
         None.
         """
         super().__init__(config)
-        database = ExperimentDB(self.config.staticResource)
-        self.repository = BaseExperimentRepository(database)
+        self.repository = repository or BaseExperimentRepository(ExperimentDB(self.config.staticResource))
+
+    def summaries(self, IDs: list[int]) -> ExperimentSummaries:
+        """Check current source accessibility without loading experiment records."""
+        if not isinstance(IDs, list) or not 1 <= len(IDs) <= 50 or any(type(ID) is not int or ID <= 0 for ID in IDs):
+            raise ValueError('Expected 1 through 50 positive experiment IDs.')
+        identities = sorted(set(IDs))
+        index = RelationshipIndex(self.config.staticResource)
+        with experimentSummariesSnapshot(index, identities) as (generation, indexedRows):
+            try:
+                indexed = {row.ID: row for row in indexedRows}
+                metadata = self.repository.database.metadataEntries()
+                items = []
+                for ID in identities:
+                    if ID not in indexed:
+                        raise RelationshipNotFound(f'Experiment {ID} was not found.')
+                    sourceName = readSourceName(self.repository.database.dataDirectory(ID))
+                    if sourceName is None:
+                        raise RelationshipIndexUnavailable('Experiment source no longer exists.')
+                    entry = metadata.get(ID)
+                    if entry is None or sourceName != indexed[ID].name or entry.get('name') != sourceName:
+                        raise RelationshipIndexUnavailable('Experiment source metadata changed.')
+                    count = entry.get('recordCount')
+                    if type(count) is not int or count < 0 or count != indexed[ID].recordCount:
+                        raise RelationshipIndexUnavailable('Experiment record count requires an index rebuild.')
+                    items.append(ExperimentSummary(ID, sourceName, count))
+                return ExperimentSummaries(generation, items)
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                raise RelationshipIndexUnavailable('Experiment summaries are unavailable; rebuild explicitly.') from error
     
+    def search(self, hosts: list[str] | None = None,
+               conditions: list[ExperimentCondition] | None = None,
+               pageSize: int = 20, cursor: str | None = None, *,
+               checkConditionFields: bool = False) -> ExperimentSearchPage:
+        """Search one authorized dataset with same-record evidence and stable pagination."""
+        contexts = BaseContextRepository(ContextDB(self.config.staticResource))
+
+        def verify(item: ExperimentSearchItem) -> None:
+            if not self.repository.exists(item.experimentId):
+                raise RelationshipIndexUnavailable("Experiment source changed; rebuild the index.")
+            source = self.repository.retrieveByID(item.experimentId)
+            if source.name != item.name or source.methodID != item.methodId:
+                raise RelationshipIndexUnavailable("Experiment metadata changed; rebuild the index.")
+            records = {record.ID: record for record in source.records}
+            for recordID in item.recordIds:
+                if sum(record.ID == recordID for record in source.records) != 1:
+                    raise RelationshipIndexUnavailable("Experiment record changed; rebuild the index.")
+            for recordID in item.recordIds:
+                record = records[recordID]
+                actualContext = record.gene.contextID if record.gene else None
+                if actualContext is not None and not contexts.exists(actualContext):
+                    actualContext = None
+                if ([] if actualContext is None else [actualContext]) != item.contextIds:
+                    raise RelationshipIndexUnavailable("Experiment context changed; rebuild the index.")
+            for evidence in item.conditions:
+                record = records.get(evidence.recordId)
+                if evidence.scope == 'experiment' and record is not None:
+                    if any(value.name.casefold() == evidence.name.casefold() for value in record.environment):
+                        raise RelationshipIndexUnavailable("Experiment effective condition changed; rebuild the index.")
+                if evidence.scope == 'context':
+                    contextID = record.gene.contextID if record and record.gene else None
+                    if contextID not in item.contextIds or not contexts.exists(contextID):
+                        raise RelationshipIndexUnavailable("Experiment context changed; rebuild the index.")
+                    if contexts.retrieveByID(contextID).host != evidence.value:
+                        raise RelationshipIndexUnavailable("Experiment host changed; rebuild the index.")
+                else:
+                    environment = source.globalEnvironment if evidence.scope == 'experiment' else record.environment
+                    if not any(value.name == evidence.name and value.value.value == evidence.value
+                               and str(value.unit) == evidence.unit for value in environment):
+                        raise RelationshipIndexUnavailable("Experiment condition changed; rebuild the index.")
+
+        return searchExperiments(RelationshipIndex(self.config.staticResource),
+                                 hosts or [], conditions or [], pageSize, cursor, verify,
+                                 checkConditionFields=checkConditionFields)
+
     def exists(self, ID: int) -> bool:
         """
         Overrides BaseQuery.exists().
@@ -207,9 +303,13 @@ class ExperimentQuery(BaseQuery):
         return self.repository.exists(ID)
     
     def view(self, filters: list[QueryFilter] = None, 
-             pagination: PaginationOption = None) -> ExperimentsView:
+             pagination: PaginationOption = None,
+             catalog: CatalogOptions | None = None) -> ExperimentsView:
         """
         Overrides BaseQuery.view().
+
+        Catalog criteria and ordering apply before pagination.
+        None preserves the existing filter and ordering behavior.
         """
         if pagination is None:
             pagination = PaginationOption()
@@ -218,7 +318,7 @@ class ExperimentQuery(BaseQuery):
             filters = self._parseFilters(filters)
         
         preview = self.repository.preview(filters, pagination.start(),
-                                          pagination.size)
+                                          pagination.size, catalog=catalog)
         
         totalCount = preview.totalCount
         paginationResult = PaginationResult(
@@ -233,7 +333,8 @@ class ExperimentQuery(BaseQuery):
     
     def viewByEnvironment(self, environmentFilters: list[QueryFilter], 
                           basicFilters: list[QueryFilter] = None, 
-                          pagination: PaginationOption = None) \
+                          pagination: PaginationOption = None,
+                          catalog: CatalogOptions | None = None) \
                          -> ExperimentsView:
         """
         View the experimental datasets with specified conditions.
@@ -252,6 +353,10 @@ class ExperimentQuery(BaseQuery):
             or None if the default pagination shall be use.
             The default is None.
         
+        catalog : CatalogOptions or None, optional
+            Additional criteria and ordering applied before pagination.
+            None preserves the existing filter and ordering behavior.
+
         Returns
         -------
         BaseQueryResult
@@ -264,20 +369,12 @@ class ExperimentQuery(BaseQuery):
             CompoundValueFilterFactory.createFromFilters(
                                         [(X.name, X.operator, X.value) 
                                          for X in environmentFilters])
-        if basicFilters is not None:
-            basicFilter = self._parseFilters(basicFilters)
-        
-        try:
-            preview = self.repository.previewByEnvironment(environmentFilter, 
-                                                           basicFilter, 
-                                                           pagination.start(),
-                                                           pagination.size)
-        except:
-            return ExperimentsView()
-        
-        paginationResult = \
-            PaginationResult.fromOptionAndResult(pagination, preview.IDs, 
-                                                 self.repository.count())
+        basicFilter = self._parseFilters(basicFilters)
+        preview = self.repository.previewByEnvironment(
+            environmentFilter, basicFilter, pagination.start(), pagination.size,
+            catalog=catalog)
+        paginationResult = PaginationResult.fromOptionAndResult(
+            pagination, preview.IDs, preview.totalCount)
         return ExperimentsView(True, pagination = paginationResult, 
                                IDs = preview.IDs, names = preview.names, 
                                dates = preview.dates, 
@@ -294,7 +391,12 @@ class ExperimentQuery(BaseQuery):
             return result
         
         experiment = self.repository.retrieveByID(ID)
-        result.ID = ID
+        return self.projectDetail(experiment, experiment.getRecords())
+
+    def projectDetail(self, experiment: BaseExperiment, measurements: list[BaseMeasurement]) -> ExperimentView:
+        """Project the experiment metadata and the caller's selected source measurements."""
+        result = ExperimentView()
+        result.ID = experiment.ID
         result.name = experiment.name
         result.date = str(experiment.date)
         result.author = experiment.author
@@ -308,7 +410,7 @@ class ExperimentQuery(BaseQuery):
                                                else sorted(X.gene.partIDs),
                                      environment = [Measure.fromModel(Y) 
                                                     for Y in X.environment]) 
-                          for X in experiment.getRecords()]
+                          for X in measurements]
         result.methodID = experiment.methodID
         result.references = self._resolveReferences(experiment.references)
         
