@@ -139,6 +139,10 @@ def _checkFields(experiments: ExperimentProjectionReader, conditions: list[Exper
         return [ExperimentConditionFieldCheck(name, 'present') for name in names]
 
     pending = set(names.values())
+    indexed = experiments.presentConditionFields(pending)
+    if indexed is not None:
+        return [ExperimentConditionFieldCheck(name, 'present' if key in indexed else 'absent')
+                for name, key in names.items()]
 
     def visit(projection: dict[str, object]) -> bool:
         records = projection['records']

@@ -70,6 +70,25 @@ class ExperimentProjectionReader:
     def __iter__(self) -> Iterator[dict[str, object]]:
         return (json.loads(row[0]) for row in self._candidates)
 
+    def presentConditionFields(self, keys: set[str]) -> set[str] | None:
+        """Look up normalized condition field names from the indexed table when available."""
+        marker = self._connection.execute(
+            "SELECT value FROM metadata WHERE name = ?", ("condition_fields_indexed",)
+        ).fetchone()
+        if marker is None:
+            return None
+        if marker[0] != "1":
+            raise RelationshipIndexUnavailable("Condition field index metadata is invalid.")
+        if not keys:
+            return set()
+        ordered = sorted(keys)
+        placeholders = ",".join("?" for _ in ordered)
+        rows = self._connection.execute(
+            f"SELECT field FROM condition_fields WHERE field IN ({placeholders})",
+            ordered,
+        ).fetchall()
+        return {row[0] for row in rows}
+
     def scanFields(self, visit: Callable[[dict[str, object]], bool]) -> bool:
         """Check bounded projections and report whether the dataset was exhausted."""
         started = monotonic()
@@ -371,6 +390,7 @@ class RelationshipIndex:
             connection.executescript("""
                 CREATE TABLE metadata(name TEXT PRIMARY KEY, value TEXT NOT NULL);
                 CREATE TABLE experiments(ID INTEGER PRIMARY KEY, hosts TEXT NOT NULL, payload TEXT NOT NULL);
+                CREATE TABLE condition_fields(field TEXT PRIMARY KEY);
                 CREATE TABLE entities(entityType TEXT, entityID TEXT,
                     counts TEXT NOT NULL, partial INTEGER NOT NULL,
                     PRIMARY KEY(entityType, entityID));
@@ -380,7 +400,8 @@ class RelationshipIndex:
             """)
             connection.executemany("INSERT INTO metadata VALUES (?,?)", [
                 ("generation", generation), ("schema", str(SCHEMA_VERSION)),
-                ("source", os.path.normcase(str(self.root)))])
+                ("source", os.path.normcase(str(self.root))),
+                ("condition_fields_indexed", "1")])
             entityCount, recordCount, experimentParts = self._populate(connection)
             connection.commit()
             if connection.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
@@ -422,6 +443,18 @@ class RelationshipIndex:
                 connection.execute("INSERT INTO experiments VALUES (?,?,?)", (
                     int(entityID), json.dumps(hosts, ensure_ascii=False),
                     json.dumps(groups, ensure_ascii=False, allow_nan=False)))
+                conditionFields = set()
+                for environment in (groups['environment'], *(record['environment'] for record in groups['records'])):
+                    for measure in environment:
+                        name = measure['name']
+                        if not isinstance(name, str):
+                            raise TypeError("Invalid condition name in experiment projection.")
+                        conditionFields.add(name.casefold())
+                if conditionFields:
+                    connection.executemany(
+                        "INSERT OR IGNORE INTO condition_fields VALUES (?)",
+                        [(field,) for field in sorted(conditionFields)],
+                    )
                 return
             if entityType == "part" and self.publishStrength is not None:
                 for row in groups["direct-records"]:

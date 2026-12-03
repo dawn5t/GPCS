@@ -72,6 +72,11 @@ class ExperimentSearchPagingTests(unittest.TestCase):
         with closing(sqlite3.connect(self.projectionPath)) as connection, connection:
             connection.execute('UPDATE experiments SET payload=? WHERE ID=?', ('{', experimentID))
 
+    def dropConditionFieldIndex(self):
+        with closing(sqlite3.connect(self.projectionPath)) as connection, connection:
+            connection.execute("DELETE FROM metadata WHERE name = 'condition_fields_indexed'")
+            connection.execute('DROP TABLE IF EXISTS condition_fields')
+
     def projectionBody(self, experimentID):
         with closing(sqlite3.connect(self.projectionPath)) as connection:
             return connection.execute('SELECT payload FROM experiments WHERE ID=?', (experimentID,)).fetchone()[0]
@@ -131,11 +136,64 @@ class ExperimentSearchPagingTests(unittest.TestCase):
         self.assertEqual([(check.field, check.state) for check in page.conditionFieldChecks],
                          [('custombatch', 'present'), ('GlobalOnly', 'present'), ('Unregistered', 'absent')])
 
+    def test_indexed_condition_fields_resolve_without_scanning_experiment_payloads(self):
+        self.add(1)
+        self.add(2, host=2)
+        self.corruptProjection(2)
+        with (patch.object(relationshipIndex, 'FIELD_SCAN_MAX_PROJECTIONS', 0),
+              patch.object(relationshipIndex, 'FIELD_SCAN_MAX_SECONDS', 0.0)):
+            self.assertEqual(
+                self.checkForMissingHost(('Medium', 'MEDIUM', 'Unregistered')),
+                [('Medium', 'present'), ('MEDIUM', 'present'), ('Unregistered', 'absent')],
+            )
+
+    def test_indexed_condition_fields_refresh_after_deposit_discard_and_rebuild(self):
+        self.add(1)
+        unique = BaseExperiment(
+            2, name='Unique field', date=Date.fromString('2026-01-01'),
+            globalEnvironment=BaseEnvironment({BaseMeasure('UniqueMarker', 'on')}),
+        )
+        unique.addRecord(BaseMeasurement(
+            'u1', BaseMeasure('signal', 1), gene=BaseGene(2, set()),
+            environment=BaseEnvironment({BaseMeasure('RecordOnlyTag', 'r1')}),
+        ))
+        self.query.repository.deposit(unique)
+        self.assertEqual(
+            self.checkForMissingHost(('uniquemarker', 'RecordOnlyTag', 'Missing')),
+            [('uniquemarker', 'present'), ('RecordOnlyTag', 'present'), ('Missing', 'absent')],
+        )
+        self.query.repository.discard(2)
+        self.assertEqual(
+            self.checkForMissingHost(('uniquemarker', 'RecordOnlyTag', 'Medium')),
+            [('uniquemarker', 'absent'), ('RecordOnlyTag', 'absent'), ('Medium', 'present')],
+        )
+        createRelationshipIndex(self.config.staticResource).rebuild()
+        self.assertEqual(
+            self.checkForMissingHost(('uniquemarker', 'Medium')),
+            [('uniquemarker', 'absent'), ('Medium', 'present')],
+        )
+
+    def test_corrupt_condition_field_index_reports_unavailable_and_releases_writer(self):
+        self.add(1)
+        with closing(sqlite3.connect(self.projectionPath)) as connection, connection:
+            connection.execute('DROP TABLE condition_fields')
+        with self.assertRaises(RelationshipIndexUnavailable):
+            self.checkForMissingHost()
+        self.publishFromAnotherProcess()
+
+        with closing(sqlite3.connect(self.projectionPath)) as connection, connection:
+            connection.execute("UPDATE metadata SET value = 'invalid' WHERE name = 'condition_fields_indexed'")
+        with self.assertRaises(RelationshipIndexUnavailable):
+            self.checkForMissingHost()
+        self.publishFromAnotherProcess()
+
     def test_field_check_row_budget_distinguishes_exhaustion_and_another_projection(self):
         self.add(1)
+        self.dropConditionFieldIndex()
         with patch.object(relationshipIndex, 'FIELD_SCAN_MAX_PROJECTIONS', 1):
             self.assertEqual(self.checkForMissingHost(), [('Medium', 'present'), ('Missing', 'absent')])
             self.add(2)
+            self.dropConditionFieldIndex()
             self.assertEqual(self.checkForMissingHost(), [('Medium', 'present'), ('Missing', 'unverified')])
         self.publishFromAnotherProcess()
 
@@ -146,6 +204,7 @@ class ExperimentSearchPagingTests(unittest.TestCase):
             globalEnvironment=BaseEnvironment({BaseMeasure('Later', 'value')}),
         )
         self.query.repository.deposit(other)
+        self.dropConditionFieldIndex()
         firstSize = len(self.projectionBody(1).encode('utf-8'))
         secondBody = self.projectionBody(2)
         secondSize = len(secondBody.encode('utf-8'))
@@ -168,6 +227,7 @@ class ExperimentSearchPagingTests(unittest.TestCase):
             2, name='Later experiment', date=Date.fromString('2026-01-01'),
             globalEnvironment=BaseEnvironment({BaseMeasure('Later', 'value')}),
         ))
+        self.dropConditionFieldIndex()
         now = 0.0
         decode = json.loads
 
@@ -187,6 +247,7 @@ class ExperimentSearchPagingTests(unittest.TestCase):
         self.add(1)
         self.add(2, host=2)
         before = self.query.search().generation
+        self.dropConditionFieldIndex()
         self.corruptProjection(2)
 
         self.assertEqual(self.checkForMissingHost(('MEDIUM',)), [('MEDIUM', 'present')])
@@ -196,6 +257,7 @@ class ExperimentSearchPagingTests(unittest.TestCase):
     def test_corrupt_field_scan_reports_unavailable_and_releases_writer(self):
         self.add(1)
         self.add(2, host=2)
+        self.dropConditionFieldIndex()
         self.corruptProjection(2)
 
         conditions = [ExperimentCondition('Missing', 'eq', 'value')]
