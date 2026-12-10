@@ -34,6 +34,7 @@ class ExperimentSourceRecord:
     gene: BaseGene | None
     environment: BaseEnvironment | None
     issues: tuple[str, ...]
+    unlinkedGene: bool = False
 
 
 @dataclass(frozen=True)
@@ -95,9 +96,13 @@ def _resultRows(filename: Path, chargeRow: Callable[[int], None]) -> Iterator[tu
 def _sourceRecord(position: int, row: dict[str, str], hasMeasures: bool, validShape: bool,
                   genes, environments, measures) -> ExperimentSourceRecord:
     issues = [] if validShape else ["record_shape_invalid"]
-    gene, agreed = _resolve(row.get("gene"), genes)
-    if not agreed or gene is None:
-        issues.append("source_membership_unverified")
+    unlinkedGene = validShape and row.get("gene") == "None"
+    if unlinkedGene:
+        gene = None
+    else:
+        gene, agreed = _resolve(row.get("gene"), genes)
+        if not agreed or gene is None:
+            issues.append("source_membership_unverified")
 
     environment = BaseEnvironment()
     if row.get("environment") != "None":
@@ -116,7 +121,7 @@ def _sourceRecord(position: int, row: dict[str, str], hasMeasures: bool, validSh
     else:
         result = None
     return ExperimentSourceRecord(position, row.get("ID") or None, row.get("sample", ""), name,
-                                  unit, sourceValue, result, gene, environment, tuple(issues))
+                                  unit, sourceValue, result, gene, environment, tuple(issues), unlinkedGene)
 
 
 def readExperimentSource(directory: str, chargeRow: Callable[[int], None]) -> ExperimentSource:
