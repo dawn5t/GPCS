@@ -9,7 +9,7 @@ from typing import Literal
 from infrastructure.config.Service import BaseServiceConfig
 from infrastructure.database.StaticResource import ExistingStaticResource
 from infrastructure.relationship.StrengthDefaults import StrengthDefaults
-from infrastructure.relationship.Index import RelationshipIndex
+from infrastructure.relationship.Index import RelationshipIndex, RelationshipIndexUnavailable
 from infrastructure.relationship.PartSelection import (
     IndexedExperimentRecord, SelectionIndexLimitExceeded, SelectionRootNotFound,
     partSelectionSnapshot,
@@ -25,6 +25,7 @@ from model.experiment.SampleGroups import (
     PartSampleStatistics, PartStrengthCandidate, SampleStatisticsGroup, SampleStatisticsRecord,
     SampleStatisticsIssue, SampleStatisticsCondition, summarizeGroups,
 )
+from model.experiment.SampleProfiles import SAMPLE_STATISTICS_RULE_VERSION
 from .SelectionRead import ExportBudgetExceeded, SelectionExportLimits, SelectionReadBudget
 
 
@@ -84,16 +85,10 @@ class PartSampleStatisticsQuery:
                 hasExperiments = index.hasDirectExperiments(partID)
             except SelectionRootNotFound as error:
                 raise SampleStatisticsScopeUnavailable("Part is outside the published scope.") from error
-            if self.rule is None or not hasExperiments:
+            if not hasExperiments:
                 return PartSampleDefault(partID, index.generation, "empty", None, hasExperiments)
             status, payload = StrengthDefaults(self.index.directory).read(index.generation, partID)
-            if status != "empty":
-                fingerprint = self._methodFingerprint(40, budget)
-                if fingerprint is None:
-                    return PartSampleDefault(partID, index.generation, "incomplete", None, hasExperiments)
-                if fingerprint != self.rule.methodFingerprint.lower():
-                    return PartSampleDefault(partID, index.generation, "empty", None, hasExperiments)
-            candidate = PartStrengthCandidate(**payload) if payload is not None else None
+            candidate = self._candidate(payload) if payload is not None else None
             if candidate:
                 name, host = self._context(candidate.contextID, budget)
                 candidate = replace(candidate, contextName=name, host=host)
@@ -186,9 +181,24 @@ class PartSampleStatisticsQuery:
         except (*_READ_ERRORS, ContextNotFoundException, ContextTypeUnsupportedException):
             return None, None
 
+    @staticmethod
+    def _candidate(payload) -> PartStrengthCandidate:
+        if not isinstance(payload, dict):
+            raise RelationshipIndexUnavailable("Strength defaults payload is invalid.")
+        rawConditions = payload.get("conditions", ())
+        if not isinstance(rawConditions, (list, tuple)):
+            raise RelationshipIndexUnavailable("Strength defaults conditions payload is invalid.")
+        try:
+            conditions = tuple(
+                SampleStatisticsCondition(item["name"], item["value"], item["unit"])
+                for item in rawConditions
+            )
+            data = {**payload, "conditions": conditions}
+            return PartStrengthCandidate(**data)
+        except (TypeError, KeyError) as error:
+            raise RelationshipIndexUnavailable("Strength defaults payload is invalid.") from error
+
     def _summarize(self, partID, experimentID, generation, source, links, indexedCount, budget):
         methodFingerprint = self._methodFingerprint(source.methodID, budget)
-        enabled = (source.methodID == 40 and self.rule is not None and methodFingerprint is not None
-                   and methodFingerprint == self.rule.methodFingerprint.lower())
         return summarizeGroups(partID, experimentID, generation, source, links, indexedCount, budget,
-                               methodFingerprint, enabled, self._context)
+                               methodFingerprint, True, self._context)

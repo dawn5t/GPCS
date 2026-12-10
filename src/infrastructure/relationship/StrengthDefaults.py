@@ -9,7 +9,7 @@ from .Index import RelationshipIndexUnavailable
 
 
 # Advance when the eligibility, selection order, or candidate payload contract changes.
-_REVISION = 1
+_REVISION = 2
 
 
 class StrengthDefaults:

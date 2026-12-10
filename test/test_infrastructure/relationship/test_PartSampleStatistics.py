@@ -151,10 +151,11 @@ def test_known_scope_for_unreadable_unrelated_environment(tmp_path):
     assert (group.status, group.n, group.mean) == ("ready", 2, 1)
 
 
-def test_same_method_identity_with_changed_content_is_record_only(tmp_path):
+def test_same_method_identity_with_changed_content_keeps_flowqc_ready_and_updates_fingerprint(tmp_path):
     config, repos = makeStatisticsDataset(tmp_path)
     query = sampleQuery(config)
     original = query.version(3, 1)
+    originalFingerprint = query.read(3, 1, original).methodFingerprint
     method = repos["method"].retrieveByID(40)
     method.operation = BaseOperation([BaseOperatingStep("Amended documentation", "Updated text")])
     repos["method"].deposit(method)
@@ -163,11 +164,14 @@ def test_same_method_identity_with_changed_content_is_record_only(tmp_path):
     current = query.version(3, 1)
     assert current != original
 
-    for reader in (query, PartSampleStatisticsQuery(config)):
-        group, = reader.read(3, 1, current).groups
+    for reader in (query, PartSampleStatisticsQuery(config),
+                   PartSampleStatisticsQuery(config, rule=SampleStatisticsRule("0" * 64))):
+        result = reader.read(3, 1, current)
+        assert result.methodFingerprint is not None and result.methodFingerprint != originalFingerprint
+        group, = result.groups
         assert group.recordCount == 2
-        assert group.status == "records_only" and group.n is None and group.medium is None
-        assert [issue.code for issue in group.issues] == ["rule_not_applicable"]
+        assert (group.status, group.n, group.mean, group.medium) == ("ready", 2, 1, "SD-All")
+        assert group.ruleProfile == "flowqc-rpu-v1"
     with pytest.raises(SampleStatisticsScopeUnavailable):
         query.version(3, 2)
 

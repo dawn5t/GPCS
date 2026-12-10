@@ -121,7 +121,7 @@ def test_default_recovers_from_index_failure_updates_changed_membership_and_dele
     repos["part"].deposit(part)
     assert sampleQuery(config).default(3).status == "empty"
     assert sampleQuery(config).default(7).candidate.mean == 1
-    assert PartSampleStatisticsQuery(config).default(7).candidate is None
+    assert PartSampleStatisticsQuery(config).default(7).candidate.mean == 1
     with pytest.raises(SampleStatisticsSourceChanged):
         query.read(7, 1, old.generation)
     dbfile.write_bytes(b"invalid derived database")
@@ -153,8 +153,8 @@ def test_newer_unverified_group_does_not_hide_ready_and_method_change_revokes_su
     method = repos["method"].retrieveByID(40)
     method.operation = BaseOperation([BaseOperatingStep("Revision", "A different documented operation")])
     repos["method"].deposit(method)
-    revoked = query.default(3)
-    assert revoked.status == "empty" and revoked.candidate is None
+    revised = query.default(3)
+    assert revised.status == "ready" and revised.candidate.experimentID == 1
     method.operation = BaseOperation([])
     repos["method"].deposit(method)
     assert query.default(3).candidate.experimentID == 1

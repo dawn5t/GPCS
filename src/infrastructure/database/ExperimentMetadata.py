@@ -97,3 +97,43 @@ def readExperimentMetadata(directory: str) -> ExperimentMetadata:
         raise ValueError('Invalid method ID in experiment metadata.')
     identity = int(raw)
     return ExperimentMetadata(data['name'], identity, 'zero' if identity == 0 else 'id', raw)
+
+
+def readExperimentConditionKeys(directory: str, maxFileBytes: int) -> frozenset[str] | None:
+    """
+    Read declared global and record-level condition field names without scanning result tables.
+    Returns None on missing files, size limit violations, or decode/header errors so callers fail open.
+    """
+    folder = Path(directory)
+    globalPath = folder / 'global.tsv'
+    envPath = folder / 'environment.tsv'
+    try:
+        for path in (globalPath, envPath):
+            if not path.is_file() or path.stat().st_size > maxFileBytes:
+                return None
+        keys: set[str] = set()
+        with globalPath.open('r', encoding='utf-8', newline='') as stream:
+            rows = csv.reader(stream, delimiter='\t')
+            header = next(rows, None)
+            if not header or len(header) < 2 or header[0] != 'name' or header[1] != 'value':
+                return None
+            for row in rows:
+                if not row or all(cell == '' for cell in row):
+                    continue
+                if len(row) < 2:
+                    return None
+                if row[0]:
+                    keys.add(row[0])
+        with envPath.open('r', encoding='utf-8', newline='') as stream:
+            columns = next(csv.reader(stream, delimiter='\t'), None)
+            if columns is None:
+                return None
+            if columns and columns != ['']:
+                if len(columns) % 2 != 0:
+                    return None
+                for name in columns[0::2]:
+                    if name:
+                        keys.add(name)
+        return frozenset(keys)
+    except (OSError, UnicodeError, csv.Error, ValueError):
+        return None

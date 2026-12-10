@@ -7,6 +7,9 @@ from test_infrastructure.relationship.test_PartSampleStatistics import makeStati
 @pytest.mark.parametrize(("label", "medium", "hours", "expected"), [
     ("SC-Gal_16h", None, None, ("SC-Gal", 16, False)),
     ("SC-Eth/Glu 0.2%_16h", None, None, ("SC-Eth/Glu 0.2%", 16, False)),
+    ("SC-Gly/Glu1%_16h", None, None, ("SC-Gly/Glu 1%", 16, False)),
+    ("SD>SC-Gal_16h", None, None, ("SD-All → SC-Gal", 16, False)),
+    ("SD>SC-Gal_40h", None, None, ("SD-All → SC-Gal", 40, False)),
     ("unmapped_16h", None, None, (None, None, False)),
     ("unmapped_16h", "registered medium", 8, ("registered medium", 8, False)),
     ("SC-Gal_16h", "different medium", 8, ("different medium", 8, True)),
