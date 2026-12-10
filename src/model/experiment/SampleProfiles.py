@@ -65,11 +65,16 @@ _TECHNICAL_REPLICATE_JOINED = frozenset({
     "technical_repeat", "technical_repeats",
     "tech_rep", "tech_reps",
     "technical_injection", "technical_injections",
+    "techrep", "techreps",
+    "technicalreplicate", "technicalreplicates",
+    "technicalrepeat", "technicalrepeats",
+    "technicalinjection", "technicalinjections",
 })
 _UNCLAIMED_QC_JOINED = frozenset({
     "data_use_status", "protocol_deviation", "protocol_status",
     "excluded_clone", "negative_control_excluded",
     "rpu_status", "cross_time_interpretation", "near_or_below_background",
+    "qcstatus", "qcnote", "qcflag", "qcflags", "sampleqc", "qcreason",
 })
 _CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 _TOKEN_SEPARATOR = re.compile(r"[^A-Za-z0-9]+")
@@ -136,7 +141,7 @@ def isUnclaimedQcOrDeviationKey(name: str, roleConditions: frozenset[str]) -> bo
     if not tokens:
         return False
     joined = "_".join(tokens)
-    if tokens[0] == "qc" or tokens[-1] == "qc":
+    if "qc" in tokens:
         return True
     if joined in _UNCLAIMED_QC_JOINED:
         return True
@@ -413,6 +418,9 @@ class FlowQCRpuProfile:
         for observation in observations:
             if _classifyReplicateBasis(observation) == "technical":
                 issues.append(observation.issue("technical_replicates_unsupported"))
+            variantReason, _ = _unclaimedReplicateVariantObsIssue(observation, self.roleConditions)
+            if variantReason is not None:
+                issues.append(observation.issue(variantReason))
         samples: set[str] = set()
         replicates: set[int] = set()
         for observation in observations:
@@ -621,11 +629,13 @@ class GenericSampleContract:
         replicateGroup, replicateValid = self.extractReplicateGroup(observation)
         return (
             self.id,
+            "TargetPartID" in observation.values,
             keyValue(observation.values.get("TargetPartID")),
             observation.units.get("TargetPartID", ""),
             replicateGroup if replicateValid else ("__invalid_replicate_group__",
                                                    keyValue(observation.values.get("ReplicateGroup")),
                                                    keyValue(observation.values.get("BiologicalReplicateGroup"))),
+            "NormalizationScope" in observation.values,
             keyValue(observation.values.get("NormalizationScope")),
             observation.units.get("NormalizationScope", ""),
             observation.referenceIDs,
@@ -717,6 +727,9 @@ class GenericSampleContract:
         reason, unproven = _unclaimedQcObsIssue(observation, self.roleConditions)
         if reason is not None:
             return reason, unproven
+        reason, unproven = _unclaimedReplicateVariantObsIssue(observation, self.roleConditions)
+        if reason is not None:
+            return reason, unproven
         reason, unproven = _evaluateSampleQC(observation)
         if reason is not None:
             return reason, unproven
@@ -748,9 +761,6 @@ class GenericSampleContract:
         reason, unproven = _technicalReplicateObsIssue(observation)
         if reason is not None:
             return reason, unproven
-        reason, unproven = _unclaimedReplicateVariantObsIssue(observation, self.roleConditions)
-        if reason is not None:
-            return reason, unproven
         basis = _classifyReplicateBasis(observation)
         if basis == "technical":
             return "technical_replicates_unsupported", True
@@ -771,6 +781,9 @@ class GenericSampleContract:
         for observation in observations:
             if _classifyReplicateBasis(observation) == "technical":
                 issues.append(observation.issue("technical_replicates_unsupported"))
+            variantReason, _ = _unclaimedReplicateVariantObsIssue(observation, self.roleConditions)
+            if variantReason is not None:
+                issues.append(observation.issue(variantReason))
         samples: set[str] = set()
         replicates: set[int] = set()
         for observation in observations:
@@ -861,8 +874,11 @@ class GenericSampleContract:
                  lambda o: bool(o.backgroundIDs)),
             )
             for label, isPresent, isValid in checks:
-                validFlags = [isPresent(obs) and isValid(obs) for obs in bucket]
-                if not any(validFlags) or all(validFlags):
+                presentFlags = [isPresent(obs) for obs in bucket]
+                validFlags = [present and isValid(obs) for obs, present in zip(bucket, presentFlags)]
+                if not any(presentFlags) or all(validFlags):
+                    continue
+                if not any(validFlags) and all(presentFlags):
                     continue
                 for obs, valid in zip(bucket, validFlags):
                     if not valid:

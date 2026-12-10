@@ -293,15 +293,15 @@ def test_slice13_generic_normalization_status_and_replicate_group_aliases(tmp_pa
     group, = query.read(3, 10, query.version(3, 10)).groups
     assert group.status == "records_only" and any(i.code == "normalization_unverified" for i in group.issues)
 
-    # Conflicting ReplicateGroup vs BiologicalReplicateGroup on g1 makes valid sibling g2 incomplete
+    # Conflicting ReplicateGroup vs BiologicalReplicateGroup on g1 makes valid peer group g2 incomplete
     exp = repos["experiment"].retrieveByID(10)
     setCondition(exp.records[1], "NormalizationStatus", "COMPUTED")
     setCondition(exp.records[0], "BiologicalReplicateGroup", "blk-B")
     repos["experiment"].deposit(exp)
     groups = query.read(3, 10, query.version(3, 10)).groups
     conflictGroup = next(g for g in groups if any(r.id == "g1" for r in g.records))
-    validSibling = next(g for g in groups if any(r.id == "g2" for r in g.records))
-    assert conflictGroup.status == "incomplete" and validSibling.status == "incomplete"
+    validPeer = next(g for g in groups if any(r.id == "g2" for r in g.records))
+    assert conflictGroup.status == "incomplete" and validPeer.status == "incomplete"
     assert any(i.code == "comparison_evidence_missing" for i in conflictGroup.issues)
 
     # Non-string ReplicateGroup=1 blocks as comparison_evidence_missing
@@ -784,6 +784,145 @@ def test_slice13_all_excluded_technical_replicates_reports_records_only_not_empt
     group, = query.read(3, 10, query.version(3, 10)).groups
     assert group.status == "records_only"
     assert any(i.code == "technical_replicates_unsupported" for i in group.issues)
+
+
+def test_review_r1_unclaimed_replicate_variants_stay_in_group_and_block_on_excluded_rows(tmp_path):
+    # 1. Generic multi-row group: 1 row with spaced "Replicate Basis" (both pass and exclude:outlier) cannot split out clean rows
+    for qc_val, subname in (("pass", "gen_pass"), ("exclude:outlier", "gen_excl")):
+        records = [
+            _genericRow("r1", "s1", 10.0, conditions={"BiologicalReplicate": 1, "SampleQC": "pass", "Medium": "M9"}),
+            _genericRow("r2", "s2", 10.2, conditions={"BiologicalReplicate": 2, "SampleQC": "pass", "Medium": "M9"}),
+            _genericRow("r3", "s3", 1.0, conditions={
+                "BiologicalReplicate": 3, "SampleQC": qc_val, "Medium": "M9", "Replicate Basis": "technical",
+            }),
+        ]
+        config, _ = _depositGenericExperiment(
+            tmp_path / subname, records=records, globalConditions={"ReplicateBasis": "biological"},
+        )
+        query = PartSampleStatisticsQuery(config)
+        group, = query.read(3, 10, query.version(3, 10)).groups
+        assert group.recordCount == 3 and group.status == "records_only"
+        assert any(i.code == "independent_replicates_unverified" for i in group.issues)
+        assert query.default(3).status == "empty"
+
+    # 2. FlowQC multi-row group: ReplicateBasis or spaced Replicate Type on 1 row stays in ONE group and blocks default
+    for field_name, subname in (("ReplicateBasis", "fq_basis"), ("Replicate Type", "fq_type")):
+        config, repos = makeStatisticsDataset(tmp_path / subname)
+        exp = repos["experiment"].retrieveByID(1)
+        setCondition(exp.records[0], field_name, "technical")
+        repos["experiment"].deposit(exp)
+        query = PartSampleStatisticsQuery(config)
+        group, = query.read(3, 1, query.version(3, 1)).groups
+        assert group.recordCount == 2 and group.status == "records_only"
+        assert any(i.code == "independent_replicates_unverified" for i in group.issues)
+        assert query.default(3).status == "empty"
+
+
+def test_review_r1_omitted_plus_invalid_optional_discriminator_cannot_escape_as_ready(tmp_path):
+    # Omitted ReplicateGroup on r1/r2 + invalid ReplicateGroup="None" on r3 -> incomplete (NO biased ready mean!)
+    records = [
+        _genericRow("r1", "s1", 10.0, conditions={"BiologicalReplicate": 1, "SampleQC": "pass", "Medium": "M9"}),
+        _genericRow("r2", "s2", 10.2, conditions={"BiologicalReplicate": 2, "SampleQC": "pass", "Medium": "M9"}),
+        _genericRow("r3", "s3", 1.0, conditions={
+            "BiologicalReplicate": 3, "SampleQC": "pass", "Medium": "M9", "ReplicateGroup": "None",
+        }),
+    ]
+    config, _ = _depositGenericExperiment(
+        tmp_path / "rep_group", records=records, globalConditions={"ReplicateBasis": "biological"},
+    )
+    query = PartSampleStatisticsQuery(config)
+    groups = query.read(3, 10, query.version(3, 10)).groups
+    assert all(g.status == "incomplete" for g in groups)
+    assert query.default(3).status == "incomplete"
+
+    # Same for omitted NormalizationScope on r1/r2 + invalid numeric NormalizationScope=123 on r3
+    records_ns = [
+        _genericRow("r1", "s1", 10.0, conditions={"BiologicalReplicate": 1, "SampleQC": "pass", "Medium": "M9"}),
+        _genericRow("r2", "s2", 10.2, conditions={"BiologicalReplicate": 2, "SampleQC": "pass", "Medium": "M9"}),
+        _genericRow("r3", "s3", 1.0, conditions={
+            "BiologicalReplicate": 3, "SampleQC": "pass", "Medium": "M9", "NormalizationScope": 123,
+        }),
+    ]
+    config_ns, _ = _depositGenericExperiment(
+        tmp_path / "norm_scope", records=records_ns, globalConditions={"ReplicateBasis": "biological"},
+    )
+    query_ns = PartSampleStatisticsQuery(config_ns)
+    groups_ns = query_ns.read(3, 10, query_ns.version(3, 10)).groups
+    assert all(g.status == "incomplete" for g in groups_ns)
+    assert query_ns.default(3).status == "incomplete"
+
+
+def test_review_r1_joined_case_qc_middle_qc_and_techrep_guards(tmp_path):
+    # 1. All-caps/lowercase QCSTATUS, qcnote (1 of 3 rows), Control_QC_Status -> single records_only group
+    for key, val, subname in (
+        ("QCSTATUS", "FAILED", "qcstatus"),
+        ("qcnote", "contaminated", "qcnote"),
+        ("Control_QC_Status", "FAILED", "mid_qc"),
+    ):
+        records = [
+            _genericRow("r1", "s1", 10.0, conditions={"BiologicalReplicate": 1, "SampleQC": "pass", "Medium": "M9"}),
+            _genericRow("r2", "s2", 10.2, conditions={"BiologicalReplicate": 2, "SampleQC": "pass", "Medium": "M9"}),
+            _genericRow("r3", "s3", 1.0, conditions={"BiologicalReplicate": 3, "SampleQC": "pass", "Medium": "M9", key: val}),
+        ]
+        config, _ = _depositGenericExperiment(
+            tmp_path / subname, records=records, globalConditions={"ReplicateBasis": "biological"},
+        )
+        query = PartSampleStatisticsQuery(config)
+        group, = query.read(3, 10, query.version(3, 10)).groups
+        assert group.recordCount == 3 and group.status == "records_only"
+        assert any(i.code == "qc_unverified" for i in group.issues)
+
+    # 2. FlowQC group with unclaimed lowercase sampleqc -> records_only
+    config_fq, repos_fq = makeStatisticsDataset(tmp_path / "fq_sampleqc")
+    exp_fq = repos_fq["experiment"].retrieveByID(1)
+    setCondition(exp_fq.records[0], "sampleqc", "exclude:bad")
+    repos_fq["experiment"].deposit(exp_fq)
+    group_fq, = PartSampleStatisticsQuery(config_fq).read(3, 1, PartSampleStatisticsQuery(config_fq).version(3, 1)).groups
+    assert group_fq.recordCount == 2 and group_fq.status == "records_only"
+    assert any(i.code == "qc_unverified" for i in group_fq.issues)
+
+    # 3. Joined TECHREP=1 / TECHREP=2 -> single records_only group (technical_replicates_unsupported)
+    records_tr = [
+        _genericRow("r1", "s1", 10.0, conditions={"BiologicalReplicate": 1, "SampleQC": "pass", "Medium": "M9", "TECHREP": 1}),
+        _genericRow("r2", "s2", 10.2, conditions={"BiologicalReplicate": 2, "SampleQC": "pass", "Medium": "M9", "TECHREP": 2}),
+    ]
+    config_tr, _ = _depositGenericExperiment(
+        tmp_path / "techrep", records=records_tr, globalConditions={"ReplicateBasis": "biological"},
+    )
+    group_tr, = PartSampleStatisticsQuery(config_tr).read(3, 10, PartSampleStatisticsQuery(config_tr).version(3, 10)).groups
+    assert group_tr.recordCount == 2 and group_tr.status == "records_only"
+    assert any(i.code == "technical_replicates_unsupported" for i in group_tr.issues)
+
+
+def test_review_r1_corrupt_sqlite_candidate_field_types_fail_closed(tmp_path):
+    import json
+    import sqlite3
+    import pytest
+    from infrastructure.relationship.Index import RelationshipIndexUnavailable
+
+    records = [
+        _genericRow("r1", "s1", 2.0, conditions={"BiologicalReplicate": 1, "SampleQC": "pass", "Medium": "M9"}),
+    ]
+    config, _ = _depositGenericExperiment(
+        tmp_path, records=records, globalConditions={"ReplicateBasis": "biological"},
+    )
+    query = PartSampleStatisticsQuery(config)
+    assert query.default(3).status == "ready"
+    sd_path = tmp_path / ".relationships" / "strength-defaults.sqlite3"
+    with sqlite3.connect(sd_path) as db:
+        raw = json.loads(db.execute("SELECT payload FROM candidates WHERE partID=3").fetchone()[0])
+
+    for bad_payload in (
+        {**raw, "conditions": [{"name": 123, "value": {"bad": 1}, "unit": None}]},
+        {**raw, "mean": "not-a-number"},
+        {**raw, "n": 0},
+    ):
+        with sqlite3.connect(sd_path) as db:
+            db.execute("UPDATE candidates SET payload=? WHERE partID=3", (json.dumps(bad_payload),))
+            db.commit()
+        with pytest.raises(RelationshipIndexUnavailable):
+            query.default(3)
+
 
 
 

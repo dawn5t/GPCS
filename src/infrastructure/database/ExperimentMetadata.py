@@ -120,7 +120,7 @@ def readExperimentConditionKeys(directory: str, maxFileBytes: int) -> frozenset[
             for row in rows:
                 if not row or all(cell == '' for cell in row):
                     continue
-                if len(row) < 2:
+                if len(row) != len(header):
                     return None
                 if row[0]:
                     keys.add(row[0])

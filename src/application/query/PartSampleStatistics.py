@@ -25,7 +25,7 @@ from model.experiment.SampleGroups import (
     PartSampleStatistics, PartStrengthCandidate, SampleStatisticsGroup, SampleStatisticsRecord,
     SampleStatisticsIssue, SampleStatisticsCondition, summarizeGroups,
 )
-from model.experiment.SampleProfiles import SAMPLE_STATISTICS_RULE_VERSION
+from model.experiment.SampleProfiles import SAMPLE_STATISTICS_RULE_VERSION, isFiniteNumber
 from .SelectionRead import ExportBudgetExceeded, SelectionExportLimits, SelectionReadBudget
 
 
@@ -188,15 +188,41 @@ class PartSampleStatisticsQuery:
         rawConditions = payload.get("conditions", ())
         if not isinstance(rawConditions, (list, tuple)):
             raise RelationshipIndexUnavailable("Strength defaults conditions payload is invalid.")
+        conditions_list = []
+        for item in rawConditions:
+            if not isinstance(item, dict):
+                raise RelationshipIndexUnavailable("Strength defaults conditions item is invalid.")
+            name = item.get("name")
+            value = item.get("value")
+            unit = item.get("unit")
+            if not isinstance(name, str) or not isinstance(unit, str):
+                raise RelationshipIndexUnavailable("Strength defaults condition field types are invalid.")
+            if value is not None and not isinstance(value, (str, bool)) and not isFiniteNumber(value):
+                raise RelationshipIndexUnavailable("Strength defaults condition value is invalid.")
+            conditions_list.append(SampleStatisticsCondition(name, value, unit))
         try:
-            conditions = tuple(
-                SampleStatisticsCondition(item["name"], item["value"], item["unit"])
-                for item in rawConditions
-            )
-            data = {**payload, "conditions": conditions}
-            return PartStrengthCandidate(**data)
+            data = {**payload, "conditions": tuple(conditions_list)}
+            candidate = PartStrengthCandidate(**data)
         except (TypeError, KeyError) as error:
             raise RelationshipIndexUnavailable("Strength defaults payload is invalid.") from error
+        if (type(candidate.experimentID) is not int
+                or not isinstance(candidate.experimentName, str)
+                or not isinstance(candidate.groupID, str)
+                or (candidate.methodID is not None and type(candidate.methodID) is not int)
+                or not isinstance(candidate.measurementName, str)
+                or not isinstance(candidate.sourceUnit, str)
+                or (candidate.condition is not None and not isinstance(candidate.condition, str))
+                or (candidate.contextID is not None and type(candidate.contextID) is not int)
+                or (candidate.contextName is not None and not isinstance(candidate.contextName, str))
+                or (candidate.host is not None and not isinstance(candidate.host, str))
+                or (candidate.medium is not None and not isinstance(candidate.medium, str))
+                or (candidate.cultureHours is not None and type(candidate.cultureHours) is not int)
+                or not isFiniteNumber(candidate.mean)
+                or type(candidate.n) is not int or candidate.n <= 0
+                or type(candidate.conditionConflict) is not bool
+                or type(candidate.conditionInterpreted) is not bool):
+            raise RelationshipIndexUnavailable("Strength defaults payload field types are invalid.")
+        return candidate
 
     def _summarize(self, partID, experimentID, generation, source, links, indexedCount, budget):
         methodFingerprint = self._methodFingerprint(source.methodID, budget)

@@ -10,7 +10,8 @@ from infrastructure.relationship.SelectionRead import SelectionReadBudget
 from model.experiment.ExperimentSource import ExperimentSourceRecord
 from .SampleProfiles import (
     PROFILES_BY_ID, REGISTERED_PROFILES, isFiniteNumber, isKnownText,
-    isTechnicalReplicateKey, isUnclaimedQcOrDeviationKey, keyValue,
+    isTechnicalReplicateKey, isUnclaimedQcOrDeviationKey,
+    isUnclaimedReplicateVariantKey, keyValue,
     parseSampleIDs, selectProfile,
 )
 from .SampleTypes import (
@@ -55,7 +56,7 @@ def _conditionFields(environment) -> tuple[list[SampleStatisticsCondition], dict
     return fields, matching, conflicts
 
 
-def _buildMetricContext(source, globalFields) -> ExperimentMetricContext:
+def _buildMetricContext(source, globalFields, budget: SelectionReadBudget) -> ExperimentMetricContext:
     _, globalValues, globalConflicts = globalFields
     globalRoleItem = globalValues.get("MetricRole") if "MetricRole" not in globalConflicts else None
     globalRole = globalRoleItem.value if globalRoleItem is not None else None
@@ -63,13 +64,30 @@ def _buildMetricContext(source, globalFields) -> ExperimentMetricContext:
     allMetrics: set[str] = set()
     strengthRoleMetrics: set[str] = set()
     for row in source.records:
+        budget.checkTime()
         if row.unlinkedGene or not row.measurementName:
             continue
         allMetrics.add(row.measurementName)
-        _, localValues, localConflicts = _conditionFields(row.environment or ())
-        if "MetricRole" in localValues and "MetricRole" not in localConflicts:
-            roleItem = localValues["MetricRole"]
-            roleValue, roleUnit = roleItem.value, roleItem.unit
+        localRolePresent = False
+        localRoleConflict = False
+        localRoleVal = None
+        localRoleUnit = ""
+        for measure in row.environment or ():
+            if measure.name != "MetricRole":
+                continue
+            val = measure.value.value
+            unit = str(measure.unit)
+            if val == "" and unit == "":
+                continue
+            if type(val) not in (str, bool, type(None)) and not isFiniteNumber(val):
+                val = str(val)
+            if not localRolePresent:
+                localRolePresent = True
+                localRoleVal, localRoleUnit = val, unit
+            elif (keyValue(localRoleVal), localRoleUnit) != (keyValue(val), unit):
+                localRoleConflict = True
+        if localRolePresent and not localRoleConflict:
+            roleValue, roleUnit = localRoleVal, localRoleUnit
         else:
             roleValue, roleUnit = globalRole, globalRoleUnit
         if roleUnit == "" and isinstance(roleValue, str) and roleValue.strip().casefold() == "strength":
@@ -80,10 +98,12 @@ def _buildMetricContext(source, globalFields) -> ExperimentMetricContext:
 
 
 def _observation(
-    source: ExperimentSourceRecord, scope: GroupScope, globalFields
+    source: ExperimentSourceRecord, scope: GroupScope, globalFields, localFields=None
 ) -> tuple[SampleObservation, list[SampleStatisticsIssue], bool]:
     inherited, globalValues, globalConflicts = globalFields
-    fields, localValues, localConflicts = _conditionFields(source.environment or ())
+    fields, localValues, localConflicts = (
+        localFields if localFields is not None else _conditionFields(source.environment or ())
+    )
     values = globalValues | localValues
     conflicts = localConflicts | (globalConflicts - localValues.keys())
     effective = sorted(
@@ -100,6 +120,7 @@ def _observation(
         if item.name not in profile.roleConditions
         and not isTechnicalReplicateKey(item.name)
         and not isUnclaimedQcOrDeviationKey(item.name, profile.roleConditions)
+        and not isUnclaimedReplicateVariantKey(item.name, profile.roleConditions)
     )
     value = (None if source.result is None or "source_measure_unverified" in source.issues
              else source.result.value.value)
@@ -240,17 +261,18 @@ def _collectObservations(partID, source, links, expectedRows, budget):
 
     # Charge shared fields for each expanded observation, as well as for its group.
     globalFields = _conditionFields(source.globalEnvironment)
-    metricContext = _buildMetricContext(source, globalFields)
+    metricContext = _buildMetricContext(source, globalFields, budget)
     globalWidth = _fieldWidth(globalFields[0])
     observations: list[SampleObservation] = []
     observationIssues: dict[int, list[SampleStatisticsIssue]] = {}
     for row, scope, indexed in selected:
-        width = _fieldWidth(_conditionFields(row.environment or ())[0])
+        localFields = _conditionFields(row.environment or ())
+        width = _fieldWidth(localFields[0])
         budget.checkProjection(2 * (width + globalWidth) + 256 + 6 * (
             len(row.recordID or "") + len(row.sampleID) + len(row.sourceValue) + len(row.sourceUnit)))
         if row.result is not None and row.result.value.distribution is not None:
             budget.checkProjection(0, len(row.result.value.distribution.values()))
-        observation, obsIssues, ambiguousGroup = _observation(row, scope, globalFields)
+        observation, obsIssues, ambiguousGroup = _observation(row, scope, globalFields, localFields)
         if idCounts[row.recordID] > 1:
             obsIssues.append(observation.issue("record_identity_conflict"))
         conflictingLinks = [link for link in indexed if not _sameIndexRow(row, scope, link, source.methodID)]
