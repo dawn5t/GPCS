@@ -6,6 +6,7 @@ from typing import Literal
 
 ConditionValue = str | int | float | bool | None
 GroupStatus = Literal["ready", "empty", "records_only", "incomplete"]
+MAX_SAFE_INTEGER = 2**53 - 1
 
 
 @dataclass(frozen=True)

@@ -16,9 +16,9 @@ from .SampleProfiles import (
 )
 from .SampleTypes import (
     ConditionValue, CoverageScope, ExperimentMetricContext, GroupScope,
-    GroupStatus, PartSampleStatistics, PartStrengthCandidate, SampleObservation,
-    SampleStatisticsCondition, SampleStatisticsGroup, SampleStatisticsIssue,
-    SampleStatisticsRecord,
+    GroupStatus, MAX_SAFE_INTEGER, PartSampleStatistics, PartStrengthCandidate,
+    SampleObservation, SampleStatisticsCondition, SampleStatisticsGroup,
+    SampleStatisticsIssue, SampleStatisticsRecord,
 )
 
 
@@ -33,8 +33,6 @@ __all__ = [
     "SampleStatisticsRecord",
     "summarizeGroups",
 ]
-
-_MAX_SAFE_INTEGER = 2**53 - 1
 
 
 def _conditionFields(environment) -> tuple[list[SampleStatisticsCondition], dict[str, SampleStatisticsCondition], set[str]]:
@@ -124,7 +122,7 @@ def _observation(
     )
     value = (None if source.result is None or "source_measure_unverified" in source.issues
              else source.result.value.value)
-    precisionLimited = type(value) is int and abs(value) > _MAX_SAFE_INTEGER
+    precisionLimited = type(value) is int and abs(value) > MAX_SAFE_INTEGER
     replicate = valuesByName.get("BiologicalReplicate")
     replicateValid = (
         type(replicate) is int and replicate > 0 and unitsByName.get("BiologicalReplicate", "") == ""

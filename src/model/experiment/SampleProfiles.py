@@ -12,8 +12,10 @@ from .SampleTypes import (
 
 
 SAMPLE_STATISTICS_RULE_VERSION = "gpcs-sample-v2"
+GENERIC_CONTRACT_VERSION = "gpcs-sample-v1"
+LIST_SEPARATOR = ";"
 
-_FLOWQC_DATA_SOURCE = "FlowQC_RPU processed workbooks"
+FLOWQC_DATA_SOURCE = "FlowQC_RPU processed workbooks"
 _FLOWQC_REPLICATE_TYPE = "independent colonies; biological replicates"
 _FLOWQC_MEDIA = {
     "SD-ALL": "SD-All",
@@ -33,17 +35,17 @@ _FLOWQC_ROLE_CONDITIONS = frozenset({
     "ReferenceSampleIDs", "ReplicateType", "SampleStatisticsContract",
 })
 
-_CONTROL_PROOF_KEYS = frozenset({
+CONTROL_PROOF_KEYS = frozenset({
     "ReferenceSampleIDs", "BackgroundSampleIDs",
     "ReferenceMedian", "BackgroundMedian", "ReferenceMinusBackground",
     "ReferenceNReleased", "BackgroundNReleased",
 })
-_GENERIC_ROLE_CONDITIONS = frozenset({
+GENERIC_ROLE_CONDITIONS = frozenset({
     "SampleStatisticsContract", "ReplicateBasis", "ReplicateType",
     "BiologicalReplicate", "ReplicateGroup", "BiologicalReplicateGroup",
     "SampleQC", "QCReason", "StrengthMetrics", "MetricRole", "TargetPartID",
     "NormalizationStatus", "NormalizationScope",
-    *_CONTROL_PROOF_KEYS,
+    *CONTROL_PROOF_KEYS,
 })
 _GENERIC_ACTIVATION_KEYS = frozenset({
     "ReplicateBasis", "ReplicateType", "SampleStatisticsContract",
@@ -51,16 +53,28 @@ _GENERIC_ACTIVATION_KEYS = frozenset({
 _GENERIC_EXPLICIT_DECLARATION_KEYS = frozenset({
     "SampleStatisticsContract", "ReplicateBasis", "ReplicateType", "SampleQC",
 })
-_DEFAULT_STRENGTH_METRICS = frozenset({"RPU", "RRU", "RTU"})
+DEFAULT_STRENGTH_METRICS = frozenset({"RPU", "RRU", "RTU"})
+GENERIC_STRENGTH_NAME_ALIASES: tuple[str, ...] = ("Strength", "strength")
+METRIC_ROLE_VALUES: tuple[str, ...] = ("strength", "raw", "auxiliary")
+REPLICATE_BASIS_READY = "biological"
 _BIOLOGICAL_REPLICATE_TYPES = frozenset({
     "independent colonies; biological replicates",
     "independent_biological_replicates",
-    "biological",
+    REPLICATE_BASIS_READY,
 })
-_TECHNICAL_REPLICATE_BASES = frozenset({
+TECHNICAL_REPLICATE_BASES = frozenset({
     "technical", "parallel_wells", "repeated_sampling",
 })
-_TECHNICAL_REPLICATE_JOINED = frozenset({
+SAMPLE_QC_READY = "pass"
+SAMPLE_QC_EXCLUDED_VALUES: tuple[str, ...] = ("exclude", "fail")
+SAMPLE_QC_EXCLUDE_PREFIX = "exclude:"
+NORMALIZATION_STATUS_READY = "COMPUTED"
+TECHNICAL_REPLICATE_REQUIRED_TOKEN = "technical"
+TECHNICAL_REPLICATE_COMPANION_TOKENS = frozenset({
+    "replicate", "replicates", "repeat", "repeats",
+    "injection", "injections", "well", "wells",
+})
+TECHNICAL_REPLICATE_JOINED = frozenset({
     "technical_replicate", "technical_replicates",
     "technical_repeat", "technical_repeats",
     "tech_rep", "tech_reps",
@@ -70,12 +84,21 @@ _TECHNICAL_REPLICATE_JOINED = frozenset({
     "technicalrepeat", "technicalrepeats",
     "technicalinjection", "technicalinjections",
 })
-_UNCLAIMED_QC_JOINED = frozenset({
+UNCLAIMED_QC_TOKENS = frozenset({"qc", "outlier"})
+UNCLAIMED_QC_JOINED = frozenset({
     "data_use_status", "protocol_deviation", "protocol_status",
     "excluded_clone", "negative_control_excluded",
     "rpu_status", "cross_time_interpretation", "near_or_below_background",
     "qcstatus", "qcnote", "qcflag", "qcflags", "sampleqc", "qcreason",
 })
+UNCLAIMED_REPLICATE_VARIANT_JOINED = frozenset({"replicate_basis", "replicate_type"})
+SCOPE_ALL_OR_NONE_FIELDS: tuple[str, ...] = (
+    "BackgroundSampleIDs",
+    "NormalizationScope",
+    "ReferenceSampleIDs",
+    "ReplicateGroup",
+    "TargetPartID",
+)
 _CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 _TOKEN_SEPARATOR = re.compile(r"[^A-Za-z0-9]+")
 _TIME_UNITS = frozenset({"h", "hr", "hours"})
@@ -110,7 +133,7 @@ def keyValue(value: ConditionValue) -> tuple[str, ConditionValue]:
 def parseSampleIDs(value: ConditionValue, unit: str = "") -> tuple[str, ...]:
     if unit != "" or not isinstance(value, str) or not value.strip() or isLiteralNone(value):
         return ()
-    samples = [item.strip() for item in value.split(";")]
+    samples = [item.strip() for item in value.split(LIST_SEPARATOR)]
     if "" in samples or any(isLiteralNone(item) for item in samples) or len(set(samples)) != len(samples):
         return ()
     return tuple(sorted(samples))
@@ -126,10 +149,10 @@ def isTechnicalReplicateKey(name: str) -> bool:
     if not tokens:
         return False
     joined = "_".join(tokens)
-    if joined in _TECHNICAL_REPLICATE_JOINED:
+    if joined in TECHNICAL_REPLICATE_JOINED:
         return True
-    return "technical" in tokens and any(
-        token in ("replicate", "replicates", "repeat", "repeats", "injection", "injections", "well", "wells")
+    return TECHNICAL_REPLICATE_REQUIRED_TOKEN in tokens and any(
+        token in TECHNICAL_REPLICATE_COMPANION_TOKENS
         for token in tokens
     )
 
@@ -141,17 +164,15 @@ def isUnclaimedQcOrDeviationKey(name: str, roleConditions: frozenset[str]) -> bo
     if not tokens:
         return False
     joined = "_".join(tokens)
-    if "qc" in tokens:
+    if joined in UNCLAIMED_QC_JOINED:
         return True
-    if joined in _UNCLAIMED_QC_JOINED:
-        return True
-    return "outlier" in tokens
+    return any(token in UNCLAIMED_QC_TOKENS for token in tokens)
 
 
 def isUnclaimedReplicateVariantKey(name: str, roleConditions: frozenset[str]) -> bool:
     if name in roleConditions:
         return False
-    return "_".join(tokenizeFieldName(name)) in ("replicate_basis", "replicate_type")
+    return "_".join(tokenizeFieldName(name)) in UNCLAIMED_REPLICATE_VARIANT_JOINED
 
 
 def _hasEmptyUnit(units: Mapping[str, str], name: str) -> bool:
@@ -162,7 +183,7 @@ def _contractVersionIssue(observation: SampleObservation) -> tuple[str | None, b
     if "SampleStatisticsContract" not in observation.values:
         return None, False
     value = observation.values["SampleStatisticsContract"]
-    if not _hasEmptyUnit(observation.units, "SampleStatisticsContract") or value != "gpcs-sample-v1":
+    if not _hasEmptyUnit(observation.units, "SampleStatisticsContract") or value != GENERIC_CONTRACT_VERSION:
         return "contract_version_unsupported", True
     return None, False
 
@@ -212,7 +233,7 @@ def _unclaimedReplicateVariantObsIssue(
 def _controlValues(observation: SampleObservation) -> tuple[int | float, ...] | None:
     values = observation.values
     units = observation.units
-    for key in _CONTROL_PROOF_KEYS:
+    for key in CONTROL_PROOF_KEYS:
         if key in values and not _hasEmptyUnit(units, key):
             return None
     refs = observation.referenceIDs
@@ -330,7 +351,7 @@ class FlowQCRpuProfile:
     def matchesObservation(
         self, values: Mapping[str, ConditionValue], units: Mapping[str, str]
     ) -> bool:
-        return values.get("DataSource") == _FLOWQC_DATA_SOURCE and _hasEmptyUnit(units, "DataSource")
+        return values.get("DataSource") == FLOWQC_DATA_SOURCE and _hasEmptyUnit(units, "DataSource")
 
     def extractReplicateGroup(self, observation: SampleObservation) -> tuple[str | None, bool]:
         if "BiologicalReplicateGroup" not in observation.values:
@@ -389,7 +410,7 @@ class FlowQCRpuProfile:
         normalization = values.get("NormalizationStatus")
         if not isKnownText(normalization) or not _hasEmptyUnit(units, "NormalizationStatus"):
             return "normalization_unverified", True
-        if normalization != "COMPUTED":
+        if normalization != NORMALIZATION_STATUS_READY:
             return "normalization_not_computed", False
         if observation.record.value is None and not observation.precisionLimited:
             return "invalid_value", False
@@ -479,7 +500,7 @@ class FlowQCRpuProfile:
                                         scope.sourceUnit, _conditionName(observation), profileID=None)
                     result.append((key, observation.issue("source_origin_unverified")))
                 continue
-            if origin != _FLOWQC_DATA_SOURCE or originUnit != "":
+            if origin != FLOWQC_DATA_SOURCE or originUnit != "":
                 continue
             _, unproven = self.evaluateEligibility(observation)
             if not unproven:
@@ -502,7 +523,7 @@ class FlowQCRpuProfile:
 def _parseStrengthMetrics(value: ConditionValue, unit: str) -> frozenset[str] | None:
     if unit != "" or not isinstance(value, str) or not value.strip() or isLiteralNone(value):
         return None
-    items = [item.strip() for item in value.split(";")]
+    items = [item.strip() for item in value.split(LIST_SEPARATOR)]
     if not items or "" in items or any(isLiteralNone(item) for item in items) or len(set(items)) != len(items):
         return None
     return frozenset(items)
@@ -512,7 +533,7 @@ def _parseMetricRole(value: ConditionValue, unit: str) -> str | None:
     if unit != "" or not isKnownText(value):
         return None
     role = value.strip().casefold()
-    return role if role in ("strength", "raw", "auxiliary") else None
+    return role if role in METRIC_ROLE_VALUES else None
 
 
 def _parseTargetPartID(observation: SampleObservation) -> tuple[bool, int | None, bool]:
@@ -538,9 +559,9 @@ def _classifyReplicateBasis(observation: SampleObservation) -> str:
             basisKind = "invalid"
         else:
             lower = raw.strip().casefold()
-            if lower == "biological":
-                basisKind = "biological"
-            elif lower in _TECHNICAL_REPLICATE_BASES:
+            if lower == REPLICATE_BASIS_READY:
+                basisKind = REPLICATE_BASIS_READY
+            elif lower in TECHNICAL_REPLICATE_BASES:
                 basisKind = "technical"
             else:
                 basisKind = "invalid"
@@ -580,14 +601,14 @@ def _evaluateSampleQC(observation: SampleObservation) -> tuple[str | None, bool]
     hasReason = "QCReason" in values and isNonEmptyValue(values["QCReason"])
     if hasReason and (not _hasEmptyUnit(units, "QCReason") or not isKnownText(values["QCReason"])):
         return "qc_unverified", True
-    if lower == "pass":
+    if lower == SAMPLE_QC_READY:
         if hasReason:
             return "qc_unverified", True
         return None, False
-    if lower in ("exclude", "fail"):
+    if lower in SAMPLE_QC_EXCLUDED_VALUES:
         return "qc_excluded", False
-    if lower.startswith("exclude:"):
-        suffix = stripped[8:].strip()
+    if lower.startswith(SAMPLE_QC_EXCLUDE_PREFIX):
+        suffix = stripped[len(SAMPLE_QC_EXCLUDE_PREFIX):].strip()
         if not suffix or isLiteralNone(suffix):
             return "qc_unverified", True
         return "qc_excluded", False
@@ -597,9 +618,9 @@ def _evaluateSampleQC(observation: SampleObservation) -> tuple[str | None, bool]
 class GenericSampleContract:
     """Core self-describing sample statistics contract (gpcs-sample-v1)."""
 
-    id: str = "gpcs-sample-v1"
+    id: str = GENERIC_CONTRACT_VERSION
     activationKeys: frozenset[str] = _GENERIC_ACTIVATION_KEYS
-    roleConditions: frozenset[str] = _GENERIC_ROLE_CONDITIONS
+    roleConditions: frozenset[str] = GENERIC_ROLE_CONDITIONS
 
     def matchesObservation(
         self, values: Mapping[str, ConditionValue], units: Mapping[str, str]
@@ -700,9 +721,9 @@ class GenericSampleContract:
                 return True, None
             return False, "measurement_not_supported"
 
-        if scope.measurementName in _DEFAULT_STRENGTH_METRICS and scope.sourceUnit in ("", scope.measurementName):
+        if scope.measurementName in DEFAULT_STRENGTH_METRICS and scope.sourceUnit in ("", scope.measurementName):
             return True, None
-        if scope.measurementName in ("Strength", "strength") and scope.sourceUnit in _DEFAULT_STRENGTH_METRICS:
+        if scope.measurementName in GENERIC_STRENGTH_NAME_ALIASES and scope.sourceUnit in DEFAULT_STRENGTH_METRICS:
             return True, None
         return False, "measurement_not_supported"
 
@@ -740,7 +761,7 @@ class GenericSampleContract:
             norm = values["NormalizationStatus"]
             if not _hasEmptyUnit(units, "NormalizationStatus") or not isKnownText(norm):
                 return "normalization_unverified", True
-            if norm != "COMPUTED":
+            if norm != NORMALIZATION_STATUS_READY:
                 return "normalization_not_computed", False
 
         if observation.record.value is None and not observation.precisionLimited:
@@ -752,7 +773,7 @@ class GenericSampleContract:
             "NormalizationScope" not in values
             or (_hasEmptyUnit(units, "NormalizationScope") and isKnownText(values["NormalizationScope"]))
         )
-        hasControlKey = any(key in values for key in _CONTROL_PROOF_KEYS)
+        hasControlKey = any(key in values for key in CONTROL_PROOF_KEYS)
         controlValid = not hasControlKey or _controlValues(observation) is not None
         if (observation.scope.contextID is None or not hasComparable or not repGroupValid
                 or not normScopeValid or not controlValid):
@@ -805,7 +826,7 @@ class GenericSampleContract:
 
         controls = None
         hasAnyControl = any(
-            any(key in obs.values for key in _CONTROL_PROOF_KEYS)
+            any(key in obs.values for key in CONTROL_PROOF_KEYS)
             for obs in admitted
         )
         if hasAnyControl:

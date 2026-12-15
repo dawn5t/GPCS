@@ -6,7 +6,10 @@ Created on Mon Aug  4 20:15:03 2025
 """
 
 import csv
+from collections.abc import Sequence
 from .Encoding import FileEncodingContextManager
+
+CSV_NULL_TEXT: tuple[str, ...] = ('None', 'none')
 
 
 class BaseTabularfile:
@@ -201,7 +204,7 @@ class MeasuredTableFile(BaseTabularfile):
     
     @staticmethod
     def parseValueWithUnit(value: str, 
-                           noneValues: list[str] = ['None', 'none']) -> \
+                           noneValues: Sequence[str] = CSV_NULL_TEXT) -> \
                           MeasuredValue:
         """
         Parse a string as a numeric value with a unit (measure).
