@@ -195,8 +195,7 @@ def test_csv_examples_register_and_evaluate_end_to_end(tmp_path):
     config, repos = makeDataset(tmp_path)
     for partID in (706, 1529):
         repos["part"].deposit(BasePart(partID, BaseFunctionality(), name=f"Synthetic Part {partID}"))
-    child = BaseUnit("Component", references=ReferenceList([]))
-    unit = TranslationUnit("Container", RBS=child)
+    unit = TranslationUnit("Container", RBS=BaseUnit("Component", references=ReferenceList([])))
     repos["context"].deposit(TranslationalContext(675, "E. coli", unit, "Synthetic Context 675"))
     csvTemplate = TemplateFile(
         "synthetic-csv", ".csv",

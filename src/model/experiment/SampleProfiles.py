@@ -1,6 +1,6 @@
 """Pure-function sample statistics contracts and built-in method interpretation profiles."""
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from math import isclose, isfinite
 import re
 from typing import Protocol
@@ -92,13 +92,6 @@ UNCLAIMED_QC_JOINED = frozenset({
     "qcstatus", "qcnote", "qcflag", "qcflags", "sampleqc", "qcreason",
 })
 UNCLAIMED_REPLICATE_VARIANT_JOINED = frozenset({"replicate_basis", "replicate_type"})
-SCOPE_ALL_OR_NONE_FIELDS: tuple[str, ...] = (
-    "BackgroundSampleIDs",
-    "NormalizationScope",
-    "ReferenceSampleIDs",
-    "ReplicateGroup",
-    "TargetPartID",
-)
 _CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 _TOKEN_SEPARATOR = re.compile(r"[^A-Za-z0-9]+")
 _TIME_UNITS = frozenset({"h", "hr", "hours"})
@@ -847,6 +840,28 @@ class GenericSampleContract:
         medium, hours, conflict = _extractStructuredDisplay(comparable)
         return medium, hours, conflict, False
 
+    _SCOPE_CHECKS: tuple[
+        tuple[
+            str,
+            Callable[["GenericSampleContract", SampleObservation], bool],
+            Callable[["GenericSampleContract", SampleObservation], bool],
+        ],
+        ...,
+    ] = (
+        ("ReplicateGroup",
+         lambda _contract, o: "ReplicateGroup" in o.values or "BiologicalReplicateGroup" in o.values,
+         lambda contract, o: contract.extractReplicateGroup(o)[1]),
+        ("NormalizationScope",
+         lambda _contract, o: "NormalizationScope" in o.values,
+         lambda _contract, o: _hasEmptyUnit(o.units, "NormalizationScope") and isKnownText(o.values["NormalizationScope"])),
+        ("ReferenceSampleIDs",
+         lambda _contract, o: "ReferenceSampleIDs" in o.values,
+         lambda _contract, o: bool(o.referenceIDs)),
+        ("BackgroundSampleIDs",
+         lambda _contract, o: "BackgroundSampleIDs" in o.values,
+         lambda _contract, o: bool(o.backgroundIDs)),
+    )
+
     def unresolvedComparisonIssues(
         self, observations: Sequence[SampleObservation]
     ) -> list[tuple[CoverageScope, SampleStatisticsIssue]]:
@@ -880,23 +895,9 @@ class GenericSampleContract:
                         if not present or not valid:
                             result.append((coverageKey, obs.issue("comparison_evidence_missing", "TargetPartID")))
 
-            checks = (
-                ("ReplicateGroup",
-                 lambda o: "ReplicateGroup" in o.values or "BiologicalReplicateGroup" in o.values,
-                 lambda o: self.extractReplicateGroup(o)[1]),
-                ("NormalizationScope",
-                 lambda o: "NormalizationScope" in o.values,
-                 lambda o: _hasEmptyUnit(o.units, "NormalizationScope") and isKnownText(o.values["NormalizationScope"])),
-                ("ReferenceSampleIDs",
-                 lambda o: "ReferenceSampleIDs" in o.values,
-                 lambda o: bool(o.referenceIDs)),
-                ("BackgroundSampleIDs",
-                 lambda o: "BackgroundSampleIDs" in o.values,
-                 lambda o: bool(o.backgroundIDs)),
-            )
-            for label, isPresent, isValid in checks:
-                presentFlags = [isPresent(obs) for obs in bucket]
-                validFlags = [present and isValid(obs) for obs, present in zip(bucket, presentFlags)]
+            for label, isPresent, isValid in self._SCOPE_CHECKS:
+                presentFlags = [isPresent(self, obs) for obs in bucket]
+                validFlags = [present and isValid(self, obs) for obs, present in zip(bucket, presentFlags)]
                 if not any(presentFlags) or all(validFlags):
                     continue
                 if not any(validFlags) and all(presentFlags):
@@ -928,6 +929,10 @@ class GenericSampleContract:
 
 FLOWQC_PROFILE = FlowQCRpuProfile()
 GENERIC_PROFILE = GenericSampleContract()
+SCOPE_ALL_OR_NONE_FIELDS: tuple[str, ...] = tuple(sorted((
+    "TargetPartID",
+    *(label for label, _, _ in GenericSampleContract._SCOPE_CHECKS),
+)))
 REGISTERED_PROFILES: tuple[SampleProfile, ...] = (FLOWQC_PROFILE, GENERIC_PROFILE)
 PROFILES_BY_ID: Mapping[str, SampleProfile] = {profile.id: profile for profile in REGISTERED_PROFILES}
 
